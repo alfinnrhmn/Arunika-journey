@@ -1,23 +1,53 @@
 ---
-// Pratinjau Konfirmasi Request a Quote. HANYA untuk pengembangan (verifikasi visual): di produksi rute ini
-// mengembalikan 404 karena belum ada backend yang menerbitkan nomor permintaan, dan menampilkan konfirmasi
-// dengan kode contoh akan menipu pengunjung seolah permintaan sudah terkirim. Selalu noindex.
+// Konfirmasi Request a Quote. Dua keadaan:
+//  1. Sungguhan: pengirim baru saja mengirim permintaan; cookie kilas (features/quotes/http.ts, dipasang rute kirim.ts)
+//     membawa kode RQ dan ringkasan. Halaman ini TIDAK membaca database, jadi memalsukan cookie hanya mengubah
+//     tampilan di peramban pemalsunya sendiri; akses ke status permintaan tetap lewat Cek Status (kode + email).
+//  2. Tanpa cookie: di produksi dikembalikan ke form (tidak ada yang bisa dikonfirmasi, dan menampilkan kode contoh
+//     akan menipu pengunjung); di mode dev tampil pratinjau berdata contoh untuk verifikasi visual.
+// Selalu noindex dan tidak di-cache.
 import Public from '../../../layouts/Public.astro';
 import '../../../styles/pages/private-request.css';
 import RequestConfirm from '../../../components/private-trip/request/RequestConfirm.astro';
 import { confirm as c } from '../../../content/private-request';
+import { readConfirmCookie } from '../../../features/quotes';
 
-if (!import.meta.env.DEV) return Astro.rewrite('/404');
 Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+const flash = readConfirmCookie(Astro.cookies);
+if (!flash && !import.meta.env.DEV) return Astro.redirect('/private-trip/request', 303);
+
+const sent = flash ? new Date(flash.sentAt) : null;
+const sentAt =
+  sent && !Number.isNaN(sent.getTime())
+    ? new Intl.DateTimeFormat('id-ID', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'Asia/Jakarta',
+      }).format(sent)
+    : '';
 ---
 
 <Public
-  title="Pratinjau Konfirmasi Request a Quote | Arunika Journey"
-  description="Pratinjau pengembangan halaman konfirmasi permintaan."
+  title={
+    flash
+      ? 'Permintaan diterima | Arunika Journey'
+      : 'Pratinjau Konfirmasi Request a Quote | Arunika Journey'
+  }
+  description="Konfirmasi permintaan Private Trip."
   noindex
 >
-  <p class="pr-dev" role="note">
-    {c.devBanner}
-  </p>
-  <RequestConfirm />
+  {!flash && (
+    <p class="pr-dev" role="note">
+      {c.devBanner}
+    </p>
+  )}
+  {flash ? (
+    <RequestConfirm real code={flash.code} rows={flash.rows} sentAt={sentAt} />
+  ) : (
+    <RequestConfirm />
+  )}
 </Public>

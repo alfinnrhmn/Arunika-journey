@@ -1,10 +1,11 @@
 /**
  * Isi alur Request a Quote Private Trip (/private-trip/request, dua langkah) dan pratinjau Konfirmasi.
  *
- * SEMENTARA: berbentuk data statis. Opsi isian diambil dari frame Doop "Request a Quote" (varian Red Dot style).
- * Isian yang belum diketahui tetap berupa placeholder (`[diisi klien]`, `[ditentukan klien]`, ...) dan JANGAN
- * diganti karangan: nilai nyata datang dari klien. Belum ada backend penerima permintaan, jadi tidak ada teks
- * di sini yang boleh menyiratkan permintaan sudah terkirim atau tersimpan.
+ * Opsi isian diambil dari frame Doop "Request a Quote" (varian Red Dot style) dan juga dipakai server
+ * (features/quotes/schemas.ts) sebagai daftar nilai yang sah. Isian yang belum diketahui tetap berupa placeholder
+ * (`[diisi klien]`, `[ditentukan klien]`, ...) dan JANGAN diganti karangan: nilai nyata datang dari klien.
+ * Penerimaan permintaan sudah tersambung ke server (rute kirim.ts); email salinan BELUM terkirim karena pengirim
+ * email belum ada (hanya antrean outbox), jadi teks tidak boleh menjanjikan email yang sudah terkirim.
  */
 
 export interface Option {
@@ -201,14 +202,20 @@ export const step2 = {
   },
 };
 
-/**
- * Pengganti tombol "Kirim permintaan". Belum ada backend penerima permintaan (dibangun di tahap BE), jadi tidak
- * ada tombol yang tampak mengirim. Sambungan nanti: ganti blok ini dengan tombol submit yang memanggil endpoint
- * permintaan (lihat komentar di RequestStep2.astro dan request.client.ts).
- */
+/** Tombol kirim (butuh JavaScript) dan pesan hasilnya. Teks galat tidak membocorkan rincian server. */
+export const submit = {
+  label: 'Kirim permintaan',
+  sending: 'Mengirim...',
+  failed: 'Permintaan belum terkirim. Coba lagi sebentar, atau hubungi kami lewat halaman Kontak.',
+  network: 'Koneksi bermasalah. Periksa internet Anda, lalu coba lagi.',
+  step1: 'Ada isian di langkah 1 yang perlu diperbaiki.',
+  fixes: (n: number) => `${n} isian perlu diperbaiki.`,
+};
+
+/** Pengganti tombol kirim saat JavaScript mati: pengiriman online memakai JavaScript untuk mengumpulkan kedua langkah. */
 export const finalNote = {
-  title: 'Pengiriman permintaan online segera dibuka.',
-  text: 'Sementara itu hubungi kami lewat halaman Kontak.',
+  title: 'Aktifkan JavaScript untuk mengirim permintaan.',
+  text: 'Atau hubungi kami lewat halaman Kontak.',
   cta: 'Buka halaman Kontak',
   href: '/contact',
 };
@@ -220,7 +227,10 @@ export const appBar = {
   contact: 'Kontak',
 };
 
-/** Konfirmasi (hanya pratinjau pengembangan). Seluruh nilai di bawah adalah DATA CONTOH dari frame. */
+/**
+ * Konfirmasi. Nilai bawaan di bawah adalah DATA CONTOH dari frame, dipakai hanya oleh pratinjau pengembangan;
+ * halaman sungguhan memakai `confirmReal` dan mengisi kode, tanggal, dan ringkasan dari permintaan yang tersimpan.
+ */
 export const confirm = {
   devBanner:
     'Pratinjau pengembangan: halaman ini tidak tampil di produksi, dan data di bawah hanyalah contoh dari desain, bukan permintaan yang terkirim.',
@@ -290,4 +300,13 @@ export const confirm = {
     home: 'Kembali ke beranda',
     keep: 'Simpan nomor permintaan Anda.',
   },
+};
+
+/** Teks konfirmasi sungguhan (permintaan sudah tersimpan). Tidak menyebut email: pengirim email belum ada. */
+export const confirmReal = {
+  codeLabel: 'Nomor permintaan',
+  sent: (date: string) =>
+    `Diterima ${date}. Simpan nomor ini untuk mengecek status permintaan Anda.`,
+  doneTag: (date: string) => `Selesai, ${date}`,
+  summarySub: 'Isian ini yang akan dibaca admin.',
 };

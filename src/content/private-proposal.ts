@@ -10,8 +10,8 @@
  * Titik sambung backend (semuanya masih kosong atau sampel):
  *  - `findProposalView(kode)`: baca proposal lewat token akses (kolom `proposals.access_token_hash`), jangan
  *    percaya nilai dari klien. Sekarang selalu `null`, jadi rute nyata menampilkan halaman tidak ditemukan.
- *  - `findRequestForLookup(kode, email)`: pencarian Cek Status (cocokkan kode dan email, pesan galat sama untuk
- *    kode salah maupun email salah). Sekarang selalu `null`.
+ *  - Pencarian Cek Status (`findRequestForLookup`) sudah tersambung: features/quotes/status.ts. Tipe hasilnya
+ *    (`RequestLookupView`) tetap didefinisikan di sini karena dipakai komponen tampilan.
  *  - Setujui dan Minta revisi: butuh endpoint POST yang mencatat `approved_at` + `approved_ip` atau
  *    `revision_note`; tombolnya sengaja belum ditampilkan di halaman.
  *  - Skema belum punya kolom untuk rincian harga per baris, akomodasi terpilih, dan jumlah dewasa/anak; tipe
@@ -129,23 +129,6 @@ export const isRequestCode = (value: string): boolean => REQUEST_CODE.test(value
 /** TITIK SAMBUNG BE: belum ada tabel yang dibaca, jadi tidak ada kode yang ditemukan. */
 export async function findProposalView(kode: string): Promise<ProposalView | null> {
   void kode;
-  return null;
-}
-
-/**
- * Pencarian permintaan di Cek Status belum terhubung ke backend. Selama `false`, tab "Permintaan Private
- * Trip" menampilkan keterangan jujur (bukan formulir yang pasti gagal). Ubah ke `true` bersamaan dengan
- * menyambungkan `findRequestForLookup` ke tabel permintaan di tahap BE.
- */
-export const REQUEST_LOOKUP_LIVE = false;
-
-/** TITIK SAMBUNG BE: pencarian Cek Status (kode + email). Belum ada data, jadi selalu null. */
-export async function findRequestForLookup(
-  kode: string,
-  email: string,
-): Promise<RequestLookupView | null> {
-  void kode;
-  void email;
   return null;
 }
 
