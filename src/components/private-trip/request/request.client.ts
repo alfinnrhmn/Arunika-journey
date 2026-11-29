@@ -4,9 +4,11 @@
 //  - tujuan memakai chip, peserta memakai tombol +/-, durasi sinkron antara select (desktop) dan chip (layar kecil),
 //  - validasi per bidang (saat meninggalkan kolom, lalu saat mengetik) dengan galat di tempat petunjuk,
 //  - ringkasan langkah 1 di langkah 2.
-// Semua data hidup hanya di DOM halaman ini: TIDAK dikirim ke mana pun dan tidak disimpan (tanpa storage, tanpa
-// fetch). Titik sambungan tahap BE ada di komentar RequestStep2.astro.
-import { partyLimits, step2 as c } from '../../../content/private-request';
+//  - pengiriman: tombol "Kirim permintaan" di langkah 2 mengumpulkan isian kedua langkah dan mengirimnya (fetch JSON)
+//    ke POST /private-trip/request/kirim. Server memvalidasi ulang semuanya; galat per kolom dari server ditampilkan
+//    di kolomnya (kembali ke langkah 1 bila perlu). Sukses: pindah ke halaman konfirmasi (cookie kilas dari server).
+// Data hidup di DOM halaman ini sampai dikirim; tidak ada storage dan tidak ada draf tersimpan.
+import { partyLimits, step2 as c, submit as t } from '../../../content/private-request';
 import {
   checkAnak,
   checkCerita,
@@ -374,10 +376,145 @@ function init(): void {
   em2.addEventListener('input', em2Sync);
   $<HTMLInputElement>('pr-email').addEventListener('input', em2Sync);
 
-  // Dua kolom form tidak boleh mengirim lewat Enter (tidak ada tujuan kirim).
+  // ---------- Kirim ----------
+  const form2 = $<HTMLFormElement>('pr-form-2');
+  const submitBtn = page.querySelector<HTMLButtonElement>('[data-pr-submit]');
+  const submitLabel = page.querySelector<HTMLElement>('[data-pr-submit-label]');
+  const submitErr = page.querySelector<HTMLElement>('[data-pr-submit-error]');
+  const labelIdle = submitLabel?.textContent ?? t.label;
+  let sending = false;
+
+  function setError(msg: string): void {
+    if (!submitErr) return;
+    submitErr.textContent = msg;
+    submitErr.hidden = !msg;
+  }
+  function setBusy(on: boolean): void {
+    sending = on;
+    if (!submitBtn) return;
+    submitBtn.disabled = on;
+    submitBtn.setAttribute('aria-busy', String(on));
+    if (submitLabel) submitLabel.textContent = on ? t.sending : labelIdle;
+  }
+
+  /** Isian kedua langkah sebagai satu objek; server memvalidasi ulang dan tidak mempercayai nilai ini. */
+  function payload(): Record<string, unknown> {
+    const typed = dq.value.trim().replace(/\s+/g, ' ');
+    const tujuan = selectedDest();
+    if (typed && !tujuan.some((n) => n.toLowerCase() === typed.toLowerCase())) tujuan.push(typed);
+    return {
+      tujuan,
+      tanggal: value('pr-tanggal'),
+      fleksibel: $<HTMLInputElement>('pr-fleksibel').checked,
+      durasi: durSel.value,
+      dewasa: parseInt(dewasa.value, 10),
+      anak: parseInt(anak.value, 10),
+      anggaran: value('pr-anggaran'),
+      cerita: value('pr-cerita'),
+      nama: value('pr-nama'),
+      email: value('pr-email'),
+      email2: value('pr-email2'),
+      telepon: value('pr-telepon'),
+      sumber: value('pr-sumber'),
+      website: page.querySelector<HTMLInputElement>('input[name="website"]')?.value ?? '',
+    };
+  }
+
+  /** Galat per kolom dari server: tampilkan di kolomnya; kolom tanpa padanan di form jadi pesan umum. */
+  function showServerIssues(issues: Record<string, string>): void {
+    let firstField: Field | null = null;
+    let firstStep: Step = 2;
+    let loose = '';
+    let count = 0;
+    for (const [name, msg] of Object.entries(issues)) {
+      const inOne = fields[1].find((x) => x.name === name);
+      const field = inOne ?? fields[2].find((x) => x.name === name);
+      if (!field) {
+        loose ||= msg;
+        count += 1;
+        continue;
+      }
+      touched.add(name);
+      show(field, msg);
+      count += 1;
+      const step: Step = inOne ? 1 : 2;
+      if (!firstField || step < firstStep) {
+        firstField = field;
+        firstStep = step;
+      }
+    }
+    announce(t.fixes(count));
+    if (!firstField) {
+      setError(loose || t.failed);
+      return;
+    }
+    if (firstStep !== current) goStep(firstStep, { push: true, focus: false });
+    const target =
+      firstField.controls.find((el) => el.getAttribute('aria-invalid') === 'true') ??
+      firstField.controls[0]!;
+    // Kolom tersembunyi (select durasi di layar kecil) tidak bisa difokus; pakai chip radio pertama.
+    const hidden = target.getClientRects().length === 0;
+    (firstField.name === 'durasi' && hidden ? (durRadios[0] ?? target) : target).focus();
+    if (loose) setError(loose);
+  }
+
+  async function send(): Promise<void> {
+    if (sending) return;
+    setError('');
+    if (!stepOk(1)) {
+      validateStep(1);
+      goStep(1, { push: true, focus: true });
+      announce(t.step1);
+      return;
+    }
+    const bad = validateStep(2);
+    if (bad) {
+      announce(t.fixes(fields[2].filter((x) => x.check()).length));
+      bad.controls[0]?.focus();
+      return;
+    }
+    setBusy(true);
+    let navigating = false;
+    try {
+      const res = await fetch('/private-trip/request/kirim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(payload()),
+      });
+      let data: {
+        ok?: boolean;
+        redirect?: string;
+        issues?: Record<string, string>;
+        message?: string;
+      } = {};
+      try {
+        data = await res.json();
+      } catch {
+        // Badan bukan JSON (mis. galat proxy): jatuh ke pesan umum di bawah.
+      }
+      // Hanya jalur situs ini yang diikuti (bukan URL luar atau protocol-relative).
+      const safe = typeof data.redirect === 'string' && /^\/(?!\/)/.test(data.redirect);
+      if (res.ok && data.ok && safe) {
+        navigating = true;
+        location.assign(data.redirect!);
+        return;
+      }
+      if (res.status === 422 && data.issues) showServerIssues(data.issues);
+      else setError(data.message ?? t.failed);
+    } catch {
+      setError(t.network);
+    } finally {
+      if (!navigating) setBusy(false);
+    }
+  }
+  form2.addEventListener('submit', () => void send());
+
+  // Enter di kolom tidak boleh mengirim peramban secara bawaan; langkah 1 tidak punya tujuan kirim, langkah 2
+  // dikirim lewat send() di atas (validasi dulu).
   page
     .querySelectorAll<HTMLFormElement>('form')
-    .forEach((f) => f.addEventListener('submit', (e) => e.preventDefault()));
+    .forEach((fm) => fm.addEventListener('submit', (e) => e.preventDefault()));
 }
 
 init();

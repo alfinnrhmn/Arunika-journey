@@ -20,10 +20,9 @@ import {
   setAccessCookie,
 } from '../features/booking';
 import { whatsappHref } from '../components/trips/detail/words';
+import { findRequestForLookup } from '../features/quotes';
 import {
   SAMPLE_REQUEST_CODE,
-  REQUEST_LOOKUP_LIVE,
-  findRequestForLookup,
   isLookupPreviewState,
   isRequestCode,
   sampleLookupView,
@@ -46,9 +45,12 @@ let problem: 'none' | 'failed' | 'missing' | 'limited' = 'none';
 let retryMinutes = 0;
 
 // ---- Permintaan Private Trip (tab ?tab=private) ----
-// TAMPILAN SAJA: belum ada tabel permintaan yang dibaca (findRequestForLookup selalu null), jadi kode RQ yang
-// bentuknya valid pun menampilkan galat "tidak cocok" yang sama dengan kode salah (kode tidak bisa ditebak).
-// Keadaan hasil (proposal siap, dll.) hanya terlihat lewat pratinjau dev: ?tab=private&contoh=siap.
+// POST memverifikasi nomor permintaan DAN email lewat findRequestForLookup (features/quotes/status.ts); kode salah,
+// tidak ada, atau email tidak cocok menampilkan galat yang SAMA (kode tidak bisa ditebak). Hasil tampil langsung di
+// respons POST (tanpa cookie akses: tidak ada halaman per permintaan). Tautan ke proposal sengaja BELUM dipasang
+// untuk data nyata: halaman proposal butuh token akses khusus (diterbitkan setelah verifikasi ini, tahap proposal);
+// tautan berdasarkan kode saja akan membuka harga bagi siapa pun yang tahu kode. Pratinjau keadaan lain hanya di
+// dev: ?tab=private&contoh=siap.
 const privateTab = tab === 'private';
 let rqKode = privateTab && isRequestCode(fromQuery) ? fromQuery : '';
 let rqEmail = '';
@@ -67,7 +69,7 @@ if (privateTab) {
     if (contoh === 'kedaluwarsa') rqProposalHref = '/private-trip/proposal/contoh/kedaluwarsa';
     else if (contoh !== 'diterima')
       rqProposalHref = `/private-trip/proposal/contoh/${proposalState[contoh]}`;
-  } else if (REQUEST_LOOKUP_LIVE && Astro.request.method === 'POST') {
+  } else if (Astro.request.method === 'POST') {
     const limit = rateLimit(`cek-rq:${clientIp(Astro.request)}`, 10, 15 * 60_000);
     let form: FormData | null = null;
     try {
@@ -89,9 +91,10 @@ if (privateTab) {
     } else if (!rqEmail) {
       rqProblem = 'missing';
     } else {
-      rqView = isRequestCode(rqKode) ? await findRequestForLookup(rqKode, rqEmail) : null;
-      if (rqView) rqProposalHref = `/private-trip/proposal/${rqView.request.code}`;
-      else rqProblem = 'failed';
+      rqView = isRequestCode(rqKode)
+        ? await findRequestForLookup(getDb(), { code: rqKode, email: rqEmail })
+        : null;
+      if (!rqView) rqProblem = 'failed';
     }
   }
 }
@@ -184,18 +187,7 @@ const bad = problem === 'failed';
         </a>
       </nav>
 
-      {privateTab && !REQUEST_LOOKUP_LIVE && !rqView ? (
-        <div class="cs-private">
-          <p class="lead">Pengecekan permintaan Private Trip akan tersedia.</p>
-          <p>
-            Untuk saat ini, status permintaan (nomor berawalan RQ) kami kabarkan lewat email. Bila
-            Anda butuh kabar lebih cepat, hubungi kami lewat WhatsApp [nomor: diisi klien].
-          </p>
-          <a class="cs-link" href="/cek-status">
-            Cek status booking Open Trip
-          </a>
-        </div>
-      ) : privateTab ? (
+      {privateTab ? (
         <form method="post" action="/cek-status?tab=private" novalidate>
           {rqProblem === 'limited' && (
             <p class="bs-err cs-err" role="alert">
@@ -502,11 +494,7 @@ const bad = problem === 'failed';
         <TextStep
           num="03"
           title="Nomor permintaan Private Trip"
-          desc={
-            REQUEST_LOOKUP_LIVE
-              ? 'Nomor berawalan RQ dikirim ke email Anda setelah Request a Quote terkirim. Masukkan di tab Permintaan Private Trip pada halaman ini.'
-              : 'Nomor berawalan RQ dikirim ke email Anda setelah Request a Quote terkirim. Pengecekannya di halaman ini menyusul.'
-          }
+          desc="Nomor berawalan RQ tampil di halaman konfirmasi setelah Request a Quote terkirim. Simpan nomornya, lalu masukkan di tab Permintaan Private Trip pada halaman ini bersama email yang Anda pakai."
         />
       </div>
       <div class="cs-box">

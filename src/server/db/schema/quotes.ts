@@ -47,7 +47,10 @@ export const quoteRequests = pgTable(
     startDate: date('start_date', { mode: 'string' }),
     endDate: date('end_date', { mode: 'string' }),
     flexibleDates: boolean('flexible_dates').notNull().default(false),
+    /** Total peserta (dewasa + anak). Jumlah dewasa = participants - children. */
     participants: integer('participants').notNull(),
+    /** Jumlah anak di antara `participants`. */
+    children: integer('children').notNull().default(0),
     durationDays: integer('duration_days'),
     accommodation: text('accommodation'),
     activities: jsonb('activities')
@@ -56,11 +59,18 @@ export const quoteRequests = pgTable(
       .default(sql`'[]'::jsonb`),
     budget: text('budget'),
     notes: text('notes'),
+    /** Dari mana pelanggan mengenal Arunika (nilai opsi form; kosong bila tidak diisi). */
+    source: text('source'),
     assignedTo: uuid('assigned_to').references(() => users.id, { onDelete: 'set null' }),
     ...timestamps(),
   },
   (t) => [
     check('quote_requests_participants_positive', sql`${t.participants} > 0`),
+    // Minimal 1 dewasa: anak selalu lebih sedikit dari total peserta.
+    check(
+      'quote_requests_children_range',
+      sql`${t.children} >= 0 and ${t.children} < ${t.participants}`,
+    ),
     check(
       'quote_requests_dates',
       sql`${t.endDate} is null or ${t.startDate} is null or ${t.endDate} >= ${t.startDate}`,

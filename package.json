@@ -21,6 +21,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "db:check": "drizzle-kit check",
     "db:seed": "tsx scripts/seed-dev.ts",
+    "db:seed:dashboard": "tsx --env-file-if-exists=.env scripts/seed-dashboard.ts",
     "user:create": "tsx --env-file-if-exists=.env scripts/create-user.ts",
     "user:reset-2fa": "tsx --env-file-if-exists=.env scripts/reset-2fa.ts"
   },
