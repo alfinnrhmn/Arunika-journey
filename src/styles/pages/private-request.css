@@ -1590,3 +1590,20 @@ html.pr-js .pr-cnt .cv::-webkit-inner-spin-button {
 .pr-cf [hidden] {
   display: none;
 }
+
+/* Honeypot anti-bot: ada di DOM tetapi tidak terlihat dan tidak terjangkau papan ketik. */
+.pr-hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+/* Pesan hasil pengiriman (galat server atau jaringan) di bawah tombol kirim. */
+.pr-submit-err {
+  margin-top: 16px;
+}
+.pr-btn[aria-busy='true'] {
+  opacity: 0.7;
+  cursor: progress;
+}

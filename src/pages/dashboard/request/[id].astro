@@ -1,0 +1,348 @@
+---
+// Detail Request Private Trip (DB-03): isian pelanggan, kontak, status, PIC, dan riwayat. Aksi nyata yang ada:
+// Mulai menyusun, Ambil/Lepas PIC, dan Tutup (Tidak dilanjutkan, dengan alasan), semuanya POST ke
+// /dashboard/request/[id]/aksi dan diputuskan di server (tombol di sini hanya mengikuti apa yang boleh).
+// Penyusunan dan pengiriman proposal belum ada, jadi tidak ada form harga atau tombol kirim proposal.
+// Izin `request.kelola` dicek di server.
+import '../../../styles/pages/dashboard-reservasi.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Badge from '../../../components/dashboard/Badge.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import {
+  dateWithDay,
+  eventLabel,
+  initials,
+  requestFlash,
+  requestTone,
+  safeBack,
+  stamp,
+  whatsappLink,
+} from '../../../components/dashboard/lib';
+import {
+  DECLINE_REASON_MAX,
+  getRequestDetail,
+  REQUEST_STATUS_LABEL,
+} from '../../../features/quotes';
+import { budgets, sources } from '../../../content/private-request';
+import { formatDuration } from '../../../lib/format';
+import { guard } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'request.kelola');
+if ('response' in g) return g.response;
+const staff = g.staff;
+
+const detail = await getRequestDetail(getDb(), Astro.params.id ?? '');
+const back = safeBack(Astro.url.searchParams.get('balik'), '/dashboard/request');
+const flash = requestFlash(
+  Astro.url.searchParams.get('hasil'),
+  Astro.url.searchParams.get('galat'),
+);
+if (!detail) Astro.response.status = 404;
+
+const r = detail?.request;
+const assignee = detail?.assignee ?? null;
+const wa = r ? whatsappLink(r.contactPhone) : null;
+
+/** Hanya permintaan yang belum punya proposal terkirim dan belum ditutup yang bisa ditinjau di sini. */
+const open = !!r && (r.status === 'pending_review' || r.status === 'in_progress');
+const mine = !!assignee && assignee.id === staff.id;
+const canClaim = open && !assignee;
+const canRelease = open && !!assignee && (mine || staff.role === 'owner');
+const canStart = !!r && r.status === 'pending_review';
+
+const adults = r ? r.participants - r.children : 0;
+const party = r
+  ? r.children > 0
+    ? `${r.participants} orang (${adults} dewasa, ${r.children} anak)`
+    : `${r.participants} orang`
+  : '';
+const budget = r?.budget
+  ? (budgets.find((b) => b.value === r.budget)?.label ?? 'Tidak dikenal')
+  : 'Dikosongkan';
+const source = r?.source
+  ? (sources.find((s) => s.value === r.source)?.label ?? 'Tidak dikenal')
+  : 'Tidak diisi';
+const aksiUrl = r ? `/dashboard/request/${r.id}/aksi` : '';
+---
+
+<Dashboard
+  title={r ? `Permintaan ${r.code}` : 'Permintaan tidak ditemukan'}
+  crumb={['Request Private Trip', r ? r.code : 'Tidak ditemukan']}
+  active="request"
+>
+  <a class="r-back" href={back}>
+    <Icon name="arrow" size={14} /> Kembali ke Request Private Trip
+  </a>
+
+  {flash && (
+    <div class="d-flash" data-tone={flash.tone} role="status">
+      <Icon name={flash.tone === 'bad' ? 'alert' : 'check'} size={16} />
+      <span>{flash.text}</span>
+    </div>
+  )}
+
+  {!detail || !r ? (
+    <section class="d-pn">
+      <div class="d-empty">
+        <b>Permintaan tidak ditemukan</b>
+        Tautannya mungkin salah, atau permintaan ini tidak ada.{' '}
+        <a class="ac" href={back}>
+          Kembali ke daftar
+        </a>
+      </div>
+    </section>
+  ) : (
+    <>
+      <div>
+        <div class="r-head">
+          <h1>{r.code}</h1>
+          <Badge tone={requestTone(r.status)} label={REQUEST_STATUS_LABEL[r.status]} />
+        </div>
+        <p class="r-sub">
+          {r.contactName} · {party} · {r.destination ?? 'Tujuan belum ditentukan'}
+        </p>
+      </div>
+
+      <div class="d-cols">
+        <div class="d-stack">
+          <section class="d-pn" aria-labelledby="h-kebutuhan">
+            <header>
+              <h2 id="h-kebutuhan">Kebutuhan perjalanan</h2>
+            </header>
+            <dl class="r-grid2">
+              <div class="d-rw">
+                <dt>Destinasi</dt>
+                <dd>{r.destination ?? 'Belum ditentukan'}</dd>
+              </div>
+              <div class="d-rw">
+                <dt>Berangkat</dt>
+                <dd>
+                  {r.startDate ? dateWithDay(r.startDate) : '-'}
+                  {r.flexibleDates && <small>Tanggal fleksibel</small>}
+                </dd>
+              </div>
+              <div class="d-rw">
+                <dt>Peserta</dt>
+                <dd>{party}</dd>
+              </div>
+              <div class="d-rw">
+                <dt>Durasi</dt>
+                <dd>
+                  {r.durationDays
+                    ? formatDuration(r.durationDays, Math.max(0, r.durationDays - 1))
+                    : '-'}
+                </dd>
+              </div>
+              <div class="d-rw">
+                <dt>Anggaran</dt>
+                <dd>{budget}</dd>
+              </div>
+              <div class="d-rw">
+                <dt>Mengenal Arunika dari</dt>
+                <dd>{source}</dd>
+              </div>
+              <div class="d-rw">
+                <dt>Diterima</dt>
+                <dd>{stamp(r.createdAt, true)} WIB</dd>
+              </div>
+              <div class="d-rw">
+                <dt>Terakhir diubah</dt>
+                <dd>{stamp(r.updatedAt, true)} WIB</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="d-pn" aria-labelledby="h-cerita">
+            <header>
+              <h2 id="h-cerita">Cerita dan permintaan khusus</h2>
+            </header>
+            {r.notes ? (
+              <p class="r-pn-body" style="white-space:pre-wrap;padding:16px 20px;line-height:1.6">
+                {r.notes}
+              </p>
+            ) : (
+              <div class="d-empty">Pelanggan tidak menambahkan cerita.</div>
+            )}
+          </section>
+
+          <section class="d-pn" aria-labelledby="h-proposal">
+            <header>
+              <h2 id="h-proposal">Proposal</h2>
+              <span class="d-help">{detail.proposalCount} versi</span>
+            </header>
+            <div class="d-empty">
+              <b>Penyusunan proposal menyusul</b>
+              Harga, itinerary, dan pengiriman proposal belum bisa dilakukan dari dashboard.
+              Permintaan yang sudah mulai disusun tetap berstatus Menyusun proposal sampai fitur ini
+              tersedia.
+            </div>
+          </section>
+        </div>
+
+        <div class="d-stack">
+          <section class="d-pn" aria-labelledby="h-kontak">
+            <header>
+              <h2 id="h-kontak">Kontak pelanggan</h2>
+              <button class="d-bt" type="button" data-copy-contact data-js-only hidden>
+                Salin kontak
+              </button>
+            </header>
+            <div class="r-person">
+              <span class="d-av" aria-hidden="true">
+                {initials(r.contactName)}
+              </span>
+              <div>
+                <div class="nm">{r.contactName}</div>
+                <div class="rl">Pelanggan</div>
+              </div>
+            </div>
+            <dl class="r-pn-body" data-contact>
+              <div class="d-rw">
+                <dt>Email</dt>
+                <dd data-copy>{r.contactEmail}</dd>
+              </div>
+              <div class="d-rw">
+                <dt>Telepon</dt>
+                <dd
+                  class={r.contactPhone ? undefined : 'r-muted'}
+                  data-copy={r.contactPhone ? '' : undefined}
+                >
+                  {r.contactPhone || 'Tidak diisi'}
+                </dd>
+              </div>
+            </dl>
+            {wa && (
+              <div class="r-acts">
+                <a class="d-bt" href={wa} target="_blank" rel="noopener noreferrer">
+                  Hubungi via WhatsApp
+                </a>
+              </div>
+            )}
+          </section>
+
+          <section class="d-pn" aria-labelledby="h-status">
+            <header>
+              <h2 id="h-status">Status dan aksi</h2>
+              <span class="d-help">Diubah {stamp(r.updatedAt)}</span>
+            </header>
+            <dl class="r-pn-body">
+              <div class="d-rw">
+                <dt>Status</dt>
+                <dd>
+                  <Badge tone={requestTone(r.status)} label={REQUEST_STATUS_LABEL[r.status]} />
+                </dd>
+              </div>
+              <div class="d-rw">
+                <dt>PIC</dt>
+                <dd class={assignee ? undefined : 'r-muted'}>
+                  {assignee ? (mine ? `${assignee.name} (Anda)` : assignee.name) : 'Belum ada PIC'}
+                </dd>
+              </div>
+            </dl>
+
+            {(canStart || canClaim || canRelease) && (
+              <div class="d-btns">
+                {canStart && (
+                  <form method="post" action={aksiUrl} data-once>
+                    <input type="hidden" name="aksi" value="mulai" />
+                    <input type="hidden" name="balik" value={back} />
+                    <button class="d-bt" data-tone="primary" type="submit">
+                      Mulai menyusun
+                    </button>
+                  </form>
+                )}
+                {canClaim && (
+                  <form method="post" action={aksiUrl} data-once>
+                    <input type="hidden" name="aksi" value="ambil" />
+                    <input type="hidden" name="balik" value={back} />
+                    <button class="d-bt" type="submit">
+                      Ambil sebagai PIC
+                    </button>
+                  </form>
+                )}
+                {canRelease && (
+                  <form method="post" action={aksiUrl} data-once>
+                    <input type="hidden" name="aksi" value="lepas" />
+                    <input type="hidden" name="balik" value={back} />
+                    <button class="d-bt" data-tone="ghost" type="submit">
+                      Lepas PIC
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
+
+            {open && (
+              <details class="q-close">
+                <summary class="d-bt" data-tone="ghost">
+                  Tutup: tidak dilanjutkan
+                </summary>
+                <form method="post" action={aksiUrl} data-once class="q-close-form">
+                  <input type="hidden" name="aksi" value="tutup" />
+                  <input type="hidden" name="balik" value={back} />
+                  <div class="d-fd">
+                    <label for="alasan">Alasan penutupan</label>
+                    <textarea
+                      class="d-ta"
+                      id="alasan"
+                      name="alasan"
+                      rows="3"
+                      required
+                      minlength="3"
+                      maxlength={DECLINE_REASON_MAX}
+                      placeholder="Mis. di luar jangkauan layanan, atau pelanggan membatalkan."
+                    />
+                    <span class="d-help">
+                      Alasan tercatat di riwayat untuk tim. Pelanggan hanya melihat status Tidak
+                      dilanjutkan.
+                    </span>
+                  </div>
+                  <button class="d-bt" data-tone="danger" type="submit">
+                    Tutup permintaan
+                  </button>
+                </form>
+              </details>
+            )}
+
+            {!open && (
+              <p class="d-note">
+                {r.status === 'declined' || r.status === 'expired'
+                  ? 'Permintaan ini sudah ditutup dan tidak dapat diubah.'
+                  : 'Status ini mengikuti proposal dan keputusan pelanggan, bukan diubah manual dari sini.'}
+              </p>
+            )}
+          </section>
+
+          <section class="d-pn" aria-labelledby="h-riwayat">
+            <header>
+              <h2 id="h-riwayat">Riwayat</h2>
+              <span class="d-help">{detail.events.length} peristiwa</span>
+            </header>
+            {detail.events.length === 0 ? (
+              <div class="d-empty">Belum ada peristiwa tercatat.</div>
+            ) : (
+              <ol class="r-tl">
+                {detail.events.map((e) => (
+                  <li>
+                    <div>
+                      <b>{eventLabel(e.action)}</b>
+                      <span class="d-help">
+                        {stamp(e.at, true)} WIB{e.actorName ? ` · oleh ${e.actorName}` : ''}
+                      </span>
+                      {e.reason && <span class="d-help">Alasan: {e.reason}</span>}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        </div>
+      </div>
+    </>
+  )}
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>

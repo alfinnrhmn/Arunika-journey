@@ -4,9 +4,9 @@ import '../styles/pages/dashboard.css';
 import Sidebar from '../components/dashboard/Sidebar.astro';
 import Topbar from '../components/dashboard/Topbar.astro';
 import { countAwaitingVerification } from '../features/payments';
+import { countPendingRequests } from '../features/quotes';
 import { can } from '../server/auth/permissions';
 import { getDb } from '../server/db';
-
 
 interface Props {
   title: string;
@@ -26,6 +26,8 @@ const badge =
   showShell && staff && can(staff.role, 'pembayaran.verifikasi')
     ? (awaiting ?? (await countAwaitingVerification(getDb())))
     : 0;
+const pendingRequests =
+  showShell && staff && can(staff.role, 'request.kelola') ? await countPendingRequests(getDb()) : 0;
 ---
 
 <!doctype html>
@@ -46,7 +48,7 @@ const badge =
           Lewati ke konten
         </a>
         <div class="d-app">
-          <Sidebar staff={staff} active={active} awaiting={badge} />
+          <Sidebar staff={staff} active={active} awaiting={badge} requests={pendingRequests} />
           <div class="d-main">
             <Topbar staff={staff} crumb={['Dashboard', ...crumb]} />
             <main id="konten" class="d-content">

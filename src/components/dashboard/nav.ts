@@ -1,7 +1,7 @@
 import { can, type Ability, type Role } from '../../server/auth/permissions';
 
 /**
- * Menu sidebar. Hanya Ringkasan dan Pembayaran yang punya halaman (`href`); sisanya tampil sesuai desain tetapi
+ * Menu sidebar. Hanya menu yang punya halaman (`href`) yang bisa diklik; sisanya tampil sesuai desain tetapi
  * tidak bisa diklik ("segera") supaya tidak ada tautan 404. Menyembunyikan menu per peran hanya KOSMETIK:
  * izin sebenarnya diperiksa di server pada tiap halaman dan endpoint (`guard`).
  */
@@ -52,7 +52,13 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
         href: '/dashboard/reservasi',
         ability: 'reservasi.kelola',
       },
-      { key: 'request', label: 'Request Private Trip', icon: 'inbox', ability: 'request.kelola' },
+      {
+        key: 'request',
+        label: 'Request Private Trip',
+        icon: 'inbox',
+        href: '/dashboard/request',
+        ability: 'request.kelola',
+      },
       {
         key: 'pembayaran',
         label: 'Pembayaran',

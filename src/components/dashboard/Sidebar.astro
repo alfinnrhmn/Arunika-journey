@@ -10,8 +10,10 @@ interface Props {
   active?: string;
   /** Jumlah pembayaran menunggu verifikasi untuk lencana menu Pembayaran. */
   awaiting?: number;
+  /** Jumlah permintaan Private Trip berstatus Pending Review untuk lencana menu Request. */
+  requests?: number;
 }
-const { staff, active, awaiting = 0 } = Astro.props;
+const { staff, active, awaiting = 0, requests = 0 } = Astro.props;
 const groups = navFor(staff.role);
 ---
 
@@ -37,6 +39,12 @@ const groups = navFor(staff.role);
                     <Icon name={item.icon} />
                   </span>
                   <span class="lb">{item.label}</span>
+                  {item.key === 'request' && requests > 0 && (
+                    <span class="c">
+                      {requests}
+                      <span class="d-sr"> menunggu ditinjau</span>
+                    </span>
+                  )}
                   {item.key === 'pembayaran' && awaiting > 0 && (
                     <span class="c">
                       {awaiting}

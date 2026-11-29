@@ -178,6 +178,16 @@ export function eventLabel(action: string): string {
       return 'Pembayaran ditolak';
     case 'booking.expired':
       return 'Reservasi kedaluwarsa';
+    case 'quote_request.submitted':
+      return 'Permintaan diterima';
+    case 'quote_request.claimed':
+      return 'PIC diambil';
+    case 'quote_request.released':
+      return 'PIC dilepas';
+    case 'quote_request.work_started':
+      return 'Mulai menyusun proposal';
+    case 'quote_request.declined':
+      return 'Ditutup: tidak dilanjutkan';
     default:
       return 'Perubahan tercatat';
   }
@@ -187,9 +197,64 @@ export function eventLabel(action: string): string {
  * Tujuan tombol "Kembali ke Reservasi": hanya jalur daftar reservasi (beserta query filternya) yang diterima.
  * Selain itu diabaikan, mencegah open redirect lewat `?balik=`.
  */
-export function safeBack(value: string | null | undefined): string {
-  const fallback = '/dashboard/reservasi';
-  if (!value) return fallback;
-  if (value.includes('..') || value.includes('//') || value.includes('\\')) return fallback;
-  return /^\/dashboard\/reservasi(\?[A-Za-z0-9\-._~%&=+/]*)?$/.test(value) ? value : fallback;
+export function safeBack(
+  value: string | null | undefined,
+  base: '/dashboard/reservasi' | '/dashboard/request' = '/dashboard/reservasi',
+): string {
+  if (!value) return base;
+  if (value.includes('..') || value.includes('//') || value.includes('\\')) return base;
+  const re = new RegExp(`^${base.replace(/\//g, '\\/')}(\\?[A-Za-z0-9\\-._~%&=+/]*)?$`);
+  return re.test(value) ? value : base;
+}
+
+// ---- Request Private Trip ----
+
+/** Warna lencana status permintaan (teksnya dari features/quotes). */
+export function requestTone(status: string): BookingTone {
+  switch (status) {
+    case 'pending_review':
+    case 'proposal_sent':
+    case 'revision_requested':
+      return 'warn';
+    case 'in_progress':
+      return 'info';
+    case 'approved':
+    case 'converted':
+      return 'ok';
+    default:
+      return 'neutral';
+  }
+}
+
+const REQUEST_RESULTS: Record<string, Flash> = {
+  ambil: { tone: 'ok', text: 'Anda sekarang PIC permintaan ini.' },
+  lepas: { tone: 'ok', text: 'PIC dilepas. Permintaan kembali tanpa PIC.' },
+  mulai: {
+    tone: 'ok',
+    text: 'Permintaan mulai disusun. Anda menjadi PIC bila sebelumnya belum ada.',
+  },
+  ditutup: { tone: 'ok', text: 'Permintaan ditutup sebagai Tidak dilanjutkan.' },
+};
+const REQUEST_ERRORS: Record<string, Flash> = {
+  'tidak-ditemukan': { tone: 'bad', text: 'Permintaan tidak ditemukan.' },
+  status: {
+    tone: 'bad',
+    text: 'Status permintaan sudah berubah, jadi aksi tidak dijalankan. Halaman ini sudah menampilkan keadaan terbaru.',
+  },
+  'sudah-ada-pic': {
+    tone: 'bad',
+    text: 'Permintaan ini sudah diambil admin lain. Tidak ada yang diubah.',
+  },
+  'bukan-pic': { tone: 'bad', text: 'Hanya PIC permintaan ini atau Owner yang dapat melepas PIC.' },
+  alasan: {
+    tone: 'bad',
+    text: 'Alasan penutupan wajib diisi (3 sampai 500 karakter). Tidak ada yang diubah.',
+  },
+  aksi: { tone: 'bad', text: 'Aksi tidak dikenal. Tidak ada yang diubah.' },
+};
+/** Kilas balik halaman Request: kunci tetap dari redirect endpoint aksi dipetakan ke teks (nilai query tidak dipantulkan). */
+export function requestFlash(result: string | null, error: string | null): Flash | null {
+  if (error && Object.hasOwn(REQUEST_ERRORS, error)) return REQUEST_ERRORS[error]!;
+  if (result && Object.hasOwn(REQUEST_RESULTS, result)) return REQUEST_RESULTS[result]!;
+  return null;
 }

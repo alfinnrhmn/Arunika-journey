@@ -2,14 +2,12 @@
 // Langkah 2 "Data Anda" (frame Request a Quote Langkah 2: desktop, tablet, mobile; varian Red Dot style).
 // Isian: nama, email, konfirmasi email, telepon (opsional), sumber (opsional), mengikuti frame desktop.
 //
-// BELUM ADA BACKEND PENERIMA PERMINTAAN. Karena itu tombol "Kirim permintaan" sengaja TIDAK dipasang; di
-// tempatnya ada blok jujur (`finalNote`) dengan tautan ke /contact. Titik sambungan tahap BE: ganti blok
-// `.pr-final` di bawah dengan tombol submit yang memakai nilai langkah 1 (#pr-form-1) dan langkah 2
-// (#pr-form-2) lalu memanggil endpoint permintaan (kode RQ dibuat server lewat `nextCode`); validasi di
-// validate.ts hanya umpan balik layar, server tetap memvalidasi ulang. Setelah sukses arahkan ke
-// /private-trip/request/konfirmasi dengan kode asli (rute itu kini hanya pratinjau pengembangan).
+// Pengiriman: tombol "Kirim permintaan" (butuh JavaScript, request.client.ts) mengumpulkan isian kedua langkah
+// dan mengirimnya ke POST /private-trip/request/kirim; kode RQ dibuat server (`nextCode`) dan server memvalidasi
+// ulang semuanya (validate.ts hanya umpan balik layar). Tanpa JavaScript tampil blok `finalNote` dengan tautan
+// ke /contact, supaya tidak ada tombol yang tampak mengirim tetapi tidak bisa.
 import HFIcon from '../../hf/HFIcon.astro';
-import { finalNote, sources, step2 as c } from '../../../content/private-request';
+import { finalNote, sources, step2 as c, submit } from '../../../content/private-request';
 import RequestField from './RequestField.astro';
 
 const arrow = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>`;
@@ -110,6 +108,13 @@ const arrow = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" strok
         </select>
       </RequestField>
 
+      <div class="pr-hp" aria-hidden="true">
+        <label>
+          Situs web (jangan diisi)
+          <input type="text" name="website" tabindex="-1" autocomplete="off" />
+        </label>
+      </div>
+
       <div class="pr-info" role="note">
         <HFIcon name="shield" size={20} />
         <p>
@@ -117,7 +122,7 @@ const arrow = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" strok
         </p>
       </div>
 
-      <div class="pr-final" role="note">
+      <div class="pr-final" role="note" data-pr-nojs>
         <span class="ic">
           <HFIcon name="clock" size={20} />
         </span>
@@ -131,11 +136,18 @@ const arrow = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" strok
         <a class="pr-ulink pr-back" href="#langkah-1" data-pr-prev>
           <span aria-hidden="true">&larr;</span> {c.back}
         </a>
-        <a class="pr-btn" href={finalNote.href}>
+        <a class="pr-btn" href={finalNote.href} data-pr-nojs>
           <span class="l">{finalNote.cta}</span>
           <span class="ic" set:html={arrow} />
         </a>
+        <button class="pr-btn" type="submit" data-pr-submit data-pr-js hidden>
+          <span class="l" data-pr-submit-label>
+            {submit.label}
+          </span>
+          <span class="ic" set:html={arrow} />
+        </button>
       </div>
+      <p class="pr-err pr-submit-err" role="alert" data-pr-submit-error hidden></p>
       <p class="pr-legal">
         {c.note} {c.privacyLead} <a href={c.privacyHref}>{c.privacyLink}</a>.
       </p>
