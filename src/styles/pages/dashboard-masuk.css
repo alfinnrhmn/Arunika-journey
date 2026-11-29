@@ -9,7 +9,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* Desain 1440 px: di layar lebih lebar komposisi (teks kiri, kartu kanan) tetap 1440 px dan berada di tengah,
+     bukan merenggang ke tepi; foto latar tetap memenuhi layar. */
+  padding-inline: max(0px, calc((100% - 1440px) / 2));
   background: var(--color-night);
+  /* Desain (frame Doop) tidak mewarisi tinggi baris global; teks tanpa line-height eksplisit memakai bawaan peramban. */
+  line-height: normal;
 }
 .m-photo {
   position: absolute;
@@ -36,7 +41,7 @@
 }
 .m-brand {
   position: absolute;
-  left: 72px;
+  left: calc(max(0px, (100% - 1440px) / 2) + 72px);
   top: 56px;
   display: flex;
   align-items: center;
@@ -49,16 +54,9 @@
   font-weight: 400;
   letter-spacing: -0.01em;
 }
-.m-tag {
-  font-size: 11px;
-  font-weight: 500;
-  border-radius: 999px;
-  padding: 3px 10px;
-  background: color-mix(in srgb, var(--color-dash-surface) 20%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-dash-surface) 30%, transparent);
-}
 .m-copy {
   position: relative;
+  min-width: 0;
   padding: 0 0 0 72px;
   max-width: 700px;
   color: var(--color-dash-surface);
@@ -98,7 +96,7 @@
 }
 .m-foot {
   position: absolute;
-  left: 72px;
+  left: calc(max(0px, (100% - 1440px) / 2) + 72px);
   bottom: 48px;
   font-size: 13px;
   color: var(--color-dash-surface);
@@ -108,6 +106,8 @@
 /* Kartu kaca (Masuk) */
 .m-glass {
   position: relative;
+  /* Kartu tidak boleh terjepit di layar sempit; teks di kirilah yang menyusut. */
+  flex: 0 0 auto;
   width: 456px;
   margin-right: 96px;
   padding: 36px 36px 30px;
@@ -160,6 +160,7 @@
 .m-f label {
   font-size: 13px;
   font-weight: 500;
+  opacity: 0.92;
 }
 .m-in {
   width: 100%;
@@ -184,7 +185,88 @@
 .m-hint {
   font-size: 12px;
   line-height: 18px;
+  opacity: 0.95;
+}
+/* Baris petunjuk Caps Lock + tautan kanan (frame Doop: .x-rowl). */
+.m-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  line-height: 18px;
+}
+/* Pemisah "atau", tombol Google, dan ajakan undangan (frame Doop: .x-or, .x-gbtn, .x-end). */
+.m-or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  opacity: 0.85;
+}
+.m-or i {
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, var(--color-dash-surface) 40%, transparent);
+}
+.m-gbtn {
+  height: 46px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-dash-surface);
+  border: 1px solid color-mix(in srgb, var(--color-dash-surface) 45%, transparent);
+  background: color-mix(in srgb, var(--color-dash-surface) 10%, transparent);
+  cursor: default;
+}
+.m-gbtn:disabled {
+  color: var(--color-dash-surface);
+  opacity: 1;
+}
+.m-gbtn .g {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-dash-surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.m-gbtn .g img {
+  display: block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.m-end {
+  text-align: center;
+  font-size: 13px;
+  line-height: 20px;
   opacity: 0.9;
+  margin: 0;
+}
+.m-end .m-link {
+  margin-left: 4px;
+}
+/* Tautan berwujud tombol nonaktif: tampil sebagai tautan bergaris bawah, tanpa gaya bawaan tombol. */
+.m-linkbtn {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: default;
+}
+.m-linkbtn:disabled {
+  color: var(--color-dash-surface);
+  opacity: 1;
 }
 .m-err {
   display: flex;
@@ -319,11 +401,6 @@
     width: 456px;
     max-width: 100%;
   }
-}
-
-/* Tombol utama di kartu kaca: ink gelap menyatu dengan kaca, jadi diberi garis terang tipis agar tetap terbaca. */
-.m-glass .d-bt[data-tone='primary'] {
-  border-color: color-mix(in srgb, var(--color-dash-surface) 45%, transparent);
 }
 
 /* ---- Langkah 2 masuk (kode 2FA) ---- */
