@@ -275,3 +275,22 @@ select.r-in {
 input[type='month'].r-in {
   width: 140px;
 }
+
+/* ---- Request Private Trip: tutup permintaan (details tanpa JavaScript) ---- */
+.q-close {
+  margin: 12px 20px 16px;
+}
+.q-close > summary {
+  display: inline-flex;
+  list-style: none;
+  cursor: pointer;
+}
+.q-close > summary::-webkit-details-marker {
+  display: none;
+}
+.q-close-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}

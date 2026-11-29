@@ -1,0 +1,66 @@
+---
+import { REQUEST_STATUS_LABEL, type RequestRow } from '../../features/quotes/admin';
+import Badge from './Badge.astro';
+import { ago, dateWithDay, requestTone } from './lib';
+
+/**
+ * Tabel daftar permintaan Private Trip. Setiap baris adalah tautan ke halaman detail (kode permintaan menjadi
+ * tautan yang meluas ke seluruh baris), sehingga bisa diklik dan difokus keyboard tanpa JavaScript. `back` (jalur
+ * daftar beserta filternya) dibawa ke detail lewat `?balik=`. `now` dari halaman agar semua baris memakai jam yang sama.
+ */
+interface Props {
+  rows: RequestRow[];
+  back: string;
+  now: Date;
+}
+const { rows, back, now } = Astro.props;
+const href = (id: string) => `/dashboard/request/${id}?balik=${encodeURIComponent(back)}`;
+const party = (r: RequestRow) =>
+  r.children > 0
+    ? `${r.participants} orang (${r.participants - r.children} dewasa, ${r.children} anak)`
+    : `${r.participants} orang`;
+---
+
+<table class="d-tbl r-tbl">
+  <caption class="d-sr">
+    Daftar permintaan Private Trip, yang paling lama menunggu di atas pada tab tinjauan
+  </caption>
+  <colgroup>
+    <col style="width:200px" />
+    <col />
+    <col style="width:170px" />
+    <col style="width:170px" />
+  </colgroup>
+  <thead>
+    <tr>
+      <th scope="col">Permintaan</th>
+      <th scope="col">Perjalanan</th>
+      <th scope="col">PIC</th>
+      <th scope="col">Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    {rows.map((r) => (
+      <tr>
+        <th scope="row">
+          <a class="rowlink" href={href(r.id)}>
+            {r.code}
+          </a>
+          <span class="who">{r.contactName}</span>
+        </th>
+        <td>
+          {r.destination ?? 'Tujuan belum ditentukan'}
+          <span class="sub">
+            {party(r)}
+            {r.startDate && ` · ${dateWithDay(r.startDate)}`}
+          </span>
+        </td>
+        <td class={r.assigneeName ? undefined : 'r-muted'}>{r.assigneeName ?? 'Belum ada PIC'}</td>
+        <td>
+          <Badge tone={requestTone(r.status)} label={REQUEST_STATUS_LABEL[r.status]} />
+          <span class="sub">{ago(r.createdAt, now)}</span>
+        </td>
+      </tr>
+    ))}
+  </tbody>
+</table>
