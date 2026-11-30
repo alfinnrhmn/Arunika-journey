@@ -1,0 +1,240 @@
+/* Penyusun proposal Private Trip (/dashboard/request/[id]/proposal). Diport dari frame Doop "Dashboard 16: Susun
+   Proposal". Dasar dashboard (kartu .d-pn, kolom .d-fd/.d-in/.d-ta, tombol) ada di dashboard.css dan
+   dashboard-reservasi.css; di sini hanya yang khas form proposal. */
+
+.p-form .d-in {
+  width: 100%;
+}
+.p-form select.d-in {
+  appearance: auto;
+}
+.p-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 20px 20px;
+}
+.p-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.p-three {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.2fr;
+  gap: 16px;
+}
+.p-story {
+  margin: 0;
+  padding: 14px 20px 18px;
+  border-top: 1px solid var(--color-dash-border);
+  color: var(--color-dash-text);
+  font-size: 13px;
+  line-height: 21px;
+  white-space: pre-wrap;
+}
+.p-rev blockquote {
+  margin: 0;
+  padding: 14px 20px 18px;
+  border-left: 3px solid var(--color-dawn-deep);
+  background: var(--color-dash-bg);
+  font-size: 14px;
+  line-height: 22px;
+  white-space: pre-wrap;
+}
+
+/* Galat per kolom */
+.p-err {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--color-status-full);
+}
+.p-pad {
+  padding: 0 20px 12px;
+}
+
+/* Itinerary */
+.p-days {
+  display: flex;
+  flex-direction: column;
+}
+.p-day {
+  border-top: 1px solid var(--color-dash-border);
+}
+.p-day > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 12px 20px;
+  cursor: pointer;
+  list-style: none;
+}
+.p-day > summary::-webkit-details-marker {
+  display: none;
+}
+.p-day > summary .n {
+  flex: none;
+  width: 56px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-dash-muted);
+}
+.p-day > summary .t {
+  font-size: 14px;
+  font-weight: 600;
+}
+.p-day[open] > summary {
+  background: var(--color-dash-bg);
+}
+.p-day-b {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 20px 20px;
+}
+.p-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.p-items-h,
+.p-item {
+  display: grid;
+  grid-template-columns: 84px 1fr 1.3fr;
+  gap: 8px;
+}
+.p-items-h {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-dash-muted);
+}
+.p-item-err {
+  grid-column: 1 / -1;
+}
+
+/* Penginapan */
+.p-stays {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px 20px;
+}
+.p-stay {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--color-dash-border);
+  border-radius: 10px;
+}
+.p-stay > legend {
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-dash-muted);
+}
+
+/* Harga */
+.p-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.p-lines-t {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.p-line {
+  display: grid;
+  grid-template-columns: 1fr 200px;
+  gap: 8px;
+}
+.p-money {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.p-dp {
+  margin: 0;
+}
+
+/* Aksi dan kesiapan */
+.p-acts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 20px 0;
+}
+.p-acts .d-bt {
+  width: 100%;
+}
+.p-ready {
+  padding: 14px 20px 0;
+}
+.p-ok {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-status-ok);
+}
+.p-miss-t {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.p-miss {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--color-status-full);
+}
+.p-versions {
+  list-style: none;
+  margin: 0;
+  padding: 4px 20px 12px;
+}
+.p-versions li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--color-dash-border);
+  font-size: 13px;
+}
+.p-versions li:first-child {
+  border-top: 0;
+}
+.p-versions li .d-help {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+  .p-two,
+  .p-three {
+    grid-template-columns: 1fr;
+  }
+  .p-items-h {
+    display: none;
+  }
+  .p-item {
+    grid-template-columns: 76px 1fr;
+  }
+  .p-item > input:nth-of-type(3) {
+    grid-column: 1 / -1;
+  }
+  .p-line {
+    grid-template-columns: 1fr 140px;
+  }
+}

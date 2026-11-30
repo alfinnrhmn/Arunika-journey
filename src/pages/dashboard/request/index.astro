@@ -15,11 +15,13 @@ import {
   REQUEST_TABS,
   REQUEST_TAB_LABEL,
 } from '../../../features/quotes';
+import { maybeHousekeep } from '../../../features/booking';
 import { guard } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
 
 const g = guard(Astro.locals, 'request.kelola');
 if ('response' in g) return g.response;
+maybeHousekeep();
 
 const params = Astro.url.searchParams;
 const tab = parseRequestTab(params.get('tab'));

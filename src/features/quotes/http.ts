@@ -42,3 +42,25 @@ export function readConfirmCookie(cookies: AstroCookies): ConfirmFlash | null {
 
 /** Kode permintaan yang valid secara bentuk (RQ-YYMM-NNNN). */
 export const isRequestCode = (s: string) => /^RQ-\d{4}-\d{4}$/.test(s);
+
+// ------------------------------------------------------------------------------------------------
+// Cookie akses proposal (pelanggan)
+// ------------------------------------------------------------------------------------------------
+
+/**
+ * Token akses proposal disimpan di cookie per kode (`arj_p_RQ-2611-0001`), berlaku di /private-trip/proposal
+ * selama 30 hari. Sumbernya: tautan email (`?t=`, ditukar menjadi cookie lalu dibersihkan dari URL) atau Cek
+ * Status setelah kode + email terverifikasi. Token tidak pernah dipantulkan ke HTML.
+ */
+const proposalCookie = (code: string) => `arj_p_${code}`;
+export function setProposalCookie(cookies: AstroCookies, code: string, token: string) {
+  cookies.set(proposalCookie(code), token, {
+    path: '/private-trip/proposal',
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isProd,
+    maxAge: 30 * 24 * 3600,
+  });
+}
+export const readProposalToken = (cookies: AstroCookies, code: string) =>
+  isRequestCode(code) ? (cookies.get(proposalCookie(code))?.value ?? '') : '';
