@@ -156,8 +156,19 @@ const track = [
               <label class="pp-chk">
                 <input type="checkbox" name="setuju" value="ya" required />
                 <span>
-                  Saya sudah membaca itinerary, harga, dan syarat pada proposal ini, dan saya
-                  menyetujuinya.
+                  Saya sudah membaca itinerary, harga, dan syarat pada proposal ini, serta{' '}
+                  <a href="/legal/syarat-ketentuan" target="_blank" rel="noopener">
+                    Syarat dan Ketentuan
+                  </a>
+                  {', '}
+                  <a href="/legal/kebijakan-privasi" target="_blank" rel="noopener">
+                    Kebijakan Privasi
+                  </a>
+                  {', dan '}
+                  <a href="/legal/pembatalan-refund" target="_blank" rel="noopener">
+                    Kebijakan Batal dan Refund
+                  </a>
+                  {', dan saya menyetujuinya.'}
                 </span>
               </label>
               <button class="pp-btn" type="submit">
@@ -371,7 +382,13 @@ const track = [
         </details>
         <details>
           <summary>Pembatalan dan refund</summary>
-          <div class="bd">[Ketentuan pembatalan dan refund: dikonfirmasi klien]</div>
+          <div class="bd">
+            Pembatalan dan refund mengikuti{' '}
+            <a href="/legal/pembatalan-refund" target="_blank" rel="noopener">
+              Kebijakan Batal dan Refund
+            </a>
+            {' yang berlaku saat Anda menyetujui proposal ini. Angka refund: [ditentukan klien]'}
+          </div>
         </details>
         <details>
           <summary>Perubahan itinerary</summary>
