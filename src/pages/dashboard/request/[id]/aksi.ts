@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { safeBack } from '../../../../components/dashboard/lib';
 import {
   claimRequest,
+  convertToBooking,
   declineRequest,
   isQuoteError,
   releaseRequest,
@@ -12,7 +13,7 @@ import { guard, isUuid, seeOther } from '../../../../server/auth/guard';
 import { getDb } from '../../../../server/db';
 
 /**
- * Aksi tinjauan Request Private Trip (DB-03): `aksi` = mulai | ambil | lepas | tutup. Izin `request.kelola`.
+ * Aksi tinjauan Request Private Trip (DB-03): `aksi` = mulai | ambil | lepas | tutup | booking. Izin `request.kelola`.
  * Siapa pelaku dan perannya diambil dari sesi, bukan dari form. Hasil dikembalikan ke halaman detail lewat
  * redirect 303 dengan kunci tetap (bukan teks dari masukan): `hasil=mulai|ambil|lepas|ditutup` atau
  * `galat=tidak-ditemukan|status|sudah-ada-pic|bukan-pic|alasan|aksi`. Aturan status ada di domain
@@ -67,6 +68,10 @@ export const POST: APIRoute = async ({ params, request, locals }) => {
       case 'tutup':
         await declineRequest(db, { ...actor, reason: field('alasan', 1000) });
         return to('hasil=ditutup');
+      case 'booking':
+        // Dari proposal yang sudah disetujui pelanggan; angka diambil dari proposal di server, bukan dari form.
+        await convertToBooking(db, { requestId: id, actorId: g.staff.id });
+        return to('hasil=booking');
       default:
         return to('galat=aksi');
     }

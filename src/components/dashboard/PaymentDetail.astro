@@ -112,7 +112,7 @@ const presets = [
       <div class="d-rw">
         <dt>Berangkat</dt>
         <dd>
-          {dateWithDay(payment.departureDate)}
+          {payment.departureDate ? dateWithDay(payment.departureDate) : 'Tanggal belum ditentukan'}
           <small>
             {payment.seatCount} peserta ({booking.adults} dewasa
             {booking.children > 0 ? `, ${booking.children} anak` : ''})

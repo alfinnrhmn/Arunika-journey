@@ -17,6 +17,8 @@ interface Props {
   lapsed: boolean;
 }
 const { view, accounts, error, lapsed } = Astro.props;
+/** Private Trip: tanpa jadwal dan kuota, jadi teks tidak boleh menyebut kursi atau kuota. */
+const priv = view.type === 'private';
 
 const amount = view.payment?.amount ?? view.dpAmount;
 const deadline = view.holdExpiresAt ? formatWib(view.holdExpiresAt) : null;
@@ -109,7 +111,8 @@ const deadline = view.holdExpiresAt ? formatWib(view.holdExpiresAt) : null;
     </div>
   )}
   <p class="bs-fine">
-    Belum bisa membayar sekarang? Kuota Anda dilepas otomatis setelah batas waktu dan tidak ada
-    biaya. Anda dapat memesan lagi selama kuota masih tersedia.
+    {priv
+      ? 'Belum bisa membayar sekarang? Booking ini ditutup otomatis setelah batas waktu dan tidak ada biaya. Hubungi kami bila Anda memerlukan waktu tambahan atau tagihan baru.'
+      : 'Belum bisa membayar sekarang? Kuota Anda dilepas otomatis setelah batas waktu dan tidak ada biaya. Anda dapat memesan lagi selama kuota masih tersedia.'}
   </p>
 </div>

@@ -198,6 +198,10 @@ export function eventLabel(action: string): string {
       return 'Pelanggan meminta revisi';
     case 'quote_request.expired':
       return 'Kedaluwarsa: proposal tidak diputuskan';
+    case 'quote_request.converted':
+      return 'Booking dan tagihan DP dibuat';
+    case 'quote_request.reopened':
+      return 'Dibuka lagi: batas bayar DP lewat';
     default:
       return 'Perubahan tercatat';
   }
@@ -244,6 +248,10 @@ const REQUEST_RESULTS: Record<string, Flash> = {
     text: 'Permintaan mulai disusun. Anda menjadi PIC bila sebelumnya belum ada.',
   },
   ditutup: { tone: 'ok', text: 'Permintaan ditutup sebagai Tidak dilanjutkan.' },
+  booking: {
+    tone: 'ok',
+    text: 'Booking dan tagihan DP dibuat. Pelanggan menerima tautan pembayaran lewat email dan Cek Status; buktinya masuk ke antrean Pembayaran.',
+  },
   'proposal-kirim': {
     tone: 'ok',
     text: 'Proposal terkirim. Pelanggan melihatnya lewat tautan di email atau lewat Cek Status.',

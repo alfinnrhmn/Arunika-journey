@@ -67,7 +67,11 @@ const price = {
         <span>{partyText(view.adults, view.children)}</span>
       </div>
     </div>
-    <HFPriceSummary price={price} balanceNote="dilunasi sesuai jadwal pelunasan [diisi klien]." />
+    <HFPriceSummary
+      price={price}
+      lineMode={view.type === 'private' ? 'label' : 'peserta'}
+      balanceNote="dilunasi sesuai jadwal pelunasan [diisi klien]."
+    />
   </aside>
   <p class="bs-ppn">Harga sudah termasuk PPN</p>
 </div>

@@ -14,6 +14,7 @@ import { getDb } from '../../server/db';
 import { getTripDetail } from '../../features/trips/queries';
 import {
   findBookingByAccess,
+  setAccessCookie,
   getBookingSettings,
   isBookingCode,
   maybeHousekeep,
@@ -23,6 +24,9 @@ import {
 // Halaman ini memuat data pribadi pemesan: jangan diindeks dan jangan disimpan cache bersama.
 Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
 Astro.response.headers.set('Cache-Control', 'private, no-store');
+// Tautan email Private Trip membawa `?t=`. `same-origin` (bukan `no-referrer`): dengan `no-referrer` peramban
+// mengirim `Origin: null` pada form POST dan pemeriksaan asal menolak pelanggan sungguhan.
+Astro.response.headers.set('Referrer-Policy', 'same-origin');
 
 maybeHousekeep();
 
@@ -30,13 +34,22 @@ const code = (Astro.params.code ?? '').toUpperCase();
 if (!isBookingCode(code)) return Astro.redirect('/cek-status', 303);
 
 const db = getDb();
+// Tautan dari email (booking Private Trip): token diverifikasi, ditukar menjadi cookie akses, lalu URL dibersihkan
+// agar token tidak tinggal di bilah alamat atau riwayat. Token yang tidak berlaku jatuh ke cookie yang ada.
+const fromEmail = Astro.url.searchParams.get('t') ?? '';
+if (fromEmail && (await findBookingByAccess(db, code, fromEmail))) {
+  setAccessCookie(Astro.cookies, code, fromEmail);
+  return Astro.redirect(`/pesanan/${code}`, 303);
+}
 const token = readAccessToken(Astro.cookies, code);
 const view = token ? await findBookingByAccess(db, code, token) : null;
 if (!view) return Astro.redirect(`/cek-status?kode=${encodeURIComponent(code)}`, 303);
 // Draf tidak punya halaman pesanan; seharusnya tidak pernah terjadi, tetapi jangan render setengah jalan.
 if (view.status === 'draft') return Astro.redirect('/cek-status', 303);
 
-const trip = await getTripDetail(db, view.trip.slug);
+// Private Trip tidak punya halaman trip (slug kosong): ringkasan tampil tanpa foto.
+const trip = view.type === 'private' ? null : await getTripDetail(db, view.trip.slug);
+const priv = view.type === 'private';
 const now = new Date();
 const lapsed = !!view.holdExpiresAt && view.holdExpiresAt <= now;
 // Hanya kunci yang dikenal yang dipetakan ke teks tetap; nilai query mentah tidak dipantulkan.
@@ -80,7 +93,9 @@ const shells: Record<Kind, ShellInfo> = {
     hand: 'Satu langkah lagi',
     lead: 'Selesaikan pembayaran',
     em: 'DP',
-    lede: 'Booking Anda sudah tercatat dan kuota dikunci. Transfer DP lalu unggah bukti sebelum batas waktu.',
+    lede: priv
+      ? 'Booking Private Trip Anda sudah tercatat dari proposal yang Anda setujui. Transfer DP lalu unggah bukti sebelum batas waktu.'
+      : 'Booking Anda sudah tercatat dan kuota dikunci. Transfer DP lalu unggah bukti sebelum batas waktu.',
     badge: { label: 'Pending Payment', tone: 'pending' },
   },
   verifying: {
@@ -90,7 +105,9 @@ const shells: Record<Kind, ShellInfo> = {
     hand: 'Bukti diterima',
     lead: 'Kami sedang',
     em: 'memverifikasi DP Anda',
-    lede: 'Status berubah menjadi Confirmed setelah pembayaran terverifikasi. Kuota Anda tetap aman selama proses ini.',
+    lede: priv
+      ? 'Status berubah menjadi Confirmed setelah pembayaran terverifikasi. Booking Anda tetap berlaku selama proses ini.'
+      : 'Status berubah menjadi Confirmed setelah pembayaran terverifikasi. Kuota Anda tetap aman selama proses ini.',
     badge: { label: 'Verifikasi', tone: 'pending' },
   },
   confirmed: {
@@ -122,7 +139,9 @@ const shells: Record<Kind, ShellInfo> = {
     hand: 'Belum berhasil',
     lead: rejected ? 'Bukti pembayaran' : 'Pembayaran',
     em: rejected ? 'belum dapat diterima' : 'belum berhasil',
-    lede: 'Booking ini tidak dilanjutkan dan kursinya sudah dilepas kembali ke jadwal.',
+    lede: priv
+      ? 'Booking ini ditutup karena batas waktu pembayaran DP lewat. Hubungi kami agar tim membuat tagihan DP yang baru.'
+      : 'Booking ini tidak dilanjutkan dan kursinya sudah dilepas kembali ke jadwal.',
     badge: { label: 'Tidak berhasil', tone: 'full' },
   },
   attention: {
