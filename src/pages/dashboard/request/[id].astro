@@ -21,15 +21,19 @@ import {
 import {
   DECLINE_REASON_MAX,
   getRequestDetail,
+  listProposalVersions,
   REQUEST_STATUS_LABEL,
 } from '../../../features/quotes';
+import { formatRupiah } from '../../../lib/format';
 import { budgets, sources } from '../../../content/private-request';
 import { formatDuration } from '../../../lib/format';
+import { maybeHousekeep } from '../../../features/booking';
 import { guard } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
 
 const g = guard(Astro.locals, 'request.kelola');
 if ('response' in g) return g.response;
+maybeHousekeep();
 const staff = g.staff;
 
 const detail = await getRequestDetail(getDb(), Astro.params.id ?? '');
@@ -50,6 +54,17 @@ const mine = !!assignee && assignee.id === staff.id;
 const canClaim = open && !assignee;
 const canRelease = open && !!assignee && (mine || staff.role === 'owner');
 const canStart = !!r && r.status === 'pending_review';
+/** Proposal disusun saat Menyusun proposal atau Revisi diminta (versi baru). */
+const canCompose = !!r && (r.status === 'in_progress' || r.status === 'revision_requested');
+const versions = r ? await listProposalVersions(getDb(), r.id) : [];
+const hasDraft = versions.some((v) => v.status === 'draft');
+const VERSION_LABEL = {
+  draft: 'Draf',
+  sent: 'Terkirim',
+  approved: 'Disetujui',
+  rejected: 'Revisi diminta',
+  superseded: 'Digantikan',
+} as const;
 
 const adults = r ? r.participants - r.children : 0;
 const party = r
@@ -169,14 +184,61 @@ const aksiUrl = r ? `/dashboard/request/${r.id}/aksi` : '';
           <section class="d-pn" aria-labelledby="h-proposal">
             <header>
               <h2 id="h-proposal">Proposal</h2>
-              <span class="d-help">{detail.proposalCount} versi</span>
+              <span class="d-help">{versions.length} versi</span>
             </header>
-            <div class="d-empty">
-              <b>Penyusunan proposal menyusul</b>
-              Harga, itinerary, dan pengiriman proposal belum bisa dilakukan dari dashboard.
-              Permintaan yang sudah mulai disusun tetap berstatus Menyusun proposal sampai fitur ini
-              tersedia.
-            </div>
+            {versions.length === 0 ? (
+              <div class="d-empty">
+                <b>Belum ada proposal</b>
+                {canCompose
+                  ? 'Susun itinerary, fasilitas, dan harga final, lalu kirim ke pelanggan.'
+                  : r.status === 'pending_review'
+                    ? 'Mulai menyusun dulu, lalu proposal bisa disusun dari sini.'
+                    : 'Permintaan ini tidak lagi menerima proposal baru.'}
+              </div>
+            ) : (
+              <table class="d-tbl r-ptbl">
+                <caption class="d-sr">Versi proposal</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Versi</th>
+                    <th scope="col" class="num">
+                      Harga final
+                    </th>
+                    <th scope="col">Berlaku sampai</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {versions.map((v) => (
+                    <tr>
+                      <th scope="row">
+                        Versi {v.version}
+                        <span class="sub">
+                          {v.sentAt ? `Dikirim ${stamp(v.sentAt, true)}` : 'Belum dikirim'}
+                        </span>
+                      </th>
+                      <td class="num">{formatRupiah(v.priceTotal)}</td>
+                      <td>{stamp(v.validUntil, true).split(',')[0]}</td>
+                      <td>
+                        {VERSION_LABEL[v.status]}
+                        {v.revisionNote && <span class="sub">{v.revisionNote}</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {canCompose && (
+              <div class="r-acts">
+                <a class="d-bt" data-tone="primary" href={`/dashboard/request/${r.id}/proposal`}>
+                  {hasDraft
+                    ? 'Lanjutkan draf proposal'
+                    : versions.length > 0
+                      ? 'Susun versi baru'
+                      : 'Susun proposal'}
+                </a>
+              </div>
+            )}
           </section>
         </div>
 

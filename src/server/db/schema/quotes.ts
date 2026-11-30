@@ -107,6 +107,14 @@ export const proposals = pgTable(
       .$type<unknown[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
+    /**
+     * Isi proposal yang tampil ke pelanggan selain itinerary dan inklusi: judul, catatan, penginapan, rincian
+     * harga, basis hitung, catatan tim, dan catatan pelunasan. Bentuknya divalidasi aplikasi (features/quotes).
+     */
+    content: jsonb('content')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     /** Harga final (IDR, sudah termasuk PPN); tidak pernah dihitung otomatis. */
     priceTotal: idr('price_total').notNull(),
     validUntil: tstz('valid_until').notNull(),

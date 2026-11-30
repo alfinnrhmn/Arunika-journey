@@ -1,8 +1,8 @@
 ---
 // Halaman Proposal Review (gaya Red Dot). Menerima data berbentuk baris DB (ProposalView) dan memilih
 // tampilan menurut status: review (menunggu persetujuan), revision (revisi diminta), approved, expired.
-// TAMPILAN SAJA: tombol Setujui, Minta revisi, dan Unduh PDF belum tersambung ke backend, jadi tidak
-// ditampilkan; yang ada hanya tautan WhatsApp (bila nomornya sudah diisi klien) dan cetak browser.
+// Setujui dan Minta revisi tersambung ke server (form POST di ReviewView). Unduh PDF belum ada, jadi tidak
+// ditampilkan; yang tersedia: tautan WhatsApp (bila nomornya sudah diisi klien) dan cetak browser.
 import Public from '../../../layouts/Public.astro';
 import HFNavRD from '../../hf/HFNavRD.astro';
 import '../../../styles/pages/booking-status.css';
@@ -16,8 +16,10 @@ import { proposalKind } from './lib';
 
 interface Props {
   view: ProposalView;
+  /** Pesan galat tetap dari server (kunci sudah dipetakan halaman), bukan nilai masukan. */
+  flash?: { tone: 'ok' | 'bad'; text: string } | null;
 }
-const { view } = Astro.props;
+const { view, flash = null } = Astro.props;
 const kind = proposalKind(view);
 ---
 
@@ -31,6 +33,11 @@ const kind = proposalKind(view);
     {view.sample && (
       <p class="pp-sample" role="note">
         Pratinjau pengembangan: data contoh, bukan permintaan atau harga yang sebenarnya.
+      </p>
+    )}
+    {flash && (
+      <p class="pp-flash" data-tone={flash.tone} role="alert">
+        {flash.text}
       </p>
     )}
     {(kind === 'review' || kind === 'revision') && <ReviewView view={view} kind={kind} />}
