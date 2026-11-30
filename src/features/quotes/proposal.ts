@@ -90,6 +90,12 @@ export function rowToInput(row: ProposalRecord): ProposalInput {
   };
 }
 
+/** Persentase DP yang dibekukan saat proposal dikirim; null untuk draf atau data lama (pakai Pengaturan). */
+export function frozenDpPercent(content: unknown): number | null {
+  const v = (content as { dpPercent?: unknown } | null)?.dpPercent;
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 100 ? v : null;
+}
+
 function inputToColumns(input: ProposalInput, startDate: string | null, now: Date) {
   const validUntil = input.validUntil || addDaysIso(jakartaToday(now), LIMITS.defaultValidDays);
   const itinerary: ProposalDay[] = input.itinerary.map((d, i) => ({
@@ -348,9 +354,17 @@ export async function sendProposal(
         and(eq(proposals.quoteRequestId, req.id), inArray(proposals.status, ['sent', 'rejected'])),
       );
     const token = newToken();
+    // Persentase DP DIBEKUKAN saat proposal dikirim: yang dilihat pelanggan dan yang kelak ditagih saat booking
+    // dibuat sama, walau Pengaturan berubah di antaranya.
+    const dpPercent = await currentDpPercent(tx);
     await tx
       .update(proposals)
-      .set({ status: 'sent', sentAt: now, accessTokenHash: hashToken(token) })
+      .set({
+        status: 'sent',
+        sentAt: now,
+        accessTokenHash: hashToken(token),
+        content: { ...(draft.content as Record<string, unknown>), dpPercent },
+      })
       .where(eq(proposals.id, draft.id));
     await tx
       .update(quoteRequests)
@@ -456,7 +470,11 @@ export async function findProposalByAccess(
       ),
     );
   if (!row) return null;
-  return toView(row.request, row.proposal, await currentDpPercent(db));
+  return toView(
+    row.request,
+    row.proposal,
+    frozenDpPercent(row.proposal.content) ?? (await currentDpPercent(db)),
+  );
 }
 
 /**

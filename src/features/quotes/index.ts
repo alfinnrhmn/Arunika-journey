@@ -5,6 +5,7 @@ export * from './submit';
 export * from './status';
 export * from './admin';
 export * from './proposal';
+export * from './convert';
 export * from './proposal-form';
 export * from './proposal-schemas';
 export * from './summary';

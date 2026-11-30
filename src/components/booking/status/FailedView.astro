@@ -12,6 +12,8 @@ interface Props {
   rejected: boolean;
 }
 const { view, rejected } = Astro.props;
+/** Private Trip: tanpa jadwal dan kuota, jadi teks tidak boleh menyebut kursi atau kuota. */
+const priv = view.type === 'private';
 ---
 
 <div class="bs-alert" role="status">
@@ -25,8 +27,9 @@ const { view, rejected } = Astro.props;
         : 'Pembayaran DP belum kami terima sebelum batas waktu.'}
     </b>
     <div class="sub">
-      Kursi untuk booking ini sudah dilepas kembali ke jadwal. Jika Anda sudah mentransfer, hubungi
-      kami dengan kode booking di bawah.
+      {priv
+        ? 'Booking ini sudah ditutup karena batas waktu pembayaran DP lewat. Proposal Anda tidak hilang: hubungi kami dengan kode booking di bawah agar tim membuat tagihan DP yang baru. Jika Anda sudah mentransfer, sebutkan juga itu.'
+        : 'Kursi untuk booking ini sudah dilepas kembali ke jadwal. Jika Anda sudah mentransfer, hubungi kami dengan kode booking di bawah.'}
     </div>
   </div>
 </div>
@@ -69,8 +72,12 @@ const { view, rejected } = Astro.props;
 </div>
 
 <div class="bs-actions bs-actions-top">
-  <a class="bs-btn" data-tone="primary" href={`/trips/${view.trip.slug}`}>
-    <span>Mulai ulang</span>
+  <a
+    class="bs-btn"
+    data-tone="primary"
+    href={priv ? '/cek-status?tab=private' : `/trips/${view.trip.slug}`}
+  >
+    <span>{priv ? 'Cek status permintaan' : 'Mulai ulang'}</span>
     <svg
       class="arr"
       viewBox="0 0 24 24"

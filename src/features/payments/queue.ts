@@ -1,10 +1,12 @@
-import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Executor } from '../../server/db/codes';
 import {
   bookingParticipants,
   bookings,
   media,
   payments,
+  proposals,
+  quoteRequests,
   tripSchedules,
   trips,
   users,
@@ -62,13 +64,16 @@ export async function listPayments(
       contactName: bookings.contactName,
       seatCount: bookings.seatCount,
       totalAmount: bookings.totalAmount,
-      tripTitle: trips.title,
-      departureDate: tripSchedules.departureDate,
+      // Private Trip tidak punya jadwal atau trip: judul dan tanggal dari permintaan lewat proposal.
+      tripTitle: sql<string>`coalesce(${trips.title}, 'Private Trip ' || coalesce(${quoteRequests.destination}, ''))`,
+      departureDate: sql<string>`coalesce(${tripSchedules.departureDate}::text, ${quoteRequests.startDate}::text, '')`,
     })
     .from(payments)
     .innerJoin(bookings, eq(bookings.id, payments.bookingId))
-    .innerJoin(tripSchedules, eq(tripSchedules.id, bookings.scheduleId))
-    .innerJoin(trips, eq(trips.id, tripSchedules.tripId))
+    .leftJoin(tripSchedules, eq(tripSchedules.id, bookings.scheduleId))
+    .leftJoin(trips, eq(trips.id, tripSchedules.tripId))
+    .leftJoin(proposals, eq(proposals.id, bookings.proposalId))
+    .leftJoin(quoteRequests, eq(quoteRequests.id, proposals.quoteRequestId))
     .where(inArray(payments.status, [...TAB_STATUSES[tab]]))
     // Antrean: yang paling lama menunggu di atas (FIFO). Riwayat: yang terbaru di atas.
     .orderBy(tab === 'verifikasi' ? asc(payments.updatedAt) : desc(payments.updatedAt))
@@ -141,13 +146,16 @@ export async function getPaymentReview(
       verifiedBy: payments.verifiedBy,
       proofMediaId: payments.proofMediaId,
       b: bookings,
-      tripTitle: trips.title,
-      departureDate: tripSchedules.departureDate,
+      // Private Trip tidak punya jadwal atau trip: judul dan tanggal dari permintaan lewat proposal.
+      tripTitle: sql<string>`coalesce(${trips.title}, 'Private Trip ' || coalesce(${quoteRequests.destination}, ''))`,
+      departureDate: sql<string>`coalesce(${tripSchedules.departureDate}::text, ${quoteRequests.startDate}::text, '')`,
     })
     .from(payments)
     .innerJoin(bookings, eq(bookings.id, payments.bookingId))
-    .innerJoin(tripSchedules, eq(tripSchedules.id, bookings.scheduleId))
-    .innerJoin(trips, eq(trips.id, tripSchedules.tripId))
+    .leftJoin(tripSchedules, eq(tripSchedules.id, bookings.scheduleId))
+    .leftJoin(trips, eq(trips.id, tripSchedules.tripId))
+    .leftJoin(proposals, eq(proposals.id, bookings.proposalId))
+    .leftJoin(quoteRequests, eq(quoteRequests.id, proposals.quoteRequestId))
     .where(eq(payments.id, paymentId));
   if (!p) return null;
 

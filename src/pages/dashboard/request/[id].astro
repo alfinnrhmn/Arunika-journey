@@ -1,8 +1,8 @@
 ---
-// Detail Request Private Trip (DB-03): isian pelanggan, kontak, status, PIC, dan riwayat. Aksi nyata yang ada:
-// Mulai menyusun, Ambil/Lepas PIC, dan Tutup (Tidak dilanjutkan, dengan alasan), semuanya POST ke
-// /dashboard/request/[id]/aksi dan diputuskan di server (tombol di sini hanya mengikuti apa yang boleh).
-// Penyusunan dan pengiriman proposal belum ada, jadi tidak ada form harga atau tombol kirim proposal.
+// Detail Request Private Trip (DB-03): isian pelanggan, kontak, status, PIC, proposal, booking, dan riwayat. Aksi:
+// Mulai menyusun, Ambil/Lepas PIC, Tutup (Tidak dilanjutkan, dengan alasan), dan Buat booking (dari proposal yang
+// disetujui pelanggan), semuanya POST ke /dashboard/request/[id]/aksi dan diputuskan di server (tombol di sini
+// hanya mengikuti apa yang boleh). Proposal disusun di /dashboard/request/[id]/proposal.
 // Izin `request.kelola` dicek di server.
 import '../../../styles/pages/dashboard-reservasi.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
@@ -20,6 +20,7 @@ import {
 } from '../../../components/dashboard/lib';
 import {
   DECLINE_REASON_MAX,
+  findBookingForRequest,
   getRequestDetail,
   listProposalVersions,
   REQUEST_STATUS_LABEL,
@@ -58,6 +59,18 @@ const canStart = !!r && r.status === 'pending_review';
 const canCompose = !!r && (r.status === 'in_progress' || r.status === 'revision_requested');
 const versions = r ? await listProposalVersions(getDb(), r.id) : [];
 const hasDraft = versions.some((v) => v.status === 'draft');
+/** Booking terbaru dari proposal ini (ada setelah dikonversi; bisa Expired bila DP tidak masuk). */
+const booking = r ? await findBookingForRequest(getDb(), r.id) : null;
+const canConvert = !!r && r.status === 'approved';
+const BOOKING_LABEL: Record<string, string> = {
+  pending_payment: 'Menunggu pembayaran DP',
+  confirmed: 'Confirmed',
+  completed: 'Selesai',
+  expired: 'Kedaluwarsa',
+  cancelled: 'Dibatalkan',
+  refunded: 'Refund',
+  needs_attention: 'Perlu perhatian',
+};
 const VERSION_LABEL = {
   draft: 'Draf',
   sent: 'Terkirim',
@@ -243,6 +256,58 @@ const aksiUrl = r ? `/dashboard/request/${r.id}/aksi` : '';
         </div>
 
         <div class="d-stack">
+          {(canConvert || booking) && (
+            <section class="d-pn" aria-labelledby="h-booking">
+              <header>
+                <h2 id="h-booking">Booking</h2>
+              </header>
+              {booking ? (
+                <dl class="r-pn-body">
+                  <div class="d-rw">
+                    <dt>Kode booking</dt>
+                    <dd>{booking.code}</dd>
+                  </div>
+                  <div class="d-rw">
+                    <dt>Status</dt>
+                    <dd>
+                      {BOOKING_LABEL[booking.status] ?? 'Perubahan tercatat'}
+                      {booking.status === 'pending_payment' && booking.holdExpiresAt && (
+                        <small>Batas bayar DP {stamp(booking.holdExpiresAt, true)} WIB</small>
+                      )}
+                    </dd>
+                  </div>
+                  <div class="d-rw">
+                    <dt>Total / DP</dt>
+                    <dd>
+                      {formatRupiah(booking.totalAmount)}
+                      <small>DP {formatRupiah(booking.dpAmount)}</small>
+                    </dd>
+                  </div>
+                </dl>
+              ) : (
+                <p class="d-note">
+                  Pelanggan sudah menyetujui proposal. Buat booking untuk menagih DP; bukti transfer
+                  pelanggan masuk ke antrean Pembayaran.
+                </p>
+              )}
+              <div class="r-acts">
+                {canConvert && (
+                  <form method="post" action={aksiUrl} data-once>
+                    <input type="hidden" name="aksi" value="booking" />
+                    <input type="hidden" name="balik" value={back} />
+                    <button class="d-bt" data-tone="primary" type="submit">
+                      {booking ? 'Buat booking baru' : 'Buat booking dan tagihan DP'}
+                    </button>
+                  </form>
+                )}
+                {booking && booking.status !== 'expired' && (
+                  <a class="d-bt" href="/dashboard/pembayaran">
+                    Buka antrean Pembayaran
+                  </a>
+                )}
+              </div>
+            </section>
+          )}
           <section class="d-pn" aria-labelledby="h-kontak">
             <header>
               <h2 id="h-kontak">Kontak pelanggan</h2>
