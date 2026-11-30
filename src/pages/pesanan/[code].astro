@@ -9,6 +9,7 @@ import VerifyingView from '../../components/booking/status/VerifyingView.astro';
 import ConfirmedView from '../../components/booking/status/ConfirmedView.astro';
 import FailedView from '../../components/booking/status/FailedView.astro';
 import NeutralView from '../../components/booking/status/NeutralView.astro';
+import ParticipantsForm from '../../components/booking/status/ParticipantsForm.astro';
 import { proofErrorText, type ShellInfo } from '../../components/booking/status/lib';
 import { getDb } from '../../server/db';
 import { getTripDetail } from '../../features/trips/queries';
@@ -16,7 +17,9 @@ import {
   findBookingByAccess,
   setAccessCookie,
   getBookingSettings,
+  EDITABLE_STATUSES,
   isBookingCode,
+  loadParticipantRows,
   maybeHousekeep,
   readAccessToken,
 } from '../../features/booking';
@@ -56,6 +59,10 @@ const lapsed = !!view.holdExpiresAt && view.holdExpiresAt <= now;
 const params = Astro.url.searchParams;
 const errorText = proofErrorText(params.get('galat'));
 const justSent = params.get('bukti') === 'ok';
+// Private Trip: daftar peserta diisi pelanggan di halaman ini selama booking masih menunggu pembayaran atau confirmed.
+const showParticipants =
+  view.type === 'private' && (EDITABLE_STATUSES as readonly string[]).includes(view.status);
+const savedParticipants = showParticipants ? await loadParticipantRows(db, view.id) : new Map();
 
 const paymentStatus = view.payment?.status;
 type Kind =
@@ -195,6 +202,14 @@ const shell = shells[kind];
   {kind === 'attention' && <NeutralView view={view} kind="needs_attention" />}
   {kind === 'cancelled' && <NeutralView view={view} kind="cancelled" />}
   {kind === 'refunded' && <NeutralView view={view} kind="refunded" />}
+  {showParticipants && (
+    <ParticipantsForm
+      view={view}
+      saved={savedParticipants}
+      result={params.get('peserta')}
+      num={kind === 'confirmed' ? '04' : kind === 'pending' ? '03' : '02'}
+    />
+  )}
 </StatusShell>
 
 <script>

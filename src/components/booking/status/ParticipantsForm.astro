@@ -1,0 +1,87 @@
+---
+// Daftar peserta booking Private Trip (diisi pelanggan setelah booking dibuat). Form HTML biasa (POST-Redirect-GET)
+// ke /pesanan/<kode>/peserta; boleh diisi bertahap (baris kosong dilewati). Jenis peserta (dewasa lalu anak)
+// ditentukan server dari urutan baris, jadi di sini hanya label. Hasil dipetakan ke teks tetap, bukan nilai query.
+import SectionHead from './SectionHead.astro';
+import type { BookingView } from '../../../features/booking/status';
+
+interface Props {
+  view: BookingView;
+  /** Isian tersimpan menurut indeks baris (0..n-1). */
+  saved: Map<number, { fullName: string; specialNeeds: string | null }>;
+  /** Kunci hasil dari query (`ok`, `galat`, `status`, `batas`); selain itu diabaikan. */
+  result: string | null;
+  num: string;
+}
+const { view, saved, result, num } = Astro.props;
+
+const RESULTS: Record<string, { tone: 'ok' | 'bad'; text: string }> = {
+  ok: {
+    tone: 'ok',
+    text: 'Daftar peserta tersimpan. Anda bisa mengubahnya lagi kapan saja sebelum perjalanan.',
+  },
+  galat: {
+    tone: 'bad',
+    text: 'Daftar belum tersimpan. Nama peserta minimal 2 huruf dan catatan maksimal 300 karakter. Periksa isian lalu simpan lagi.',
+  },
+  status: { tone: 'bad', text: 'Booking ini tidak lagi menerima perubahan daftar peserta.' },
+  batas: {
+    tone: 'bad',
+    text: 'Terlalu banyak percobaan dalam waktu singkat. Coba lagi beberapa menit lagi.',
+  },
+};
+const flash = result && Object.hasOwn(RESULTS, result) ? RESULTS[result]! : null;
+const rows = Array.from({ length: view.seatCount }, (_, i) => ({
+  i,
+  kind: i < view.adults ? 'Dewasa' : 'Anak',
+  name: saved.get(i)?.fullName ?? '',
+  note: saved.get(i)?.specialNeeds ?? '',
+}));
+const filled = rows.filter((r) => r.name).length;
+---
+
+<div id="peserta">
+  <SectionHead num={num} title="Daftar peserta" />
+  <p class="bs-hint">
+    {filled} dari {view.seatCount} peserta terisi. Boleh diisi bertahap; nama dipakai untuk daftar
+    perjalanan.
+  </p>
+  {flash && (
+    <p
+      class={flash.tone === 'ok' ? 'bs-ok' : 'bs-err'}
+      role={flash.tone === 'ok' ? 'status' : 'alert'}
+    >
+      <span>{flash.text}</span>
+    </p>
+  )}
+  <form class="bs-pp" method="post" action={`/pesanan/${view.code}/peserta`} data-once>
+    {rows.map((r) => (
+      <fieldset class="bs-pp-row">
+        <legend>
+          Peserta {r.i + 1} <span>{r.kind}</span>
+        </legend>
+        <label for={`nama-${r.i}`}>Nama lengkap</label>
+        <input
+          id={`nama-${r.i}`}
+          name="nama"
+          type="text"
+          maxlength="100"
+          autocomplete="off"
+          value={r.name}
+        />
+        <label for={`catatan-${r.i}`}>Catatan khusus (alergi, kebutuhan aksesibilitas)</label>
+        <input
+          id={`catatan-${r.i}`}
+          name="catatan"
+          type="text"
+          maxlength="300"
+          autocomplete="off"
+          value={r.note}
+        />
+      </fieldset>
+    ))}
+    <button class="bs-btn" data-tone="primary" type="submit">
+      <span>Simpan daftar peserta</span>
+    </button>
+  </form>
+</div>

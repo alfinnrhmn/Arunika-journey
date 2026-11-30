@@ -8,6 +8,7 @@ export * from './start-payment';
 export * from './proof';
 export * from './expire';
 export * from './verify';
+export * from './private-participants';
 export * from './status';
 export * from './http';
 export * from './housekeeping';
