@@ -1,0 +1,717 @@
+---
+// Penyusun proposal Private Trip (DB-03, frame Doop "Dashboard 16: Susun Proposal"). GET menampilkan form berisi
+// draf tersimpan (atau bawaan dari permintaan); POST (satu form, dua tombol: Simpan draf dan Kirim proposal) disimpan
+// dan divalidasi di server (features/quotes/proposal.ts). Gagal validasi: halaman yang sama tampil lagi dengan isian
+// pengguna dan galat per kolom (HTTP 422). Berhasil: draf kembali ke form, kirim ke halaman detail.
+// Harga final selalu diisi admin; DP hanya pratinjau dari Pengaturan. Margin dan biaya internal tidak ada di sini.
+// Tanpa JavaScript: baris kosong ekstra selalu tersedia, jadi menambah hari atau kegiatan cukup dengan menyimpan.
+// Izin `request.kelola` dicek di server.
+import '../../../../styles/pages/dashboard-reservasi.css';
+import '../../../../styles/pages/dashboard-proposal.css';
+import Dashboard from '../../../../layouts/Dashboard.astro';
+import Badge from '../../../../components/dashboard/Badge.astro';
+import Icon from '../../../../components/dashboard/Icon.astro';
+import { dateWithDay, requestTone, stamp } from '../../../../components/dashboard/lib';
+import {
+  currentDpPercent,
+  defaultProposalInput,
+  describeIssue,
+  getRequestDetail,
+  isQuoteError,
+  LIMITS,
+  listProposalVersions,
+  loadComposerBase,
+  parseProposalForm,
+  parseRupiah,
+  PRICE_BASES,
+  REQUEST_STATUS_LABEL,
+  saveProposalDraft,
+  sendIssues,
+  sendProposal,
+  toFormValues,
+  type ProposalFormValues,
+} from '../../../../features/quotes';
+import { dpFor } from '../../../../features/pricing/pricing';
+import { budgets } from '../../../../content/private-request';
+import { formatDuration, formatRupiah } from '../../../../lib/format';
+import { guard } from '../../../../server/auth/guard';
+import { getDb } from '../../../../server/db';
+
+const g = guard(Astro.locals, 'request.kelola');
+if ('response' in g) return g.response;
+
+const db = getDb();
+const detail = await getRequestDetail(db, Astro.params.id ?? '');
+if (!detail) Astro.response.status = 404;
+const r = detail?.request;
+const canCompose = !!r && (r.status === 'in_progress' || r.status === 'revision_requested');
+const detailUrl = r ? `/dashboard/request/${r.id}` : '/dashboard/request';
+
+let issues: Record<string, string> = {};
+let submitted: ProposalFormValues | null = null;
+let notice: { tone: 'ok' | 'warn' | 'bad'; text: string } | null = null;
+
+if (detail && r && canCompose && Astro.request.method === 'POST') {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  const kirim = String(form?.get('aksi') ?? '') === 'kirim';
+  const raw = form ? parseProposalForm(form) : {};
+  let saved = false;
+  try {
+    await saveProposalDraft(db, { requestId: r.id, actorId: g.staff.id, raw });
+    saved = true;
+    if (kirim) {
+      await sendProposal(db, { requestId: r.id, actorId: g.staff.id });
+      return Astro.redirect(`${detailUrl}?hasil=proposal-kirim`, 303);
+    }
+    return Astro.redirect(`${detailUrl}/proposal?hasil=proposal-draf`, 303);
+  } catch (e) {
+    if (!isQuoteError(e)) throw e;
+    if (e.code === 'invalid_proposal') {
+      issues = e.detail.issues as Record<string, string>;
+      submitted = toFormValues(raw);
+      Astro.response.status = 422;
+      notice = {
+        tone: 'bad',
+        text: saved
+          ? 'Draf tersimpan, tetapi proposal belum bisa dikirim. Lengkapi bagian yang ditandai merah.'
+          : 'Draf belum tersimpan. Perbaiki isian yang ditandai merah.',
+      };
+    } else if (e.code === 'request_not_found') {
+      Astro.response.status = 404;
+    } else {
+      // Status permintaan berubah sejak halaman dibuka (mis. admin lain sudah mengirim atau menutupnya).
+      return Astro.redirect(`${detailUrl}?galat=status`, 303);
+    }
+  }
+}
+
+// Draf tersimpan, atau isi versi terakhir sebagai titik awal versi baru (revisi tidak mulai dari kosong).
+const base = r && canCompose ? await loadComposerBase(db, r.id) : null;
+const draft = base?.isDraft ? base : null;
+const versions = r ? await listProposalVersions(db, r.id) : [];
+const dpPercent = await currentDpPercent(db);
+const values: ProposalFormValues | null =
+  submitted ?? (base ? toFormValues(base.input) : r ? toFormValues(defaultProposalInput(r)) : null);
+
+// Daftar "yang masih kurang": dari galat POST bila ada, kalau tidak dari draf tersimpan (null = belum ada draf).
+const missing: Record<string, string> | null =
+  Object.keys(issues).length > 0 ? issues : draft ? sendIssues(draft.input) : null;
+const missingList = missing ? Object.entries(missing).map(([k, v]) => describeIssue(k, v)) : [];
+
+const revisionNote =
+  r && (r.status === 'revision_requested' || r.status === 'in_progress')
+    ? (versions.find((v) => v.status === 'rejected')?.revisionNote ?? null)
+    : null;
+
+// Hanya pada GET: form mengirim ke URL yang sama (termasuk ?hasil=), jadi pada POST yang gagal pesan galat
+// tidak boleh tertimpa pesan "tersimpan" dari query lama.
+if (Astro.request.method === 'GET' && Astro.url.searchParams.get('hasil') === 'proposal-draf') {
+  notice = { tone: 'ok', text: 'Draf proposal tersimpan.' };
+}
+
+type Row<T> = T[];
+const pad = <T,>(rows: Row<T>, min: number, max: number, blank: () => T): Row<T> => {
+  const want = Math.min(max, Math.max(min, rows.length + 2));
+  return [...rows, ...Array.from({ length: Math.max(0, want - rows.length) }, blank)];
+};
+
+// Baris hari kosong: satu per hari perjalanan yang belum terisi, ditambah satu hari baru. Hari kosong tidak
+// disimpan (parser membuangnya), jadi tanpa ini hari-hari kosong menghilang setelah draf disimpan.
+const wantedDays = r
+  ? Math.min(LIMITS.days, Math.max((values?.itinerary.length ?? 0) + 1, (r.durationDays ?? 1) + 1))
+  : 0;
+const days = values
+  ? [
+      ...values.itinerary,
+      ...Array.from({ length: Math.max(0, wantedDays - values.itinerary.length) }, () => ({
+        title: '',
+        items: [] as { time: string; title: string; detail: string }[],
+      })),
+    ].map((d) => ({
+      title: d.title,
+      items: pad(d.items, 3, LIMITS.items, () => ({ time: '', title: '', detail: '' })),
+    }))
+  : [];
+const stays = values
+  ? pad(values.stays, 2, LIMITS.stays, () => ({ kicker: '', name: '', description: '', facts: '' }))
+  : [];
+const lines = values
+  ? pad(values.priceLines, 4, LIMITS.lines, () => ({ label: '', amount: '' }))
+  : [];
+
+const totalNumber = values ? parseRupiah(values.priceTotal) : null;
+const dpText =
+  totalNumber && Number.isFinite(totalNumber) && totalNumber > 0
+    ? `${dpPercent}% = ${formatRupiah(dpFor(totalNumber, dpPercent))}`
+    : `${dpPercent}% dari harga final`;
+const budget = r?.budget
+  ? (budgets.find((b) => b.value === r.budget)?.label ?? '-')
+  : 'Dikosongkan';
+const adults = r ? r.participants - r.children : 0;
+const err = (path: string) => issues[path];
+---
+
+<Dashboard
+  title={r ? `Susun proposal ${r.code}` : 'Permintaan tidak ditemukan'}
+  crumb={['Request Private Trip', r ? r.code : 'Tidak ditemukan', 'Susun proposal']}
+  active="request"
+>
+  <a class="r-back" href={detailUrl}>
+    <Icon name="arrow" size={14} /> Kembali ke permintaan
+  </a>
+
+  {!detail || !r || !values ? (
+    <section class="d-pn">
+      <div class="d-empty">
+        <b>Permintaan tidak ditemukan</b>
+        Tautannya mungkin salah, atau permintaan ini tidak ada.{' '}
+        <a class="ac" href="/dashboard/request">
+          Kembali ke daftar
+        </a>
+      </div>
+    </section>
+  ) : !canCompose ? (
+    <section class="d-pn">
+      <div class="d-empty">
+        <b>Proposal tidak bisa disusun pada status ini</b>
+        Status permintaan: {REQUEST_STATUS_LABEL[r.status]}. Proposal hanya disusun saat permintaan
+        berstatus Menyusun proposal atau Revisi diminta.{' '}
+        <a class="ac" href={detailUrl}>
+          Kembali ke detail
+        </a>
+      </div>
+    </section>
+  ) : (
+    <>
+      <div>
+        <div class="r-head">
+          <h1>Susun proposal</h1>
+          <Badge tone={requestTone(r.status)} label={REQUEST_STATUS_LABEL[r.status]} />
+        </div>
+        <p class="r-sub">
+          {r.code} · {r.contactName} · {r.destination ?? 'Tujuan belum ditentukan'}
+          {r.durationDays &&
+            ` · ${formatDuration(r.durationDays, Math.max(0, r.durationDays - 1))}`}
+          {draft && ` · draf versi ${draft.version}`}
+          {base && !base.isDraft && ` · versi ${base.version} (berdasarkan versi ${base.basedOn})`}
+        </p>
+      </div>
+
+      {notice && (
+        <div class="d-flash" data-tone={notice.tone} role="status">
+          <Icon name={notice.tone === 'bad' ? 'alert' : 'check'} size={16} />
+          <span>{notice.text}</span>
+        </div>
+      )}
+
+      {revisionNote && (
+        <section class="d-pn p-rev" aria-labelledby="h-revisi">
+          <header>
+            <h2 id="h-revisi">Revisi dari pelanggan</h2>
+          </header>
+          <blockquote>{revisionNote}</blockquote>
+        </section>
+      )}
+
+      <form method="post" class="p-form" novalidate>
+        <div class="d-cols">
+          <div class="d-stack">
+            <section class="d-pn" aria-labelledby="h-ringkas">
+              <header>
+                <h2 id="h-ringkas">Ringkasan permintaan</h2>
+                <span class="d-help">Hanya baca</span>
+              </header>
+              <dl class="r-pn-body">
+                <div class="d-rw">
+                  <dt>Tujuan</dt>
+                  <dd>{r.destination ?? 'Belum ditentukan'}</dd>
+                </div>
+                <div class="d-rw">
+                  <dt>Berangkat</dt>
+                  <dd>
+                    {r.startDate ? dateWithDay(r.startDate) : '-'}
+                    {r.flexibleDates && <small>Tanggal fleksibel</small>}
+                  </dd>
+                </div>
+                <div class="d-rw">
+                  <dt>Peserta</dt>
+                  <dd>
+                    {r.participants} orang ({adults} dewasa
+                    {r.children > 0 ? `, ${r.children} anak` : ''})
+                  </dd>
+                </div>
+                <div class="d-rw">
+                  <dt>Anggaran</dt>
+                  <dd>{budget}</dd>
+                </div>
+              </dl>
+              {r.notes && <p class="p-story">{r.notes}</p>}
+            </section>
+
+            <section class="d-pn" aria-labelledby="h-judul">
+              <header>
+                <h2 id="h-judul">Judul dan catatan</h2>
+              </header>
+              <div class="p-body">
+                <div class="d-fd">
+                  <label for="judul">Judul proposal</label>
+                  <input
+                    class="d-in"
+                    id="judul"
+                    name="judul"
+                    maxlength="120"
+                    value={values.title}
+                    aria-invalid={err('title') ? 'true' : undefined}
+                  />
+                  {err('title') && <p class="p-err">{err('title')}</p>}
+                </div>
+                <div class="d-fd">
+                  <label for="judul_miring">Lanjutan judul (dicetak miring)</label>
+                  <input
+                    class="d-in"
+                    id="judul_miring"
+                    name="judul_miring"
+                    maxlength="60"
+                    value={values.titleEm}
+                  />
+                </div>
+                <div class="d-fd">
+                  <label for="catatan_tujuan">Catatan tujuan</label>
+                  <input
+                    class="d-in"
+                    id="catatan_tujuan"
+                    name="catatan_tujuan"
+                    maxlength="200"
+                    value={values.destinationNote}
+                  />
+                </div>
+                <div class="d-fd">
+                  <label for="catatan_ritme">Catatan ritme perjalanan</label>
+                  <input
+                    class="d-in"
+                    id="catatan_ritme"
+                    name="catatan_ritme"
+                    maxlength="200"
+                    value={values.paceNote}
+                  />
+                </div>
+              </div>
+            </section>
+
+            <section class="d-pn" aria-labelledby="h-itin">
+              <header>
+                <h2 id="h-itin">Itinerary</h2>
+                <span class="d-help">
+                  {values.itinerary.length} hari terisi. Hari dan kegiatan baru muncul sebagai baris
+                  kosong di bawah.
+                </span>
+              </header>
+              {err('itinerary') && <p class="p-err p-pad">{err('itinerary')}</p>}
+              <div class="p-days">
+                {days.map((day, i) => (
+                  <details
+                    class="p-day"
+                    open={i < 3 || day.title !== '' || !!err(`itinerary.${i}.title`)}
+                  >
+                    <summary>
+                      <span class="n">Hari {i + 1}</span>
+                      <span class="t">
+                        {day.title ||
+                          (i >= values.itinerary.length
+                            ? i < (r.durationDays ?? 0)
+                              ? 'Belum diisi'
+                              : 'Hari baru (opsional)'
+                            : 'Belum diberi judul')}
+                      </span>
+                    </summary>
+                    <div class="p-day-b">
+                      <div class="d-fd">
+                        <label for={`hari-${i}-judul`}>Judul hari</label>
+                        <input
+                          class="d-in"
+                          id={`hari-${i}-judul`}
+                          name={`hari[${i}][judul]`}
+                          maxlength="120"
+                          value={day.title}
+                          aria-invalid={err(`itinerary.${i}.title`) ? 'true' : undefined}
+                        />
+                        {err(`itinerary.${i}.title`) && (
+                          <p class="p-err">{err(`itinerary.${i}.title`)}</p>
+                        )}
+                        {err(`itinerary.${i}.items`) && (
+                          <p class="p-err">{err(`itinerary.${i}.items`)}</p>
+                        )}
+                      </div>
+                      <div class="p-items">
+                        <div class="p-items-h" aria-hidden="true">
+                          <span>Jam</span>
+                          <span>Kegiatan</span>
+                          <span>Keterangan</span>
+                        </div>
+                        {day.items.map((it, j) => (
+                          <div class="p-item">
+                            <label class="d-sr" for={`h-${i}-k-${j}-jam`}>
+                              Jam kegiatan {j + 1}
+                            </label>
+                            <input
+                              class="d-in"
+                              id={`h-${i}-k-${j}-jam`}
+                              name={`hari[${i}][kegiatan][${j}][jam]`}
+                              inputmode="numeric"
+                              placeholder="08.30"
+                              maxlength="5"
+                              value={it.time}
+                              aria-invalid={
+                                err(`itinerary.${i}.items.${j}.time`) ? 'true' : undefined
+                              }
+                            />
+                            <label class="d-sr" for={`h-${i}-k-${j}-judul`}>
+                              Kegiatan {j + 1}
+                            </label>
+                            <input
+                              class="d-in"
+                              id={`h-${i}-k-${j}-judul`}
+                              name={`hari[${i}][kegiatan][${j}][judul]`}
+                              maxlength="120"
+                              value={it.title}
+                              aria-invalid={
+                                err(`itinerary.${i}.items.${j}.title`) ? 'true' : undefined
+                              }
+                            />
+                            <label class="d-sr" for={`h-${i}-k-${j}-detail`}>
+                              Keterangan kegiatan {j + 1}
+                            </label>
+                            <input
+                              class="d-in"
+                              id={`h-${i}-k-${j}-detail`}
+                              name={`hari[${i}][kegiatan][${j}][detail]`}
+                              maxlength="300"
+                              value={it.detail}
+                            />
+                            {(err(`itinerary.${i}.items.${j}.time`) ||
+                              err(`itinerary.${i}.items.${j}.title`)) && (
+                              <p class="p-err p-item-err">
+                                {err(`itinerary.${i}.items.${j}.time`) ??
+                                  err(`itinerary.${i}.items.${j}.title`)}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </details>
+                ))}
+              </div>
+            </section>
+
+            <section class="d-pn" aria-labelledby="h-fas">
+              <header>
+                <h2 id="h-fas">Fasilitas</h2>
+                <span class="d-help">Satu baris satu fasilitas.</span>
+              </header>
+              <div class="p-body p-two">
+                <div class="d-fd">
+                  <label for="termasuk">Termasuk</label>
+                  <textarea
+                    class="d-ta"
+                    id="termasuk"
+                    name="termasuk"
+                    rows="5"
+                    aria-invalid={err('included') ? 'true' : undefined}
+                  >{values.included}</textarea>
+                  {err('included') && <p class="p-err">{err('included')}</p>}
+                </div>
+                <div class="d-fd">
+                  <label for="tidak_termasuk">Tidak termasuk</label>
+                  <textarea
+                    class="d-ta"
+                    id="tidak_termasuk"
+                    name="tidak_termasuk"
+                    rows="5"
+                  >{values.excluded}</textarea>
+                </div>
+              </div>
+            </section>
+
+            <section class="d-pn" aria-labelledby="h-inap">
+              <header>
+                <h2 id="h-inap">Tempat menginap</h2>
+                <span class="d-help">Opsional.</span>
+              </header>
+              <div class="p-stays">
+                {stays.map((s, i) => (
+                  <fieldset class="p-stay">
+                    <legend>Penginapan {i + 1}</legend>
+                    <div class="p-two">
+                      <div class="d-fd">
+                        <label for={`inap-${i}-nama`}>Nama</label>
+                        <input
+                          class="d-in"
+                          id={`inap-${i}-nama`}
+                          name={`inap[${i}][nama]`}
+                          maxlength="120"
+                          value={s.name}
+                        />
+                      </div>
+                      <div class="d-fd">
+                        <label for={`inap-${i}-kicker`}>Label</label>
+                        <input
+                          class="d-in"
+                          id={`inap-${i}-kicker`}
+                          name={`inap[${i}][kicker]`}
+                          maxlength="120"
+                          placeholder="Malam 1 dan 2 · Hotel bintang 3"
+                          value={s.kicker}
+                        />
+                      </div>
+                    </div>
+                    <div class="p-two">
+                      <div class="d-fd">
+                        <label for={`inap-${i}-deskripsi`}>Deskripsi</label>
+                        <input
+                          class="d-in"
+                          id={`inap-${i}-deskripsi`}
+                          name={`inap[${i}][deskripsi]`}
+                          maxlength="300"
+                          value={s.description}
+                        />
+                      </div>
+                      <div class="d-fd">
+                        <label for={`inap-${i}-fakta`}>Rincian singkat</label>
+                        <input
+                          class="d-in"
+                          id={`inap-${i}-fakta`}
+                          name={`inap[${i}][fakta]`}
+                          maxlength="200"
+                          value={s.facts}
+                        />
+                      </div>
+                    </div>
+                  </fieldset>
+                ))}
+              </div>
+            </section>
+
+            <section class="d-pn" aria-labelledby="h-harga">
+              <header>
+                <h2 id="h-harga">Harga</h2>
+                <span class="d-help">Harga final diisi admin, tidak dihitung otomatis.</span>
+              </header>
+              <div class="p-body">
+                <div class="d-fd">
+                  <label for="total">Harga final untuk pelanggan (sudah termasuk PPN)</label>
+                  <input
+                    class="d-in p-money"
+                    id="total"
+                    name="total"
+                    inputmode="numeric"
+                    placeholder="Contoh: 14.500.000"
+                    value={values.priceTotal}
+                    aria-invalid={err('priceTotal') ? 'true' : undefined}
+                  />
+                  {err('priceTotal') && <p class="p-err">{err('priceTotal')}</p>}
+                </div>
+                <div class="p-lines">
+                  <p class="p-lines-t">
+                    Rincian harga untuk pelanggan{' '}
+                    <span class="d-help">
+                      (opsional; bila diisi, jumlahnya harus sama dengan harga final)
+                    </span>
+                  </p>
+                  {err('priceLines') && <p class="p-err">{err('priceLines')}</p>}
+                  {lines.map((l, i) => (
+                    <div class="p-line">
+                      <label class="d-sr" for={`harga-${i}-label`}>
+                        Keterangan rincian {i + 1}
+                      </label>
+                      <input
+                        class="d-in"
+                        id={`harga-${i}-label`}
+                        name={`harga[${i}][label]`}
+                        maxlength="80"
+                        placeholder="Akomodasi"
+                        value={l.label}
+                        aria-invalid={err(`priceLines.${i}.label`) ? 'true' : undefined}
+                      />
+                      <label class="d-sr" for={`harga-${i}-jumlah`}>
+                        Jumlah rincian {i + 1}
+                      </label>
+                      <input
+                        class="d-in p-money"
+                        id={`harga-${i}-jumlah`}
+                        name={`harga[${i}][jumlah]`}
+                        inputmode="numeric"
+                        placeholder="4.500.000"
+                        value={l.amount}
+                        aria-invalid={err(`priceLines.${i}.amount`) ? 'true' : undefined}
+                      />
+                      {(err(`priceLines.${i}.label`) || err(`priceLines.${i}.amount`)) && (
+                        <p class="p-err p-item-err">
+                          {err(`priceLines.${i}.label`) ?? err(`priceLines.${i}.amount`)}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <div class="p-three">
+                  <div class="d-fd">
+                    <label for="dasar">Basis hitung</label>
+                    <select class="d-in" id="dasar" name="dasar">
+                      <option value="" selected={values.priceBasis === ''}>
+                        Belum ditentukan
+                      </option>
+                      {PRICE_BASES.map((b) => (
+                        <option value={b} selected={values.priceBasis === b}>
+                          {b}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div class="d-fd">
+                    <label for="berlaku">Berlaku sampai</label>
+                    <input
+                      class="d-in"
+                      id="berlaku"
+                      name="berlaku"
+                      type="date"
+                      value={values.validUntil}
+                      aria-invalid={err('validUntil') ? 'true' : undefined}
+                    />
+                    {err('validUntil') && <p class="p-err">{err('validUntil')}</p>}
+                  </div>
+                  <div class="d-fd">
+                    <label for="pelunasan">Catatan pelunasan</label>
+                    <input
+                      class="d-in"
+                      id="pelunasan"
+                      name="pelunasan"
+                      maxlength="200"
+                      placeholder="Misalnya H-7 sebelum berangkat"
+                      value={values.settlementNote}
+                    />
+                  </div>
+                </div>
+                <p class="d-note p-dp">
+                  DP saat booking: <b>{dpText}</b> (persentase dari Pengaturan; angka resmi dihitung
+                  server saat pelanggan melihat proposal).
+                </p>
+              </div>
+            </section>
+
+            <section class="d-pn" aria-labelledby="h-cat">
+              <header>
+                <h2 id="h-cat">Catatan untuk pelanggan</h2>
+              </header>
+              <div class="p-body">
+                <div class="d-fd">
+                  <label class="d-sr" for="catatan">
+                    Catatan untuk pelanggan
+                  </label>
+                  <textarea
+                    class="d-ta"
+                    id="catatan"
+                    name="catatan"
+                    rows="5"
+                    maxlength="1500"
+                    placeholder="Sapaan dan penjelasan singkat tentang proposal ini."
+                  >{values.customerNote}</textarea>
+                  <span class="d-help">Tampil di bagian atas halaman proposal pelanggan.</span>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="d-stack">
+            <section class="d-pn" aria-labelledby="h-aksi">
+              <header>
+                <h2 id="h-aksi">Aksi</h2>
+              </header>
+              <div class="p-acts">
+                <button class="d-bt" type="submit" name="aksi" value="draf" data-size="md">
+                  Simpan draf
+                </button>
+                <button
+                  class="d-bt"
+                  data-tone="primary"
+                  type="submit"
+                  name="aksi"
+                  value="kirim"
+                  data-size="md"
+                >
+                  Kirim proposal
+                </button>
+              </div>
+              <div class="p-ready">
+                {missing === null ? (
+                  <p class="d-note">
+                    Belum ada draf tersimpan. Simpan dulu untuk melihat apa yang masih kurang.
+                  </p>
+                ) : missingList.length === 0 ? (
+                  <p class="p-ok">
+                    <Icon name="check" size={14} /> Draf ini sudah lengkap dan siap dikirim.
+                  </p>
+                ) : (
+                  <>
+                    <p class="p-miss-t">Yang masih kurang untuk dikirim:</p>
+                    <ul class="p-miss">
+                      {missingList.map((m) => (
+                        <li>{m}</li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+              <p class="d-note">
+                Mengirim membuat tautan baru untuk pelanggan. Pelanggan bisa melihat itinerary dan
+                harga, lalu menyetujui atau meminta revisi. Setelah terkirim, proposal tidak bisa
+                disunting; revisi menghasilkan versi baru.
+              </p>
+            </section>
+
+            <section class="d-pn" aria-labelledby="h-versi">
+              <header>
+                <h2 id="h-versi">Versi proposal</h2>
+                <span class="d-help">{versions.length} versi</span>
+              </header>
+              {versions.length === 0 ? (
+                <div class="d-empty">Belum ada versi tersimpan.</div>
+              ) : (
+                <ol class="p-versions">
+                  {versions.map((v) => (
+                    <li>
+                      <b>Versi {v.version}</b>
+                      <span>
+                        {
+                          {
+                            draft: 'Draf',
+                            sent: 'Terkirim',
+                            approved: 'Disetujui',
+                            rejected: 'Revisi diminta',
+                            superseded: 'Digantikan',
+                          }[v.status]
+                        }
+                      </span>
+                      <span class="d-help">
+                        {formatRupiah(v.priceTotal)}
+                        {v.sentAt ? ` · dikirim ${stamp(v.sentAt, true)}` : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          </div>
+        </div>
+      </form>
+    </>
+  )}
+</Dashboard>
+
+<script>
+  import '../../../../scripts/dashboard';
+</script>

@@ -423,6 +423,47 @@ async function seedRequests(reza: string, dewi: string) {
       quoteRequestId: id,
       version: 1,
       status: done ? 'approved' : status === 'revision_requested' ? 'rejected' : 'sent',
+      // Isi contoh agar proposal terbaca lengkap bila dibuka pelanggan (lewat Cek Status, yang menerbitkan token).
+      itinerary: [
+        {
+          dayNo: 1,
+          date: '',
+          title: 'Kedatangan dan jalan santai',
+          items: [
+            {
+              time: '08.00',
+              title: 'Penjemputan',
+              detail: 'Kendaraan privat menunggu di titik jemput.',
+            },
+            { time: '12.30', title: 'Makan siang', detail: 'Restoran keluarga, menu ramah anak.' },
+          ],
+        },
+        {
+          dayNo: 2,
+          date: '',
+          title: 'Sunrise dan pulang',
+          items: [
+            { time: '03.30', title: 'Berangkat melihat sunrise', detail: 'Membawa jaket tebal.' },
+            { time: '10.00', title: 'Check-out dan antar pulang', detail: '' },
+          ],
+        },
+      ],
+      inclusions: [
+        { kind: 'included', text: 'Kendaraan privat, pengemudi, dan BBM' },
+        { kind: 'included', text: 'Akomodasi sesuai itinerary' },
+        { kind: 'excluded', text: 'Tiket transportasi menuju titik awal' },
+      ],
+      content: {
+        title: 'Proposal perjalanan contoh untuk',
+        titleEm: 'Anda',
+        destinationNote: 'Data dummy untuk pengembangan.',
+        paceNote: 'Santai, tidak terburu-buru.',
+        stays: [],
+        priceLines: [],
+        priceBasis: 'per rombongan',
+        customerNote: 'Ini proposal dummy. Tidak ada harga atau layanan sungguhan.',
+        settlementNote: 'Pelunasan H-7 sebelum berangkat',
+      },
       priceTotal: price,
       validUntil: new Date(Date.now() + 7 * 86_400_000),
       sentAt: new Date(Date.now() - 86_400_000),

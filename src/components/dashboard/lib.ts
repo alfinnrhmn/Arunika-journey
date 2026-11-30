@@ -188,6 +188,16 @@ export function eventLabel(action: string): string {
       return 'Mulai menyusun proposal';
     case 'quote_request.declined':
       return 'Ditutup: tidak dilanjutkan';
+    case 'proposal.draft_saved':
+      return 'Draf proposal disimpan';
+    case 'proposal.sent':
+      return 'Proposal dikirim ke pelanggan';
+    case 'proposal.approved':
+      return 'Pelanggan menyetujui proposal';
+    case 'proposal.revision_requested':
+      return 'Pelanggan meminta revisi';
+    case 'quote_request.expired':
+      return 'Kedaluwarsa: proposal tidak diputuskan';
     default:
       return 'Perubahan tercatat';
   }
@@ -234,6 +244,10 @@ const REQUEST_RESULTS: Record<string, Flash> = {
     text: 'Permintaan mulai disusun. Anda menjadi PIC bila sebelumnya belum ada.',
   },
   ditutup: { tone: 'ok', text: 'Permintaan ditutup sebagai Tidak dilanjutkan.' },
+  'proposal-kirim': {
+    tone: 'ok',
+    text: 'Proposal terkirim. Pelanggan melihatnya lewat tautan di email atau lewat Cek Status.',
+  },
 };
 const REQUEST_ERRORS: Record<string, Flash> = {
   'tidak-ditemukan': { tone: 'bad', text: 'Permintaan tidak ditemukan.' },
