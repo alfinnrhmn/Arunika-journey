@@ -11,7 +11,8 @@ import { issueAccessToken } from '../booking/status';
 import { dpFor } from '../pricing/pricing';
 import { QuoteError } from './errors';
 import { isRequestCode } from './http';
-import { currentDpPercent, frozenDpPercent, rowToInput } from './proposal';
+import { currentLegalVersions, latestCancellationPolicyId } from '../booking/legal';
+import { currentDpPercent, frozenAcceptance, frozenDpPercent, rowToInput } from './proposal';
 
 /**
  * Proposal yang disetujui menjadi booking Private Trip dengan tagihan DP (transfer manual). Dijalankan ADMIN
@@ -83,6 +84,24 @@ export async function convertToBooking(
         ? stored.map((l) => ({ label: l.label, qty: 1, unitPrice: l.amount, amount: l.amount }))
         : [{ label, qty: 1, unitPrice: total, amount: total }];
 
+    // Yang disetujui pelanggan: versi legal dan kebijakan batal saat ia menyetujui proposal. Data lama (disetujui
+    // sebelum snapshot ada) memakai yang berlaku sekarang.
+    const accepted = frozenAcceptance(proposal.content);
+    const legalAcceptance = accepted
+      ? {
+          terms: accepted.terms,
+          privacy: accepted.privacy,
+          refund: accepted.refund,
+          acceptedAt: accepted.acceptedAt,
+        }
+      : {
+          ...(await currentLegalVersions(tx)),
+          acceptedAt: proposal.approvedAt?.toISOString() ?? now.toISOString(),
+        };
+    const cancellationPolicyId = accepted
+      ? accepted.cancellationPolicyId
+      : await latestCancellationPolicyId(tx);
+
     const code = await nextCode(tx, 'ARJ', now);
     const token = newToken();
     const holdExpiresAt = new Date(now.getTime() + PRIVATE_DP_DEADLINE_HOURS * 3_600_000);
@@ -104,6 +123,8 @@ export async function convertToBooking(
         dpPercent,
         dpAmount: dp,
         holdExpiresAt,
+        legalAcceptance,
+        cancellationPolicyId,
         source: 'manual',
         proposalId: proposal.id,
         accessTokenHash: hashToken(token),

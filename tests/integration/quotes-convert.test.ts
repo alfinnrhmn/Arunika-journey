@@ -5,6 +5,7 @@ import { uuidv7 } from '../../src/server/db/id';
 import {
   auditLogs,
   bookingParticipants,
+  cancellationPolicies,
   bookings,
   outbox,
   payments,
@@ -185,8 +186,6 @@ describe('convertToBooking', () => {
       totalAmount: 14_500_000,
       dpAmount: dp,
       balanceStatus: null,
-      cancellationPolicyId: null,
-      legalAcceptance: null,
     });
     expect(b.proposalId).toBeTruthy();
     expect(b.accessTokenHash).toMatch(/^[0-9a-f]{64}$/);
@@ -210,6 +209,65 @@ describe('convertToBooking', () => {
       await db().select().from(bookingParticipants).where(eq(bookingParticipants.bookingId, b.id)),
     ).toHaveLength(0);
     expect((await request(x.id)).status).toBe('converted');
+  });
+
+  it('legal dan kebijakan batal yang disalin ke booking adalah yang berlaku saat pelanggan MENYETUJUI', async () => {
+    const [a] = await db()
+      .insert(cancellationPolicies)
+      .values({
+        name: 'Uji A',
+        tiers: [{ fromDays: 0, toDays: null, refundPercent: 50 }],
+        version: 900,
+      })
+      .returning();
+    let bookingId: string | null = null;
+    let b2Id: string | null = null;
+    try {
+      const x = await approved();
+      // Kebijakan yang lebih baru terbit SESUDAH persetujuan pelanggan: tidak boleh ikut.
+      const [b2] = await db()
+        .insert(cancellationPolicies)
+        .values({
+          name: 'Uji B',
+          tiers: [{ fromDays: 0, toDays: null, refundPercent: 0 }],
+          version: 901,
+        })
+        .returning();
+      b2Id = b2!.id;
+      const res = await convertToBooking(db(), { requestId: x.id, actorId: x.staff.id });
+      bookingId = res.bookingId;
+      const b = await booking(res.bookingId);
+      expect(b.cancellationPolicyId).toBe(a!.id);
+      expect(b.legalAcceptance).toMatchObject({
+        terms: expect.any(Number),
+        privacy: expect.any(Number),
+        refund: expect.any(Number),
+      });
+      const [p] = await db().select().from(proposals).where(eq(proposals.quoteRequestId, x.id));
+      expect(b.legalAcceptance!.acceptedAt).toBe(p!.approvedAt!.toISOString());
+    } finally {
+      if (bookingId) {
+        await db().delete(payments).where(eq(payments.bookingId, bookingId));
+        await db().delete(bookings).where(eq(bookings.id, bookingId));
+      }
+      await db()
+        .delete(cancellationPolicies)
+        .where(inArray(cancellationPolicies.id, [a!.id, ...(b2Id ? [b2Id] : [])]));
+    }
+  });
+
+  it('proposal yang disetujui sebelum snapshot ada: memakai versi legal sekarang, tanpa menggagalkan konversi', async () => {
+    const x = await approved();
+    const [p] = await db().select().from(proposals).where(eq(proposals.quoteRequestId, x.id));
+    const rest = { ...(p!.content as Record<string, unknown>) };
+    delete rest.acceptance;
+    await db().update(proposals).set({ content: rest }).where(eq(proposals.id, p!.id));
+    const res = await convertToBooking(db(), { requestId: x.id, actorId: x.staff.id });
+    const b = await booking(res.bookingId);
+    expect(b.legalAcceptance).toMatchObject({
+      terms: expect.any(Number),
+      acceptedAt: p!.approvedAt!.toISOString(),
+    });
   });
 
   it('tanpa rincian harga: satu baris dengan judul dari tujuan', async () => {

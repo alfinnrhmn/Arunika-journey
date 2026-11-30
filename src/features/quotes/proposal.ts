@@ -12,6 +12,7 @@ import type {
   QuoteRequestRow,
 } from '../../content/private-proposal';
 import { hashToken, newToken } from '../booking/draft';
+import { currentLegalVersions, latestCancellationPolicyId } from '../booking/legal';
 import { getBookingSettings } from '../booking/settings';
 import { dpFor } from '../pricing/pricing';
 import { QuoteError } from './errors';
@@ -88,6 +89,25 @@ export function rowToInput(row: ProposalRecord): ProposalInput {
     priceTotal: row.priceTotal,
     validUntil: jakartaToday(row.validUntil),
   };
+}
+
+/** Persetujuan pelanggan (versi legal + kebijakan batal) yang dibekukan saat proposal disetujui; null untuk data lama. */
+export function frozenAcceptance(content: unknown): {
+  terms: number;
+  privacy: number;
+  refund: number;
+  cancellationPolicyId: string | null;
+  acceptedAt: string;
+} | null {
+  const a = (content as { acceptance?: Record<string, unknown> } | null)?.acceptance;
+  if (!a) return null;
+  const n = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : null);
+  const terms = n(a.terms);
+  const privacy = n(a.privacy);
+  const refund = n(a.refund);
+  if (!terms || !privacy || !refund || typeof a.acceptedAt !== 'string') return null;
+  const id = typeof a.cancellationPolicyId === 'string' ? a.cancellationPolicyId : null;
+  return { terms, privacy, refund, cancellationPolicyId: id, acceptedAt: a.acceptedAt };
 }
 
 /** Persentase DP yang dibekukan saat proposal dikirim; null untuk draf atau data lama (pakai Pengaturan). */
@@ -509,6 +529,7 @@ async function lockByAccess(tx: Executor, code: string, token: string) {
       status: proposals.status,
       version: proposals.version,
       validUntil: proposals.validUntil,
+      content: proposals.content,
     })
     .from(proposals)
     .innerJoin(quoteRequests, eq(quoteRequests.id, proposals.quoteRequestId))
@@ -555,12 +576,20 @@ export async function approveProposal(
     if (proposal.validUntil <= now) {
       throw new QuoteError('proposal_expired', 'Masa berlaku proposal sudah lewat');
     }
+    // Dokumen legal dan kebijakan batal yang berlaku saat pelanggan menyetujui dibekukan di proposal, lalu disalin
+    // ke booking saat dikonversi (pelanggan menyetujui versi ini, bukan versi saat admin menekan tombol).
+    const acceptance = {
+      ...(await currentLegalVersions(tx)),
+      cancellationPolicyId: await latestCancellationPolicyId(tx),
+      acceptedAt: now.toISOString(),
+    };
     await tx
       .update(proposals)
       .set({
         status: 'approved',
         approvedAt: now,
         approvedIp: (input.ip?.trim() || 'tidak-diketahui').slice(0, 64),
+        content: { ...(proposal.content as Record<string, unknown>), acceptance },
       })
       .where(eq(proposals.id, proposal.id));
     await tx
