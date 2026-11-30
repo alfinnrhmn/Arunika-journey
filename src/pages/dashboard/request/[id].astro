@@ -300,6 +300,20 @@ const aksiUrl = r ? `/dashboard/request/${r.id}/aksi` : '';
                     </button>
                   </form>
                 )}
+                {booking && booking.status === 'pending_payment' && (
+                  <form
+                    method="post"
+                    action={aksiUrl}
+                    data-once
+                    data-confirm="Kirim ulang tautan pembayaran ke email pemesan? Tautan lama dan sesi halaman pesanan di perangkat pemesan tidak berlaku lagi."
+                  >
+                    <input type="hidden" name="aksi" value="tautan" />
+                    <input type="hidden" name="balik" value={back} />
+                    <button class="d-bt" type="submit">
+                      Kirim ulang tautan pembayaran
+                    </button>
+                  </form>
+                )}
                 {booking && booking.status !== 'expired' && (
                   <a class="d-bt" href="/dashboard/pembayaran">
                     Buka antrean Pembayaran

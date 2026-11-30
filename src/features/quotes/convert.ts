@@ -192,6 +192,65 @@ export async function findBookingForRequest(db: Executor, requestId: string) {
 }
 
 /**
+ * Admin mengirim ulang tautan pembayaran DP (pelanggan kehilangan email atau tautannya sudah tidak terbaca).
+ * Token mentah tidak tersimpan setelah email terkirim, jadi yang bisa dilakukan hanya menerbitkan token BARU:
+ * token lama (termasuk cookie di perangkat pelanggan) dicabut, dan tautan baru dikirim ke email pemesan di booking.
+ * Hanya untuk booking Private Trip yang masih menunggu DP dan belum lewat batas bayar.
+ *
+ * Galat bertipe: request_not_found, invalid_state.
+ */
+export async function resendPaymentLink(
+  db: Db,
+  input: { requestId: string; actorId: string },
+  now: Date = new Date(),
+) {
+  return db.transaction(async (tx) => {
+    if (!UUID.test(input.requestId)) {
+      throw new QuoteError('request_not_found', 'Permintaan tidak ditemukan');
+    }
+    const [row] = await tx
+      .select({ booking: bookings, requestCode: quoteRequests.code })
+      .from(bookings)
+      .innerJoin(proposals, eq(proposals.id, bookings.proposalId))
+      .innerJoin(quoteRequests, eq(quoteRequests.id, proposals.quoteRequestId))
+      .where(eq(quoteRequests.id, input.requestId))
+      .orderBy(desc(bookings.createdAt))
+      .limit(1)
+      .for('update', { of: bookings });
+    if (!row) throw new QuoteError('request_not_found', 'Permintaan atau booking tidak ditemukan');
+    const b = row.booking;
+    if (b.status !== 'pending_payment' || !b.holdExpiresAt || b.holdExpiresAt <= now) {
+      throw new QuoteError('invalid_state', 'Tautan hanya dikirim untuk booking yang menunggu DP', {
+        status: b.status,
+      });
+    }
+
+    const token = await issueAccessToken(tx, b.id);
+    await writeAudit(tx, {
+      actorId: input.actorId,
+      action: 'quote_request.payment_link_resent',
+      entity: 'quote_request',
+      entityId: input.requestId,
+      // Pada permintaan (tampil di riwayat dashboard). Tanpa data pribadi atau token.
+      after: { bookingCode: b.code },
+    });
+    await queueEmail(tx, {
+      template: 'private_booking_link',
+      to: b.contactEmail,
+      payload: {
+        kode_booking: b.code,
+        nama: b.contactName,
+        total: formatRupiah(b.totalAmount),
+        dp: formatRupiah(b.dpAmount),
+        batas: b.holdExpiresAt.toISOString(),
+        link: `/pesanan/${b.code}?t=${token}`,
+      },
+    });
+    return { code: b.code, token };
+  });
+}
+
+/**
  * Akses ke halaman pesanan untuk PELANGGAN yang sudah memegang akses proposal (diverifikasi lewat tautan email
  * atau Cek Status). Hanya untuk permintaan berstatus Jadi booking dengan booking yang masih berlaku. Menerbitkan
  * token booking baru dan mencabut yang lama (sama seperti Cek Status booking). Null bila tidak ada.

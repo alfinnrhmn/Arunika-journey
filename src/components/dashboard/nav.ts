@@ -73,8 +73,20 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     label: 'Katalog',
     items: [
       { key: 'paket', label: 'Paket Trip', icon: 'package', ability: 'paket.konten' },
-      { key: 'destinasi', label: 'Destinasi', icon: 'globe', ability: 'paket.konten' },
-      { key: 'jadwal', label: 'Jadwal dan Kuota', icon: 'calendar', ability: 'jadwal.kelola' },
+      {
+        key: 'destinasi',
+        label: 'Destinasi',
+        icon: 'globe',
+        href: '/dashboard/destinasi',
+        ability: 'paket.konten',
+      },
+      {
+        key: 'jadwal',
+        label: 'Jadwal dan Kuota',
+        icon: 'calendar',
+        href: '/dashboard/jadwal',
+        ability: 'jadwal.kelola',
+      },
     ],
   },
   {

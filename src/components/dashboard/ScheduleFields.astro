@@ -1,0 +1,123 @@
+---
+// Kolom kuota, minimal peserta, tutup booking, harga, dan catatan jadwal; dipakai bersama oleh form Tambah dan
+// Ubah jadwal. Nilai awal berupa teks (isian pengguna dikembalikan apa adanya saat galat); galat per kolom dari
+// domain (features/schedules/admin.ts) ditampilkan di bawah kolomnya.
+interface Props {
+  values: { kuota: string; minimal: string; tutup: string; harga: string; catatan: string };
+  issues?: Record<string, string>;
+  /** Teks bantu harga, mis. harga paket yang berlaku bila dikosongkan. */
+  priceHint?: string;
+}
+const { values, issues = {}, priceHint = 'Kosongkan untuk mengikuti harga paket' } = Astro.props;
+const e = (k: string) => issues[k];
+---
+
+<div class="d-fd">
+  <label for="kuota">Kuota</label>
+  <input
+    class="d-in"
+    id="kuota"
+    name="kuota"
+    type="number"
+    min="1"
+    max="500"
+    inputmode="numeric"
+    required
+    value={values.kuota}
+    aria-invalid={e('kuota') ? 'true' : undefined}
+    aria-describedby={e('kuota') ? 'kuota-err' : undefined}
+  />
+  {e('kuota') ? (
+    <span class="j-err" id="kuota-err">
+      {e('kuota')}
+    </span>
+  ) : (
+    <span class="d-help">Jumlah peserta maksimal</span>
+  )}
+</div>
+<div class="d-fd">
+  <label for="minimal">Minimal peserta berangkat</label>
+  <input
+    class="d-in"
+    id="minimal"
+    name="minimal"
+    type="number"
+    min="1"
+    max="500"
+    inputmode="numeric"
+    required
+    value={values.minimal}
+    aria-invalid={e('minimal') ? 'true' : undefined}
+    aria-describedby={e('minimal') ? 'minimal-err' : undefined}
+  />
+  {e('minimal') ? (
+    <span class="j-err" id="minimal-err">
+      {e('minimal')}
+    </span>
+  ) : (
+    <span class="d-help">Di bawah angka ini tim meninjau jadwal</span>
+  )}
+</div>
+<div class="d-fd">
+  <label for="tutup">Tutup booking (H-n)</label>
+  <input
+    class="d-in"
+    id="tutup"
+    name="tutup"
+    type="number"
+    min="0"
+    max="60"
+    inputmode="numeric"
+    required
+    value={values.tutup}
+    aria-invalid={e('tutup') ? 'true' : undefined}
+    aria-describedby={e('tutup') ? 'tutup-err' : undefined}
+  />
+  {e('tutup') ? (
+    <span class="j-err" id="tutup-err">
+      {e('tutup')}
+    </span>
+  ) : (
+    <span class="d-help">n hari sebelum berangkat; 0 = tutup saat hari berangkat</span>
+  )}
+</div>
+<div class="d-fd two">
+  <label for="harga">Harga khusus per orang (Rp)</label>
+  <input
+    class="d-in"
+    id="harga"
+    name="harga"
+    type="text"
+    inputmode="numeric"
+    placeholder="Ikuti harga paket"
+    value={values.harga}
+    aria-invalid={e('harga') ? 'true' : undefined}
+    aria-describedby={e('harga') ? 'harga-err' : 'harga-hint'}
+  />
+  {e('harga') ? (
+    <span class="j-err" id="harga-err">
+      {e('harga')}
+    </span>
+  ) : (
+    <span class="d-help" id="harga-hint">
+      {priceHint}. Harga sudah termasuk PPN.
+    </span>
+  )}
+</div>
+<div class="d-fd wide">
+  <label for="catatan">Catatan untuk tim (opsional)</label>
+  <input
+    class="d-in"
+    id="catatan"
+    name="catatan"
+    type="text"
+    maxlength="500"
+    value={values.catatan}
+    aria-invalid={e('catatan') ? 'true' : undefined}
+  />
+  {e('catatan') ? (
+    <span class="j-err">{e('catatan')}</span>
+  ) : (
+    <span class="d-help">Hanya terlihat oleh tim, tidak tampil di website</span>
+  )}
+</div>

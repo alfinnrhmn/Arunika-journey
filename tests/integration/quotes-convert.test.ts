@@ -24,6 +24,7 @@ import {
   issueBookingAccessForRequest,
   jakartaToday,
   parseRequestInput,
+  resendPaymentLink,
   saveProposalDraft,
   sendProposal,
   startWork,
@@ -719,5 +720,71 @@ describe('daftar peserta booking Private Trip', () => {
     const saved = audits.find((a) => a.action === 'booking.participants_saved')!;
     expect(saved.diff).toEqual({ after: { filled: 2, total: 3 } });
     expect(JSON.stringify(saved)).not.toMatch(/Rahasia|udang|Budi/);
+  });
+});
+
+describe('resendPaymentLink', () => {
+  async function converted() {
+    const x = await approved();
+    const res = await convertToBooking(db(), { requestId: x.id, actorId: x.staff.id });
+    return { ...x, ...res };
+  }
+  const mails = async (to: string, template: string) =>
+    (await db().select().from(outbox).where(eq(outbox.toAddress, to))).filter(
+      (m) => m.template === template,
+    );
+
+  it('menerbitkan token baru, mencabut yang lama, dan mengantrekan email ke pemesan', async () => {
+    const x = await converted();
+    const out = await resendPaymentLink(db(), { requestId: x.id, actorId: x.staff.id });
+    expect(out.code).toBe(x.code);
+    expect(out.token).not.toBe(x.token);
+    expect(await findBookingByAccess(db(), x.code, x.token)).toBeNull();
+    expect(await findBookingByAccess(db(), x.code, out.token)).not.toBeNull();
+
+    const [mail] = await mails(x.email, 'private_booking_link');
+    expect(mail!.payload).toMatchObject({ kode_booking: x.code });
+    expect((mail!.payload as { link: string }).link).toBe(`/pesanan/${x.code}?t=${out.token}`);
+  });
+
+  it('audit pada permintaan tanpa token, email, atau nama', async () => {
+    const x = await converted();
+    const out = await resendPaymentLink(db(), { requestId: x.id, actorId: x.staff.id });
+    const audit = (await db().select().from(auditLogs).where(eq(auditLogs.entityId, x.id))).find(
+      (a) => a.action === 'quote_request.payment_link_resent',
+    )!;
+    expect(audit.actorId).toBe(x.staff.id);
+    expect(audit.diff).toEqual({ after: { bookingCode: x.code } });
+    expect(JSON.stringify(audit)).not.toMatch(
+      new RegExp(`${out.token}|${x.email}|Pelanggan Konversi`),
+    );
+  });
+
+  it('hanya untuk booking yang menunggu DP dan belum lewat batas bayar', async () => {
+    const x = await converted();
+    const call = () => fail(resendPaymentLink(db(), { requestId: x.id, actorId: x.staff.id }));
+    await db()
+      .update(bookings)
+      .set({ holdExpiresAt: new Date(Date.now() - HOUR) })
+      .where(eq(bookings.id, x.bookingId));
+    expect(codeOf(await call())).toBe('invalid_state');
+    await db()
+      .update(bookings)
+      .set({ holdExpiresAt: new Date(Date.now() + HOUR), status: 'confirmed' })
+      .where(eq(bookings.id, x.bookingId));
+    expect(codeOf(await call())).toBe('invalid_state');
+    expect(await mails(x.email, 'private_booking_link')).toHaveLength(0);
+    // Token lama tetap berlaku bila pengiriman ditolak.
+    expect(await findBookingByAccess(db(), x.code, x.token)).not.toBeNull();
+  });
+
+  it('permintaan tanpa booking atau id tak dikenal: request_not_found', async () => {
+    const x = await approved();
+    expect(
+      codeOf(await fail(resendPaymentLink(db(), { requestId: x.id, actorId: x.staff.id }))),
+    ).toBe('request_not_found');
+    expect(
+      codeOf(await fail(resendPaymentLink(db(), { requestId: 'bukan-uuid', actorId: x.staff.id }))),
+    ).toBe('request_not_found');
   });
 });
