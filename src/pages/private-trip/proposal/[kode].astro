@@ -1,17 +1,56 @@
 ---
-// Halaman proposal pelanggan. TAMPILAN SAJA: belum ada tabel proposal yang dibaca (findProposalView selalu
-// mengembalikan null), jadi untuk kode apa pun halaman ini jujur menjawab "tidak ditemukan" (404 + noindex)
-// dan tidak pernah memajang data. Setelah BE tersambung, cukup findProposalView yang diisi (akses lewat
-// token, bukan hanya kode). Pratinjau tiap keadaan ada di /private-trip/proposal/contoh/[keadaan] (dev saja).
+// Halaman proposal untuk pelanggan, dibuka dengan token akses (cookie per kode). Tautan dari email membawa `?t=`:
+// tokennya diverifikasi, ditukar menjadi cookie, lalu URL dibersihkan agar token tidak tinggal di bilah alamat atau
+// riwayat. Tanpa token yang cocok (salah, sudah diganti versi baru, atau kode milik permintaan lain) halaman
+// menjawab "tidak ditemukan" (404 + noindex) dan tidak memajang data. Pratinjau tiap keadaan dengan data contoh ada
+// di /private-trip/proposal/contoh/[keadaan] (hanya dev).
 import ProposalPage from '../../../components/private-trip/proposal/ProposalPage.astro';
-import { findProposalView } from '../../../content/private-proposal';
+import {
+  findProposalByAccess,
+  isRequestCode,
+  readProposalToken,
+  setProposalCookie,
+} from '../../../features/quotes';
+import { maybeHousekeep } from '../../../features/booking';
+import { getDb } from '../../../server/db';
 
 Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
 Astro.response.headers.set('Cache-Control', 'private, no-store');
+// Token dari tautan email tidak boleh bocor lewat Referer ke situs lain. Sengaja `same-origin`, BUKAN `no-referrer`:
+// dengan `no-referrer` peramban mengirim `Origin: null` pada form POST (setuju dan revisi), dan cek asal di endpoint
+// menolak pelanggan sungguhan dengan 403. Token juga hanya ada di URL sampai redirect pertama membersihkannya.
+Astro.response.headers.set('Referrer-Policy', 'same-origin');
+
+maybeHousekeep();
 
 const kode = (Astro.params.kode ?? '').trim().toUpperCase();
-const view = await findProposalView(kode);
+if (!isRequestCode(kode)) return Astro.rewrite('/404');
+
+const db = getDb();
+const fromEmail = Astro.url.searchParams.get('t') ?? '';
+if (fromEmail) {
+  if (await findProposalByAccess(db, kode, fromEmail)) {
+    setProposalCookie(Astro.cookies, kode, fromEmail);
+    return Astro.redirect(`/private-trip/proposal/${kode}`, 303);
+  }
+  // Token di tautan tidak berlaku (mis. sudah diganti): jatuh ke cookie yang ada, bila ada.
+}
+
+const view = await findProposalByAccess(db, kode, readProposalToken(Astro.cookies, kode));
 if (!view) return Astro.rewrite('/404');
+
+const ERRORS: Record<string, string> = {
+  kedaluwarsa:
+    'Masa berlaku proposal ini sudah lewat, jadi keputusan Anda tidak dapat diproses. Hubungi tim kami untuk proposal baru.',
+  status:
+    'Proposal ini sudah diputuskan atau statusnya berubah. Halaman ini menampilkan keadaan terbaru.',
+  catatan: 'Catatan revisi wajib diisi (3 sampai 1000 karakter). Tidak ada yang dikirim.',
+  setuju: 'Centang pernyataan persetujuan terlebih dahulu. Tidak ada yang dikirim.',
+  batas: 'Terlalu banyak percobaan dalam waktu singkat. Coba lagi beberapa menit lagi.',
+};
+const key = Astro.url.searchParams.get('galat');
+const flash =
+  key && Object.hasOwn(ERRORS, key) ? { tone: 'bad' as const, text: ERRORS[key]! } : null;
 ---
 
-<ProposalPage view={view} />
+<ProposalPage view={view} flash={flash} />

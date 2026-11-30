@@ -1314,3 +1314,76 @@
     padding: 0;
   }
 }
+
+/* Catatan dari tim, pesan galat, dan keputusan pelanggan (setujui / minta revisi). */
+.pp-note {
+  margin: 0 var(--pp-pad) 8px;
+  padding: 18px 22px;
+  border-left: 3px solid var(--color-dawn-deep);
+  background: var(--color-paper-2);
+}
+.pp-note p {
+  margin: 8px 0 0;
+  font-size: 15px;
+  line-height: 25px;
+  color: var(--color-ink);
+  white-space: pre-wrap;
+}
+.pp-flash {
+  margin: 0;
+  padding: 12px var(--pp-pad);
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.pp-flash[data-tone='bad'] {
+  background: var(--color-status-full-soft);
+  color: var(--color-status-full);
+}
+.pp-flash[data-tone='ok'] {
+  background: var(--color-status-ok-soft);
+  color: var(--color-status-ok);
+}
+.pp-decide {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pp-chk {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--color-ink);
+}
+.pp-chk input {
+  margin-top: 4px;
+  flex: none;
+}
+.pp-ta {
+  width: 100%;
+  min-height: 110px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 12px;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  resize: vertical;
+}
+.pp-rev {
+  margin-top: 12px;
+}
+.pp-rev > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.pp-rev > summary::-webkit-details-marker {
+  display: none;
+}
+.pp-rev[open] > summary {
+  margin-bottom: 12px;
+}

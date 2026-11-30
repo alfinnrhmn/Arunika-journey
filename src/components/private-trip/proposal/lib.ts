@@ -14,9 +14,11 @@ import type {
 /** Keadaan halaman proposal. `closed` untuk permintaan yang ditolak atau sudah menjadi booking. */
 export type ProposalKind = 'review' | 'revision' | 'approved' | 'expired' | 'closed';
 
-export function proposalKind(view: ProposalView): ProposalKind {
+export function proposalKind(view: ProposalView, now: Date = new Date()): ProposalKind {
   const { request, proposal } = view;
   if (proposal.status === 'approved' || request.status === 'approved') return 'approved';
+  // Masa berlaku lewat tetapi housekeeping belum menandai permintaan: tetap tampil kedaluwarsa dan tanpa tombol.
+  if (request.status === 'proposal_sent' && proposal.validUntil <= now) return 'expired';
   switch (request.status) {
     case 'expired':
       return 'expired';

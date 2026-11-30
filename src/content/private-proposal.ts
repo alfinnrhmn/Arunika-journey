@@ -8,12 +8,11 @@
  * dan status diputuskan server, bukan dihitung di sini.
  *
  * Titik sambung backend (semuanya masih kosong atau sampel):
- *  - `findProposalView(kode)`: baca proposal lewat token akses (kolom `proposals.access_token_hash`), jangan
- *    percaya nilai dari klien. Sekarang selalu `null`, jadi rute nyata menampilkan halaman tidak ditemukan.
+ *  - Proposal untuk pelanggan dibaca `findProposalByAccess` (features/quotes/proposal.ts) lewat token akses
+ *    (kolom `proposals.access_token_hash`); tipe tampilannya (`ProposalView`) tetap didefinisikan di sini.
  *  - Pencarian Cek Status (`findRequestForLookup`) sudah tersambung: features/quotes/status.ts. Tipe hasilnya
  *    (`RequestLookupView`) tetap didefinisikan di sini karena dipakai komponen tampilan.
- *  - Setujui dan Minta revisi: butuh endpoint POST yang mencatat `approved_at` + `approved_ip` atau
- *    `revision_note`; tombolnya sengaja belum ditampilkan di halaman.
+ *  - Setujui dan Minta revisi: endpoint POST /private-trip/proposal/[kode]/setuju dan /revisi.
  *  - Skema belum punya kolom untuk rincian harga per baris, akomodasi terpilih, dan jumlah dewasa/anak; tipe
  *    `ProposalContent` di bawah mengusulkan bentuk JSON-nya (kolom `itinerary` dan `inclusions` bertipe
  *    `unknown[]` di skema).
@@ -89,6 +88,10 @@ export interface ProposalContent {
   priceLines: ProposalPriceLine[];
   /** "per orang" atau "per rombongan"; null sampai klien memastikan. */
   priceBasis: string | null;
+  /** Catatan tim untuk pelanggan (tampil di bagian atas proposal); kosong bila tidak ada. */
+  customerNote?: string;
+  /** Catatan jadwal pelunasan dari tim; kosong = tampil "[dikonfirmasi klien]". */
+  settlementNote?: string;
 }
 
 /** Baris `proposals` (kolom yang dipakai tampilan). */
@@ -125,12 +128,6 @@ export interface RequestLookupView {
 /** Bentuk kode permintaan; kode valid bentuknya belum tentu ada datanya. */
 export const REQUEST_CODE = /^RQ-\d{4}-\d{4}$/;
 export const isRequestCode = (value: string): boolean => REQUEST_CODE.test(value);
-
-/** TITIK SAMBUNG BE: belum ada tabel yang dibaca, jadi tidak ada kode yang ditemukan. */
-export async function findProposalView(kode: string): Promise<ProposalView | null> {
-  void kode;
-  return null;
-}
 
 /* ------------------------------------------------------------------------------------------------
  * Data contoh (hanya untuk pratinjau dev). Angka dan nama hanya ilustrasi, bukan harga atau paket nyata.

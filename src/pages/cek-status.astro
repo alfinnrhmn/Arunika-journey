@@ -20,7 +20,7 @@ import {
   setAccessCookie,
 } from '../features/booking';
 import { whatsappHref } from '../components/trips/detail/words';
-import { findRequestForLookup } from '../features/quotes';
+import { findRequestForLookup, issueProposalAccess, setProposalCookie } from '../features/quotes';
 import {
   SAMPLE_REQUEST_CODE,
   isLookupPreviewState,
@@ -47,10 +47,10 @@ let retryMinutes = 0;
 // ---- Permintaan Private Trip (tab ?tab=private) ----
 // POST memverifikasi nomor permintaan DAN email lewat findRequestForLookup (features/quotes/status.ts); kode salah,
 // tidak ada, atau email tidak cocok menampilkan galat yang SAMA (kode tidak bisa ditebak). Hasil tampil langsung di
-// respons POST (tanpa cookie akses: tidak ada halaman per permintaan). Tautan ke proposal sengaja BELUM dipasang
-// untuk data nyata: halaman proposal butuh token akses khusus (diterbitkan setelah verifikasi ini, tahap proposal);
-// tautan berdasarkan kode saja akan membuka harga bagi siapa pun yang tahu kode. Pratinjau keadaan lain hanya di
-// dev: ?tab=private&contoh=siap.
+// respons POST. Bila permintaan sudah punya proposal yang pernah dikirim, verifikasi yang sukses menerbitkan token
+// akses proposal baru (cookie per kode, path /private-trip/proposal) dan MENCABUT token lama, termasuk yang ada di
+// tautan email; tautan ke proposal tidak pernah berdasarkan kode saja (itu membuka harga bagi siapa pun yang tahu
+// kode). Pratinjau keadaan lain hanya di dev: ?tab=private&contoh=siap.
 const privateTab = tab === 'private';
 let rqKode = privateTab && isRequestCode(fromQuery) ? fromQuery : '';
 let rqEmail = '';
@@ -94,7 +94,15 @@ if (privateTab) {
       rqView = isRequestCode(rqKode)
         ? await findRequestForLookup(getDb(), { code: rqKode, email: rqEmail })
         : null;
-      if (!rqView) rqProblem = 'failed';
+      if (!rqView) {
+        rqProblem = 'failed';
+      } else if (rqView.proposal) {
+        const proposalToken = await issueProposalAccess(getDb(), rqView.request.code);
+        if (proposalToken) {
+          setProposalCookie(Astro.cookies, rqView.request.code, proposalToken);
+          rqProposalHref = `/private-trip/proposal/${rqView.request.code}`;
+        }
+      }
     }
   }
 }

@@ -46,6 +46,19 @@ export function roundUpTo(n: number, step: number): number {
   return Math.ceil(n / step) * step;
 }
 
+/**
+ * DP = persentase dari total, dibulatkan KE ATAS ke kelipatan Rp 1.000, dan tidak pernah melebihi total.
+ * Satu-satunya rumus DP: dipakai booking Open Trip (calcPrice) dan proposal Private Trip.
+ */
+export function dpFor(total: number, dpPercent: number): number {
+  if (!isInt(total) || total < 0) throw new RangeError('total harus bilangan bulat >= 0');
+  if (!isInt(dpPercent) || dpPercent < 0 || dpPercent > 100) {
+    throw new RangeError('dpPercent harus bilangan bulat 0-100');
+  }
+  // Perkalian dulu lalu bagi dengan ceil agar tidak ada galat desimal.
+  return Math.min(roundUpTo(Math.ceil((total * dpPercent) / 100), DP_ROUNDING_STEP), total);
+}
+
 export function calcPrice(input: PriceInput): PriceResult {
   const { unitPrice, childPrice, adults, children = 0, dpPercent } = input;
 
@@ -77,10 +90,7 @@ export function calcPrice(input: PriceInput): PriceResult {
   const total = lines.reduce((sum, l) => sum + l.amount, 0);
   if (!Number.isSafeInteger(total)) throw new RangeError('total melebihi batas bilangan aman');
 
-  // total * dpPercent / 100, dibulatkan ke atas ke kelipatan Rp 1.000, dibatasi total.
-  // Perkalian dulu lalu bagi dengan ceil agar tidak ada galat desimal.
-  const rawDp = Math.ceil((total * dpPercent) / 100);
-  const dp = Math.min(roundUpTo(rawDp, DP_ROUNDING_STEP), total);
+  const dp = dpFor(total, dpPercent);
 
   return {
     lines,

@@ -1,8 +1,9 @@
 ---
 // Proposal menunggu persetujuan (dan varian "revisi diminta"): hero, empat angka ringkas, itinerary,
 // fasilitas, akomodasi, rincian harga, syarat, status; kartu harga di kolom kanan (desktop) atau di atas
-// isi (tablet dan mobile). Tombol Setujui dan Minta revisi belum tersambung ke backend, jadi diganti blok
-// kontak WhatsApp (lihat ContactBlock).
+// isi (tablet dan mobile). Tombol Setujui dan Minta revisi memakai form POST ke
+// /private-trip/proposal/[kode]/setuju dan /revisi (tanpa JavaScript); keputusan diambil server dengan token
+// akses dari cookie, bukan dari form.
 import HFBadge from '../../hf/HFBadge.astro';
 import HFIcon from '../../hf/HFIcon.astro';
 import DetailRow from '../../booking/status/DetailRow.astro';
@@ -109,6 +110,15 @@ const track = [
   )}
 </section>
 
+{content.customerNote && (
+  <section class="pp-note" aria-labelledby="pp-catatan-tim">
+    <span class="pp-lab" id="pp-catatan-tim">
+      Catatan dari tim Arunika
+    </span>
+    <p>{content.customerNote}</p>
+  </section>
+)}
+
 <div class="pp-body" data-kind="review">
   <aside class="pp-side" aria-labelledby="pp-harga">
     <div class="pp-side-a">
@@ -133,13 +143,58 @@ const track = [
     <div class="pp-side-b">
       <div class="pp-act">
         <p class="pp-act-t">{revision ? 'Ada tambahan?' : 'Siap menyetujui, atau ingin revisi?'}</p>
-        <ContactBlock
-          lead={
-            revision
-              ? 'Sampaikan tambahan atau pertanyaan Anda ke tim kami.'
-              : 'Persetujuan dan permintaan revisi belum bisa dikirim lewat halaman ini. Sampaikan keputusan Anda ke tim kami.'
-          }
-        />
+        {revision ? (
+          <ContactBlock lead="Sampaikan tambahan atau pertanyaan Anda ke tim kami." />
+        ) : (
+          <>
+            <form
+              class="pp-decide"
+              method="post"
+              action={`/private-trip/proposal/${request.code}/setuju`}
+              data-once
+            >
+              <label class="pp-chk">
+                <input type="checkbox" name="setuju" value="ya" required />
+                <span>
+                  Saya sudah membaca itinerary, harga, dan syarat pada proposal ini, dan saya
+                  menyetujuinya.
+                </span>
+              </label>
+              <button class="pp-btn" type="submit">
+                <span>Setujui proposal</span>
+              </button>
+            </form>
+            <details class="pp-rev">
+              <summary class="pp-btn" data-tone="secondary">
+                <span>Minta revisi</span>
+              </summary>
+              <form
+                class="pp-decide"
+                method="post"
+                action={`/private-trip/proposal/${request.code}/revisi`}
+                data-once
+              >
+                <label class="pp-lab" for="pp-catatan">
+                  Apa yang ingin diubah?
+                </label>
+                <textarea
+                  class="pp-ta"
+                  id="pp-catatan"
+                  name="catatan"
+                  rows="4"
+                  required
+                  minlength="3"
+                  maxlength="1000"
+                  placeholder="Mis. tambah opsi hotel dekat pusat kota, atau kurangi satu kegiatan di hari kedua."
+                />
+                <button class="pp-btn" data-tone="secondary" type="submit">
+                  <span>Kirim permintaan revisi</span>
+                </button>
+              </form>
+            </details>
+            <ContactBlock lead="Ada pertanyaan sebelum memutuskan?" />
+          </>
+        )}
       </div>
       <p class="pp-shield">
         <HFIcon name="shield" size={16} />
@@ -186,7 +241,7 @@ const track = [
           <article class="pp-day">
             <div class="rl">
               <span class="n">{dayWord(day.dayNo)}</span>
-              <span class="dt">{formatDateShort(day.date)}</span>
+              {day.date && <span class="dt">{formatDateShort(day.date)}</span>}
             </div>
             <div class="bd">
               <h3>{day.title}</h3>
@@ -310,7 +365,8 @@ const track = [
           <summary>Ketentuan pembayaran</summary>
           <div class="bd">
             DP {formatRupiah(dp.amount)} dibayar saat booking, sisa {formatRupiah(dp.balance)}{' '}
-            dilunasi sebelum berangkat. Metode pembayaran dan batas pelunasan: [dikonfirmasi klien].
+            dilunasi sebelum berangkat. Metode pembayaran dan batas pelunasan:{' '}
+            {content.settlementNote || '[dikonfirmasi klien]'}.
           </div>
         </details>
         <details>

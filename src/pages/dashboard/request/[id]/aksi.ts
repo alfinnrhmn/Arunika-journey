@@ -26,6 +26,10 @@ const ERROR_KEY: Record<QuoteErrorCode, string> = {
   reason_required: 'alasan',
   invalid_input: 'status',
   too_many_requests: 'status',
+  // Kode proposal tidak pernah dilempar oleh aksi tinjauan; dipetakan agar pemetaan ini tetap lengkap.
+  invalid_proposal: 'status',
+  proposal_not_found: 'tidak-ditemukan',
+  proposal_expired: 'status',
 };
 
 export const POST: APIRoute = async ({ params, request, locals }) => {

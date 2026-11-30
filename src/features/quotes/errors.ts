@@ -16,7 +16,13 @@ export type QuoteErrorCode =
   /** Aksi dashboard: pelaku tidak berhak (mis. melepas PIC orang lain bukan sebagai Owner). */
   | 'forbidden'
   /** Aksi dashboard: alasan penutupan kosong atau di luar 3 sampai 500 karakter. */
-  | 'reason_required';
+  | 'reason_required'
+  /** Proposal: isian tidak valid atau belum lengkap untuk dikirim (`detail.issues`: peta jalur bidang ke pesan). */
+  | 'invalid_proposal'
+  /** Pelanggan: proposal tidak ada, token salah, atau sudah digantikan versi baru. */
+  | 'proposal_not_found'
+  /** Pelanggan: masa berlaku proposal sudah lewat. */
+  | 'proposal_expired';
 
 export class QuoteError extends Error {
   readonly code: QuoteErrorCode;
