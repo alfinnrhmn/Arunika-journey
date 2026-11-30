@@ -41,7 +41,7 @@ const balanceOwed = view.balanceStatus === 'due' || view.balanceStatus === 'over
     <DetailRow label="Peserta" value={partyText(view.adults, view.children)} />
     <DetailRow label="Pemesan" value={`${view.contactName} · ${view.contactEmail}`} />
   </div>
-  {view.participants.length > 0 && (
+  {view.participants.length > 0 && view.type !== 'private' && (
     <ol class="bs-people" aria-label="Daftar peserta">
       {view.participants.map((p) => (
         <li>

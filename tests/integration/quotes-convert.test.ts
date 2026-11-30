@@ -34,6 +34,8 @@ import {
   expireHolds,
   findBookingByAccess,
   findBookingForLookup,
+  loadParticipantRows,
+  savePrivateParticipants,
   rejectPayment,
   submitProof,
 } from '../../src/features/booking';
@@ -573,5 +575,149 @@ describe('kedaluwarsa booking Private Trip', () => {
     void others;
     await expireHolds(db());
     expect((await request(x.id)).status).toBe('converted');
+  });
+});
+
+describe('daftar peserta booking Private Trip', () => {
+  async function converted() {
+    const x = await approved(); // 2 dewasa + 1 anak
+    const res = await convertToBooking(db(), { requestId: x.id, actorId: x.staff.id });
+    return { ...x, ...res };
+  }
+  const people = (id: string) =>
+    db()
+      .select()
+      .from(bookingParticipants)
+      .where(eq(bookingParticipants.bookingId, id))
+      .orderBy(bookingParticipants.position);
+
+  it('menyimpan; jenis ditentukan server dari urutan baris; posisi 1-based; catatan dirapikan', async () => {
+    const x = await converted();
+    const out = await savePrivateParticipants(db(), {
+      code: x.code,
+      token: x.token,
+      rows: [
+        { fullName: '  Sinta Dewi  ', specialNeeds: ' alergi kacang ' },
+        { fullName: 'Budi Santoso', specialNeeds: '' },
+        { fullName: 'Rara', specialNeeds: null },
+      ],
+    });
+    expect(out).toEqual({ filled: 3, total: 3 });
+    const rows = await people(x.bookingId);
+    expect(rows.map((r) => [r.position, r.fullName, r.kind, r.specialNeeds])).toEqual([
+      [1, 'Sinta Dewi', 'adult', 'alergi kacang'],
+      [2, 'Budi Santoso', 'adult', null],
+      [3, 'Rara', 'child', null],
+    ]);
+    const view = await findBookingByAccess(db(), x.code, x.token);
+    expect(view!.participants.map((p) => p.fullName)).toEqual([
+      'Sinta Dewi',
+      'Budi Santoso',
+      'Rara',
+    ]);
+  });
+
+  it('boleh bertahap: baris kosong dilewati tetapi posisi tetap; simpan ulang mengganti seluruh daftar', async () => {
+    const x = await converted();
+    await savePrivateParticipants(db(), {
+      code: x.code,
+      token: x.token,
+      rows: [{ fullName: 'Sinta' }, { fullName: '' }, { fullName: 'Rara' }],
+    });
+    let rows = await people(x.bookingId);
+    expect(rows.map((r) => [r.position, r.kind])).toEqual([
+      [1, 'adult'],
+      [3, 'child'],
+    ]);
+    const map = await loadParticipantRows(db(), x.bookingId);
+    expect([...map.keys()]).toEqual([0, 2]);
+
+    await savePrivateParticipants(db(), {
+      code: x.code,
+      token: x.token,
+      rows: [{ fullName: '' }, { fullName: 'Budi' }, { fullName: '' }],
+    });
+    rows = await people(x.bookingId);
+    expect(rows.map((r) => [r.position, r.fullName])).toEqual([[2, 'Budi']]);
+  });
+
+  it('data salah ditolak seluruhnya dan daftar lama utuh', async () => {
+    const x = await converted();
+    await savePrivateParticipants(db(), {
+      code: x.code,
+      token: x.token,
+      rows: [{ fullName: 'Sinta' }, { fullName: 'Budi' }, { fullName: 'Rara' }],
+    });
+    const bad = await fail(
+      savePrivateParticipants(db(), {
+        code: x.code,
+        token: x.token,
+        rows: [
+          { fullName: 'Ganti' },
+          { fullName: 'B' },
+          { fullName: '', specialNeeds: 'catatan tanpa pemilik' },
+        ],
+      }),
+    );
+    expect((bad as { code: string }).code).toBe('draft_incomplete');
+    expect(Object.keys((bad as { detail: { issues: object } }).detail.issues).sort()).toEqual([
+      '1.fullName',
+      '2.fullName',
+    ]);
+    expect((await people(x.bookingId)).map((r) => r.fullName)).toEqual(['Sinta', 'Budi', 'Rara']);
+  });
+
+  it('jumlah baris harus sama dengan jumlah peserta', async () => {
+    const x = await converted();
+    for (const n of [0, 2, 4]) {
+      const e = await fail(
+        savePrivateParticipants(db(), {
+          code: x.code,
+          token: x.token,
+          rows: Array.from({ length: n }, () => ({ fullName: 'Nama' })),
+        }),
+      );
+      expect((e as { code: string }).code).toBe('draft_incomplete');
+    }
+    expect(await people(x.bookingId)).toHaveLength(0);
+  });
+
+  it('token salah atau kosong: booking_not_found', async () => {
+    const x = await converted();
+    const rows = [{ fullName: 'A1' }, { fullName: 'B2' }, { fullName: 'C3' }];
+    for (const token of ['salah', '']) {
+      const e = await fail(savePrivateParticipants(db(), { code: x.code, token, rows }));
+      expect((e as { code: string }).code).toBe('booking_not_found');
+    }
+    expect(await people(x.bookingId)).toHaveLength(0);
+  });
+
+  it('hanya selama menunggu pembayaran atau confirmed', async () => {
+    const x = await converted();
+    const rows = [{ fullName: 'Sinta' }, { fullName: 'Budi' }, { fullName: 'Rara' }];
+    await db().update(bookings).set({ status: 'confirmed' }).where(eq(bookings.id, x.bookingId));
+    await savePrivateParticipants(db(), { code: x.code, token: x.token, rows });
+    for (const status of ['expired', 'cancelled', 'completed', 'refunded'] as const) {
+      await db().update(bookings).set({ status }).where(eq(bookings.id, x.bookingId));
+      const e = await fail(savePrivateParticipants(db(), { code: x.code, token: x.token, rows }));
+      expect((e as { code: string }).code, status).toBe('invalid_state');
+    }
+  });
+
+  it('audit hanya mencatat jumlah, tanpa nama atau catatan', async () => {
+    const x = await converted();
+    await savePrivateParticipants(db(), {
+      code: x.code,
+      token: x.token,
+      rows: [
+        { fullName: 'Sinta Rahasia', specialNeeds: 'alergi udang' },
+        { fullName: 'Budi' },
+        { fullName: '' },
+      ],
+    });
+    const audits = await db().select().from(auditLogs).where(eq(auditLogs.entityId, x.bookingId));
+    const saved = audits.find((a) => a.action === 'booking.participants_saved')!;
+    expect(saved.diff).toEqual({ after: { filled: 2, total: 3 } });
+    expect(JSON.stringify(saved)).not.toMatch(/Rahasia|udang|Budi/);
   });
 });
