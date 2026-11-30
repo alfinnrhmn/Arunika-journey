@@ -30,6 +30,14 @@ describe('renderEmail', () => {
       batas: '2026-12-03T03:00:00.000Z',
       link: '/pesanan/ARJ-2611-0001?t=xyz',
     },
+    private_booking_link: {
+      kode_booking: 'ARJ-2611-0001',
+      nama: 'Sinta',
+      total: 'Rp 14.500.000',
+      dp: 'Rp 4.350.000',
+      batas: '2026-12-03T03:00:00.000Z',
+      link: '/pesanan/ARJ-2611-0001?t=xyz',
+    },
     booking_pending_payment: {
       kode_booking: 'ARJ-2611-0002',
       nama: 'Budi',

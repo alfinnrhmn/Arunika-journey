@@ -1,0 +1,59 @@
+import { and, count, eq, inArray, sql } from 'drizzle-orm';
+import type { Executor } from '../../server/db/codes';
+import { todayInJakarta } from '../../lib/format';
+import { bookings, quoteRequests, tripSchedules } from '../../server/db/schema';
+import { FEW_SEATS_THRESHOLD } from '../schedules/seats';
+
+/**
+ * Angka untuk halaman Ringkasan dashboard: hanya hitungan yang menuntut tindakan staf. Pemeriksaan izin dilakukan
+ * halaman (kartu hanya diminta bila perannya boleh membuka halaman tujuannya); fungsi ini murni membaca.
+ */
+export interface RequestWorkload {
+  /** Pending Review: belum ada yang mulai menyusun. */
+  baru: number;
+  /** Disetujui pelanggan, menunggu admin membuat booking dan tagihan DP. */
+  siapBooking: number;
+  /** Pelanggan meminta revisi: menunggu versi proposal baru. */
+  revisi: number;
+}
+
+export async function requestWorkload(db: Executor): Promise<RequestWorkload> {
+  const rows = await db
+    .select({ status: quoteRequests.status, n: count() })
+    .from(quoteRequests)
+    .where(inArray(quoteRequests.status, ['pending_review', 'approved', 'revision_requested']))
+    .groupBy(quoteRequests.status);
+  const n = (s: string) => Number(rows.find((r) => r.status === s)?.n ?? 0);
+  return {
+    baru: n('pending_review'),
+    siapBooking: n('approved'),
+    revisi: n('revision_requested'),
+  };
+}
+
+/** Booking (Open dan Private Trip) yang menunggu DP, termasuk yang buktinya sedang diperiksa. */
+export async function countAwaitingDeposit(db: Executor): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(bookings)
+    .where(eq(bookings.status, 'pending_payment'));
+  return Number(row?.n ?? 0);
+}
+
+/** Jadwal terbuka mendatang yang sisa kursinya tinggal sedikit (1 sampai FEW_SEATS_THRESHOLD); jadwal penuh tidak dihitung. */
+export async function countAlmostFullSchedules(
+  db: Executor,
+  now: Date = new Date(),
+): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(tripSchedules)
+    .where(
+      and(
+        eq(tripSchedules.status, 'open'),
+        sql`${tripSchedules.departureDate} >= ${todayInJakarta(now)}`,
+        sql`${tripSchedules.capacity} - ${tripSchedules.seatsTaken} between 1 and ${FEW_SEATS_THRESHOLD}`,
+      ),
+    );
+  return Number(row?.n ?? 0);
+}

@@ -150,6 +150,22 @@ const RENDERERS: Record<string, Renderer> = {
       action: { label: 'Buka halaman pembayaran', url: siteLink(site, p.link) },
     }),
 
+  private_booking_link: (p, site) =>
+    compose(`Tautan pembayaran DP booking ${str(p.kode_booking)}`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Atas permintaan Anda, berikut tautan baru ke halaman pembayaran DP. Tautan sebelumnya tidak berlaku lagi. Transfer DP lalu unggah bukti transfer sebelum batas waktu.',
+        'Tautan di bawah khusus untuk Anda. Jangan diteruskan ke orang lain.',
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ['Total', str(p.total)],
+        ['DP yang dibayar', str(p.dp)],
+        ['Batas pembayaran DP', wibText(p.batas)],
+      ],
+      action: { label: 'Buka halaman pembayaran', url: siteLink(site, p.link) },
+    }),
+
   booking_pending_payment: (p, site) =>
     compose(`Booking ${str(p.kode_booking)}: menunggu pembayaran DP`, {
       greeting: hello(p.nama),
