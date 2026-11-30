@@ -1,0 +1,216 @@
+import { describe, expect, it } from 'vitest';
+import {
+  EMAIL_TEMPLATES,
+  EmailSendError,
+  emailRuntime,
+  logTransport,
+  renderEmail,
+  resendTransport,
+  siteLink,
+  transportFromEnv,
+  wibText,
+} from '../../src/server/email';
+
+const SITE = 'https://arunika.example';
+
+describe('renderEmail', () => {
+  const samples: Record<string, Record<string, unknown>> = {
+    quote_request_received: { code: 'RQ-2611-0001', name: 'Sinta' },
+    proposal_sent: {
+      code: 'RQ-2611-0001',
+      name: 'Sinta',
+      link: '/private-trip/proposal/RQ-2611-0001?t=abc',
+      validUntil: '2026-12-10T16:59:59.000Z',
+    },
+    private_booking_created: {
+      kode_booking: 'ARJ-2611-0001',
+      nama: 'Sinta',
+      total: 'Rp 14.500.000',
+      dp: 'Rp 4.350.000',
+      batas: '2026-12-03T03:00:00.000Z',
+      link: '/pesanan/ARJ-2611-0001?t=xyz',
+    },
+    booking_pending_payment: {
+      kode_booking: 'ARJ-2611-0002',
+      nama: 'Budi',
+      paket: 'Bromo',
+      tanggal: '2027-01-10',
+      total: 'Rp 1.000.000',
+      dp: 'Rp 300.000',
+      batas_bayar: '2026-12-01T03:00:00.000Z',
+    },
+    booking_confirmed: {
+      kode_booking: 'ARJ-2611-0002',
+      nama: 'Budi',
+      paket: 'Bromo',
+      tanggal: '2027-01-10',
+      total: 'Rp 1.000.000',
+      dp: 'Rp 300.000',
+    },
+    payment_rejected: {
+      kode_booking: 'ARJ-2611-0002',
+      nama: 'Budi',
+      alasan: 'Nominal tidak sesuai',
+    },
+  };
+
+  it('semua template yang diantrekan di aplikasi punya isi', () => {
+    expect([...EMAIL_TEMPLATES].sort()).toEqual(Object.keys(samples).sort());
+    for (const [t, p] of Object.entries(samples)) {
+      const r = renderEmail(t, p, SITE)!;
+      expect(r.subject.length).toBeGreaterThan(5);
+      expect(r.text).toContain('Tim Arunika Journey');
+      expect(r.html).toContain('<html');
+      expect(r.text).not.toMatch(/undefined|\[object/);
+    }
+  });
+
+  it('template tidak dikenal menghasilkan null (termasuk nama bawaan objek)', () => {
+    expect(renderEmail('tidak_ada', {}, SITE)).toBeNull();
+    expect(renderEmail('constructor', {}, SITE)).toBeNull();
+    expect(renderEmail('__proto__', {}, SITE)).toBeNull();
+  });
+
+  it('tautan bertoken menjadi URL penuh; tanggal dalam WIB', () => {
+    const r = renderEmail('proposal_sent', samples.proposal_sent!, SITE)!;
+    expect(r.text).toContain(`${SITE}/private-trip/proposal/RQ-2611-0001?t=abc`);
+    expect(r.html).toContain(`href="${SITE}/private-trip/proposal/RQ-2611-0001?t=abc"`);
+    // 16.59 UTC = 23.59 WIB
+    expect(r.text).toContain('23.59 WIB');
+  });
+
+  it('nilai dari payload di-escape di HTML', () => {
+    const r = renderEmail(
+      'payment_rejected',
+      {
+        ...samples.payment_rejected,
+        nama: '<script>alert(1)</script>',
+        alasan: '"><img src=x onerror=1>',
+      },
+      SITE,
+    )!;
+    expect(r.html).not.toContain('<script>');
+    expect(r.html).not.toContain('<img');
+    expect(r.html).toContain('&lt;script&gt;');
+    expect(r.text).toContain('<script>alert(1)</script>');
+  });
+
+  it('tautan ke host lain atau skema asing dibuang, tombol ikut hilang', () => {
+    for (const bad of [
+      'https://jahat.example/x',
+      '//jahat.example',
+      'javascript:alert(1)',
+      '\\\\x',
+      '/a b',
+      '',
+    ]) {
+      expect(siteLink(SITE, bad)).toBe('');
+    }
+    const r = renderEmail(
+      'proposal_sent',
+      { ...samples.proposal_sent, link: 'https://jahat.example/x' },
+      SITE,
+    )!;
+    expect(r.html).not.toContain('jahat.example');
+    expect(r.html).not.toContain('href=""');
+    expect(r.text).not.toContain('jahat.example');
+  });
+
+  it('garis miring di akhir alamat situs tidak menggandakan', () => {
+    expect(siteLink('https://a.example/', '/x')).toBe('https://a.example/x');
+  });
+
+  it('wibText: ISO jadi WIB; bukan tanggal jadi kosong', () => {
+    expect(wibText('2026-12-03T03:00:00.000Z')).toMatch(/10\.00 WIB$/);
+    expect(wibText('bukan tanggal')).toBe('');
+    expect(wibText(undefined)).toBe('');
+  });
+});
+
+describe('transport', () => {
+  const mail = { from: 'A <a@x.id>', to: 'p@y.id', subject: 'S', text: 't', html: 'h' };
+
+  it('resend: kirim JSON dengan kunci; sukses tidak melempar', async () => {
+    let seen: { url: string; init: RequestInit } | null = null;
+    const t = resendTransport('kunci-rahasia', (async (url: string, init: RequestInit) => {
+      seen = { url, init };
+      return new Response('{}', { status: 200 });
+    }) as unknown as typeof fetch);
+    await t.send(mail);
+    expect(seen!.url).toBe('https://api.resend.com/emails');
+    expect((seen!.init.headers as Record<string, string>).Authorization).toBe(
+      'Bearer kunci-rahasia',
+    );
+    expect(JSON.parse(seen!.init.body as string)).toMatchObject({
+      from: mail.from,
+      to: [mail.to],
+      subject: 'S',
+    });
+  });
+
+  it.each([
+    [500, true],
+    [429, true],
+    [408, true],
+    [422, false],
+    [401, false],
+  ])('resend: status %i retryable=%s', async (status, retryable) => {
+    const t = resendTransport(
+      'k',
+      (async () =>
+        new Response('{"secret":"jangan-bocor"}', { status })) as unknown as typeof fetch,
+    );
+    const e = await t.send(mail).then(
+      () => null,
+      (x: unknown) => x,
+    );
+    expect(e).toBeInstanceOf(EmailSendError);
+    expect((e as EmailSendError).retryable).toBe(retryable);
+    expect((e as EmailSendError).message).not.toContain('jangan-bocor');
+  });
+
+  it('resend: kegagalan jaringan dapat diulang dan pesannya tidak memuat kunci', async () => {
+    const t = resendTransport('kunci-rahasia', (async () => {
+      throw new Error('getaddrinfo ENOTFOUND kunci-rahasia');
+    }) as unknown as typeof fetch);
+    const e = (await t.send(mail).then(
+      () => null,
+      (x: unknown) => x,
+    )) as EmailSendError;
+    expect(e.retryable).toBe(true);
+    expect(e.message).not.toContain('kunci-rahasia');
+  });
+
+  it('transport log tidak mencetak isi, tautan, atau nama penerima', async () => {
+    const lines: string[] = [];
+    await logTransport((l) => lines.push(l)).send({
+      ...mail,
+      text: 'https://x/pesanan?t=TOKEN',
+      to: 'sinta@gmail.com',
+    });
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).not.toMatch(/TOKEN|sinta/);
+    expect(lines[0]).toContain('@gmail.com');
+  });
+});
+
+describe('konfigurasi dari lingkungan', () => {
+  it('kunci + pengirim: Resend', () => {
+    expect(transportFromEnv({ EMAIL_API_KEY: 'k', EMAIL_FROM: 'A <a@x.id>' })!.transport.name).toBe(
+      'resend',
+    );
+  });
+  it('tanpa kunci: dev memakai log, produksi tidak ada pengirim', () => {
+    expect(transportFromEnv({ NODE_ENV: 'development' })!.transport.name).toBe('log');
+    expect(transportFromEnv({ NODE_ENV: 'production' })).toBeNull();
+    expect(transportFromEnv({ NODE_ENV: 'production', EMAIL_API_KEY: 'k' })).toBeNull();
+  });
+  it('produksi wajib PUBLIC_SITE_URL; dev punya bawaan', () => {
+    const prod = { NODE_ENV: 'production', EMAIL_API_KEY: 'k', EMAIL_FROM: 'a@x.id' };
+    expect(emailRuntime(prod)).toBeNull();
+    expect(emailRuntime({ ...prod, PUBLIC_SITE_URL: 'https://a.id' })!.siteUrl).toBe(
+      'https://a.id',
+    );
+    expect(emailRuntime({ NODE_ENV: 'development' })!.siteUrl).toBe('http://localhost:4321');
+  });
+});
