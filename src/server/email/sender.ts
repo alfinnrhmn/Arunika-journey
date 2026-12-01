@@ -1,4 +1,4 @@
-import { and, asc, eq, lte } from 'drizzle-orm';
+import { and, asc, eq, lte, sql } from 'drizzle-orm';
 import type { getDb } from '../db';
 import { outbox } from '../db/schema';
 import { renderEmail } from './templates';
@@ -39,6 +39,10 @@ export async function processOutbox(
   },
 ): Promise<SendReport> {
   const now = opts.now ?? new Date();
+  // Jatuh tempo ditentukan JAM DATABASE (yang mengisi scheduled_at, bermikrodetik), bukan new Date() yang hanya
+  // milidetik dan bisa berselisih dengan jam database: baris yang baru masuk bisa dianggap belum jatuh tempo.
+  // `now` eksplisit (tes, pemulihan terjadwal) tetap dihormati. Penjadwalan ulang memakai `now` JS.
+  const due = opts.now ? lte(outbox.scheduledAt, opts.now) : sql`${outbox.scheduledAt} <= now()`;
   const maxAttempts = opts.maxAttempts ?? MAX_ATTEMPTS;
   const report: SendReport = { sent: 0, retried: 0, failed: 0 };
 
@@ -47,13 +51,7 @@ export async function processOutbox(
       const [row] = await tx
         .select()
         .from(outbox)
-        .where(
-          and(
-            eq(outbox.status, 'pending'),
-            eq(outbox.channel, 'email'),
-            lte(outbox.scheduledAt, now),
-          ),
-        )
+        .where(and(eq(outbox.status, 'pending'), eq(outbox.channel, 'email'), due))
         .orderBy(asc(outbox.scheduledAt), asc(outbox.id))
         .limit(1)
         .for('update', { skipLocked: true });

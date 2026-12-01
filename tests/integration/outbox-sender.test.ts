@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { closeDb, getDb } from '../../src/server/db';
 import { outbox } from '../../src/server/db/schema';
@@ -21,6 +21,10 @@ const SITE = 'https://arunika.example';
 const FROM = 'Arunika Journey <halo@arunika.example>';
 
 // Tes integrasi berjalan berurutan; antrean dikosongkan agar hitungan tidak bercampur dengan berkas lain.
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(async () => {
   await db().delete(outbox);
 });
@@ -96,7 +100,8 @@ describe('processOutbox', () => {
 
   it('gagal sementara: tetap pending, percobaan naik, jadwal digeser, galat singkat tanpa isi', async () => {
     await proposalMail('d@uji.example');
-    const now = new Date();
+    // Jam JS diberi selisih ke depan: scheduled_at bermikrodetik, new Date() hanya milidetik (lihat tes jam tertinggal).
+    const now = new Date(Date.now() + 1000);
     const { transport } = fake(() => {
       throw new EmailSendError('penyedia email menjawab 503', true);
     });
@@ -138,7 +143,7 @@ describe('processOutbox', () => {
     const { transport } = fake(() => {
       throw new EmailSendError('penyedia email menjawab 500', true);
     });
-    let now = new Date();
+    let now = new Date(Date.now() + 1000);
     for (let i = 0; i < MAX_ATTEMPTS - 1; i++) {
       expect((await run(transport, { now })).retried).toBe(1);
       now = new Date(now.getTime() + 24 * 3_600_000);
@@ -169,6 +174,19 @@ describe('processOutbox', () => {
       status: 'failed',
       lastError: 'template tidak dikenal',
     });
+  });
+
+  it('baris yang baru diantrekan langsung jatuh tempo walau jam JavaScript tertinggal sub-milidetik dari jam database', async () => {
+    // scheduled_at bermikrodetik (jam database), sedangkan new Date() hanya milidetik: pada mesin cepat (runner CI) pengirim
+    // yang memakai jam JavaScript menganggap baris yang baru masuk belum jatuh tempo. Jam JS dimundurkan di sini untuk
+    // meniru keadaan itu secara pasti, bukan berharap kebetulan waktu.
+    await proposalMail('lag@uji.example');
+    const [{ scheduledAt }] = await db().select({ scheduledAt: outbox.scheduledAt }).from(outbox);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(scheduledAt!.getTime() - 5));
+    const { transport, sent } = fake();
+    expect(await run(transport)).toEqual({ sent: 1, retried: 0, failed: 0 });
+    expect(sent).toHaveLength(1);
   });
 
   it('kanal bukan email tidak disentuh', async () => {
