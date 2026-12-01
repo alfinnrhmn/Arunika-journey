@@ -150,6 +150,11 @@ jobs:
       - name: Jalankan tes integrasi
         run: npm run test:integration -- --reporter=default --reporter=json --outputFile=vitest-integration.json
 
+      # Bila tes gagal: tampilkan nama tes dan awal pesan galatnya sebagai anotasi, agar tidak perlu membuka log penuh.
+      - name: Ringkas tes yang gagal
+        if: failure()
+        run: node scripts/ci-failed-tests.mjs vitest-integration.json
+
       # Tes yang dilewati bukan bukti lulus: dianggap gagal.
       - name: Pastikan tidak ada tes yang dilewati
         run: node scripts/check-no-skips.mjs vitest-integration.json

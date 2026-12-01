@@ -237,7 +237,9 @@ describe('detail reservasi', () => {
     await writeAudit(db(), {
       action: 'payment.approved',
       entity: 'payment',
-      entityId: balance!.id.replace(/.$/, '0'),
+      // Id lain yang DIJAMIN berbeda dari id pembayaran pelunasan: mengganti digit terakhir menjadi '0' saja sama
+      // dengan id aslinya pada 1 dari 16 id acak, sehingga peristiwa ini ikut terhitung dan tes goyah.
+      entityId: balance!.id.replace(/.$/, (c) => (c === '0' ? '1' : '0')),
     });
 
     const d = await getReservation(db(), s.confirmed.id);
