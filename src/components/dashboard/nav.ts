@@ -110,7 +110,13 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Sistem',
     items: [
-      { key: 'pengguna', label: 'Pengguna dan Peran', icon: 'users', ability: 'pengguna.kelola' },
+      {
+        key: 'pengguna',
+        label: 'Pengguna dan Peran',
+        icon: 'users',
+        href: '/dashboard/pengguna',
+        ability: 'pengguna.kelola',
+      },
       {
         key: 'pengaturan',
         label: 'Pengaturan',

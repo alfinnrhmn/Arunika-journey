@@ -150,6 +150,40 @@ const RENDERERS: Record<string, Renderer> = {
       action: { label: 'Buka halaman pembayaran', url: siteLink(site, p.link) },
     }),
 
+  staff_invite: (p, site) =>
+    compose('Undangan ke dashboard Arunika Journey', {
+      greeting: hello(p.nama),
+      paragraphs: [
+        `${str(p.pengundang).trim() || 'Owner'} mengundang Anda ke dashboard Arunika Journey sebagai Admin Operasional.`,
+        ...(str(p.pesan).trim() ? [str(p.pesan).trim()] : []),
+        `Buka tautan di bawah untuk membuat kata sandi. Tautan berlaku ${str(p.hari) || '7'} hari dan hanya bisa dipakai satu kali. Setelah masuk pertama, Anda diminta mengaktifkan verifikasi dua langkah.`,
+        'Tautan ini khusus untuk Anda. Jangan diteruskan ke orang lain. Abaikan email ini bila Anda tidak mengenal pengirimnya.',
+      ],
+      action: { label: 'Aktifkan akun', url: siteLink(site, p.link) },
+    }),
+
+  staff_password_reset: (p, site) =>
+    compose('Atur ulang kata sandi dashboard Arunika Journey', {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Kami menerima permintaan untuk mengatur ulang kata sandi akun dashboard Anda.',
+        `Buka tautan di bawah untuk membuat kata sandi baru. Tautan berlaku ${str(p.menit) || '60'} menit dan hanya bisa dipakai satu kali. Setelah kata sandi diganti, semua perangkat yang sedang masuk akan keluar, dan Anda tetap memakai verifikasi dua langkah saat masuk.`,
+        'Abaikan email ini bila Anda tidak memintanya; kata sandi Anda tidak berubah.',
+      ],
+      action: { label: 'Atur ulang kata sandi', url: siteLink(site, p.link) },
+    }),
+
+  staff_access_requested: (p, site) =>
+    compose('Permintaan akses dashboard baru', {
+      greeting: hello(p.nama),
+      paragraphs: [
+        `${str(p.pemohon).trim() || 'Seseorang'} meminta undangan ke dashboard Arunika Journey lewat layar Masuk.`,
+        ...(str(p.catatan).trim() ? [`Catatan pemohon: ${str(p.catatan).trim()}`] : []),
+        'Tinjau permintaan ini di halaman Pengguna dan Peran. Setujui hanya bila Anda mengenal orangnya; menolak tidak memberi tahu pemohon.',
+      ],
+      action: { label: 'Buka Pengguna dan Peran', url: siteLink(site, p.link) },
+    }),
+
   private_booking_link: (p, site) =>
     compose(`Tautan pembayaran DP booking ${str(p.kode_booking)}`, {
       greeting: hello(p.nama),

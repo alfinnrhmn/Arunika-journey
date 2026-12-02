@@ -30,6 +30,24 @@ describe('renderEmail', () => {
       batas: '2026-12-03T03:00:00.000Z',
       link: '/pesanan/ARJ-2611-0001?t=xyz',
     },
+    staff_password_reset: {
+      nama: 'Bagas',
+      menit: 60,
+      link: '/dashboard/atur-sandi/tokenacak',
+    },
+    staff_access_requested: {
+      nama: 'Reza',
+      pemohon: '<b>Calon</b>',
+      catatan: '<script>x</script>',
+      link: '/dashboard/pengguna',
+    },
+    staff_invite: {
+      nama: 'Bagas',
+      pengundang: 'Reza',
+      pesan: 'Selamat bergabung',
+      hari: 7,
+      link: '/dashboard/undangan/tokenacak',
+    },
     private_booking_link: {
       kode_booking: 'ARJ-2611-0001',
       nama: 'Sinta',
@@ -71,6 +89,43 @@ describe('renderEmail', () => {
       expect(r.html).toContain('<html');
       expect(r.text).not.toMatch(/undefined|\[object/);
     }
+  });
+
+  it('staff_invite: tautan hanya ke situs sendiri, pesan di-escape, tanpa pesan tetap rapi', () => {
+    const ok = renderEmail('staff_invite', samples.staff_invite!, SITE)!;
+    expect(ok.text).toContain('https://arunika.example/dashboard/undangan/tokenacak');
+    expect(ok.text).toContain('Admin Operasional');
+    const evil = renderEmail(
+      'staff_invite',
+      {
+        nama: 'X',
+        pengundang: '<b>Reza</b>',
+        pesan: '<script>alert(1)</script>',
+        link: 'https://jahat.example/x',
+      },
+      SITE,
+    )!;
+    expect(evil.html).not.toContain('<script>');
+    expect(evil.html).not.toContain('jahat.example');
+    expect(evil.text).not.toContain('jahat.example');
+    const bare = renderEmail('staff_invite', { nama: 'X', link: '/dashboard/undangan/t' }, SITE)!;
+    expect(bare.text).not.toMatch(/undefined|\[object/);
+  });
+
+  it('email pemulihan dan permintaan akses: tautan hanya ke situs sendiri, isi dari pemohon di-escape', () => {
+    const reset = renderEmail('staff_password_reset', samples.staff_password_reset!, SITE)!;
+    expect(reset.text).toContain('https://arunika.example/dashboard/atur-sandi/tokenacak');
+    expect(reset.text).toContain('60 menit');
+    const evilLink = renderEmail(
+      'staff_password_reset',
+      { nama: 'X', menit: 60, link: '//jahat.example/x' },
+      SITE,
+    )!;
+    expect(evilLink.html).not.toContain('jahat.example');
+    const access = renderEmail('staff_access_requested', samples.staff_access_requested!, SITE)!;
+    expect(access.html).not.toContain('<script>');
+    expect(access.html).not.toContain('<b>Calon</b>');
+    expect(access.text).toContain('https://arunika.example/dashboard/pengguna');
   });
 
   it('template tidak dikenal menghasilkan null (termasuk nama bawaan objek)', () => {

@@ -1,0 +1,179 @@
+---
+// Reset 2FA seorang Admin Operasional oleh Owner (frame Doop "Dashboard 36"). Halaman konfirmasi tersendiri (tanpa
+// JavaScript): menjelaskan akibatnya dan meminta Owner mengetik RESET. Aturan ada di features/staff/recovery.ts: hanya
+// pengguna aktif ber-2FA, bukan Owner dan bukan diri sendiri; rahasia dan kode cadangan dihapus, semua sesi dicabut,
+// dicatat di Log Audit. Izin `pengguna.kelola` (Owner) dicek di server.
+import '../../../../styles/pages/dashboard-reservasi.css';
+import '../../../../styles/pages/dashboard-jadwal.css';
+import '../../../../styles/pages/dashboard-pengguna.css';
+import Dashboard from '../../../../layouts/Dashboard.astro';
+import Icon from '../../../../components/dashboard/Icon.astro';
+import { ROLE_LABEL, initials } from '../../../../components/dashboard/lib';
+import { isStaffError } from '../../../../features/staff/admin';
+import {
+  RESET_CONFIRM_WORD,
+  getTwoFactorResetTarget,
+  resetStaffTwoFactor,
+} from '../../../../features/staff/recovery';
+import { guard, isUuid } from '../../../../server/auth/guard';
+import { getDb } from '../../../../server/db';
+
+const g = guard(Astro.locals, 'pengguna.kelola');
+if ('response' in g) return g.response;
+
+const id = Astro.params.id ?? '';
+const db = getDb();
+const back = '/dashboard/pengguna';
+if (!isUuid(id)) return Astro.redirect(`${back}?galat=tidak-ditemukan`, 303);
+
+let issue: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  try {
+    await resetStaffTwoFactor(db, {
+      userId: id,
+      actorId: g.staff.id,
+      confirm: String(form?.get('konfirmasi') ?? '').slice(0, 20),
+    });
+    return Astro.redirect(`${back}?hasil=reset2fa`, 303);
+  } catch (e) {
+    if (!isStaffError(e)) throw e;
+    if (e.code === 'invalid_input') {
+      Astro.response.status = 422;
+      issue = (e.detail.issues as Record<string, string>)?.konfirmasi ?? e.message;
+    } else {
+      const key =
+        e.code === 'not_found'
+          ? 'tidak-ditemukan'
+          : e.code === 'self'
+            ? 'diri'
+            : e.code === 'owner_protected'
+              ? 'owner'
+              : 'status';
+      return Astro.redirect(`${back}?galat=${key}`, 303);
+    }
+  }
+}
+
+let target;
+try {
+  target = await getTwoFactorResetTarget(db, { userId: id, actorId: g.staff.id });
+} catch (e) {
+  if (!isStaffError(e)) throw e;
+  const key =
+    e.code === 'not_found'
+      ? 'tidak-ditemukan'
+      : e.code === 'self'
+        ? 'diri'
+        : e.code === 'owner_protected'
+          ? 'owner'
+          : 'status';
+  return Astro.redirect(`${back}?galat=${key}`, 303);
+}
+const first = target.name.split(/\s+/)[0] ?? target.name;
+// Satu string (bukan teks bercampur ekspresi) agar spasi di sekitar nama tidak hilang saat baris dipotong.
+const intro = `Autentikator lama ${first} dihapus dan tidak bisa dipakai lagi. Lakukan ini hanya bila ${first} kehilangan ponselnya atau tidak bisa menerima kode.`;
+---
+
+<Dashboard
+  title={`Reset 2FA untuk ${target.name}`}
+  crumb={['Sistem', 'Pengguna dan Peran', 'Reset 2FA']}
+  active="pengguna"
+>
+  <a class="r-back" href={back}>
+    <Icon name="arrow" size={14} /> Kembali ke Pengguna dan Peran
+  </a>
+
+  <section class="d-pn u-dialog" aria-labelledby="h-reset">
+    <div class="u-dh">
+      <span class="u-dic" aria-hidden="true">
+        <Icon name="alert" size={22} />
+      </span>
+      <div>
+        <h1 id="h-reset">Reset 2FA untuk {target.name}?</h1>
+        <p>{intro}</p>
+      </div>
+    </div>
+
+    <div class="u-who u-card">
+      <span class="d-av" aria-hidden="true">
+        {initials(target.name)}
+      </span>
+      <div>
+        <b>{target.name}</b>
+        <span class="sub">
+          {ROLE_LABEL[target.role]} · {target.email}
+        </span>
+      </div>
+    </div>
+
+    <ul class="u-warns">
+      <li>
+        <Icon name="alert" size={16} />
+        <span>
+          <b>Harus mendaftarkan ulang autentikator.</b> Saat masuk berikutnya, {first} diminta
+          memindai kode QR baru dan tidak bisa memakai dashboard sebelum selesai.
+        </span>
+      </li>
+      <li>
+        <Icon name="alert" size={16} />
+        <span>
+          <b>Sesi aktif dikeluarkan.</b>
+          {target.sessions > 0
+            ? ` ${first} langsung keluar dari ${target.sessions} perangkat yang sedang masuk.`
+            : ` ${first} sedang tidak masuk di perangkat mana pun.`}
+        </span>
+      </li>
+      <li>
+        <Icon name="alert" size={16} />
+        <span>
+          <b>Kode cadangan lama tidak berlaku.</b> Kode cadangan baru dibuat setelah autentikator
+          didaftarkan ulang.
+        </span>
+      </li>
+    </ul>
+
+    <form class="u-confirm" method="post" action={`${back}/${id}/reset-2fa`} data-once>
+      <div class="d-fd">
+        <label for="konfirmasi">Ketik {RESET_CONFIRM_WORD} untuk melanjutkan</label>
+        <input
+          class="d-in"
+          id="konfirmasi"
+          name="konfirmasi"
+          type="text"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          placeholder={RESET_CONFIRM_WORD}
+          required
+          aria-invalid={issue ? 'true' : undefined}
+          aria-describedby={issue ? 'galat-konfirmasi' : undefined}
+        />
+        {issue && (
+          <span class="j-err" id="galat-konfirmasi">
+            {issue}
+          </span>
+        )}
+      </div>
+      <p class="d-help">Tindakan ini dicatat di Log Audit atas nama {g.staff.name}.</p>
+      <div class="j-acts">
+        <a class="d-bt" data-tone="ghost" href={back}>
+          Batal
+        </a>
+        <button class="d-bt" data-tone="danger" type="submit">
+          Reset 2FA
+        </button>
+      </div>
+    </form>
+  </section>
+</Dashboard>
+
+<script>
+  import '../../../../scripts/dashboard';
+</script>

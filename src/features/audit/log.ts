@@ -66,6 +66,17 @@ export const ACTION_LABEL: Record<string, string> = {
   'schedule.cancelled': 'Membatalkan jadwal',
   'settings.updated': 'Mengubah pengaturan',
   'user.2fa_reset': 'Mengatur ulang 2FA',
+  'user.invited': 'Mengundang pengguna',
+  'user.invite_resent': 'Mengirim ulang undangan',
+  'user.invite_cancelled': 'Membatalkan undangan',
+  'user.invite_accepted': 'Menerima undangan',
+  'user.deactivated': 'Menonaktifkan pengguna',
+  'user.reactivated': 'Mengaktifkan pengguna',
+  'user.password_reset': 'Mengatur ulang kata sandi',
+  'user.password_link_issued': 'Membuat tautan atur ulang sandi',
+  'access_request.approved': 'Menyetujui permintaan akses',
+  'access_request.rejected': 'Menolak permintaan akses',
+
   'audit.exported': 'Mengekspor log audit',
 };
 
@@ -78,6 +89,7 @@ export const ENTITY_LABEL: Record<string, string> = {
   schedule: 'Jadwal',
   settings: 'Pengaturan',
   user: 'Pengguna',
+  access_request: 'Permintaan akses',
   audit: 'Log audit',
 };
 
