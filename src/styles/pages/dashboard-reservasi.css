@@ -294,3 +294,51 @@ input[type='month'].r-in {
   gap: 12px;
   margin-top: 12px;
 }
+
+/* ---- Pembatalan reservasi (details tanpa JavaScript) ---- */
+.r-cancel {
+  margin: 12px 20px 16px;
+}
+.r-cancel > summary {
+  display: flex;
+  justify-content: center;
+  list-style: none;
+  cursor: pointer;
+}
+.r-cancel > summary::-webkit-details-marker {
+  display: none;
+}
+.r-cancel form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+.r-req {
+  margin: 12px 20px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--color-dash-line, rgba(0, 0, 0, 0.12));
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.r-req b {
+  display: block;
+  margin-bottom: 2px;
+}
+.r-refund {
+  margin: 12px 20px 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.r-cancel-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 12px 20px 0;
+}
+.d-pn .r-refund,
+.d-pn .r-req {
+  margin-left: 20px;
+  margin-right: 20px;
+}

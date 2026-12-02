@@ -6,6 +6,7 @@
 import Dashboard from '../../layouts/Dashboard.astro';
 import Icon from '../../components/dashboard/Icon.astro';
 import { countAwaitingVerification } from '../../features/payments';
+import { countCancelRequests, refundCounts } from '../../features/refunds';
 import {
   countAlmostFullSchedules,
   balanceWorkload,
@@ -27,6 +28,8 @@ const awaiting = canVerify ? await countAwaitingVerification(db) : 0;
 const work = canRequests ? await requestWorkload(db) : null;
 const awaitingDeposit = canReservations ? await countAwaitingDeposit(db) : 0;
 const balance = canReservations ? await balanceWorkload(db) : null;
+const cancelRequests = canReservations ? await countCancelRequests(db) : 0;
+const refunds = canVerify ? await refundCounts(db) : null;
 const canSchedules = can(g.staff.role, 'jadwal.kelola');
 const almostFull = canSchedules ? await countAlmostFullSchedules(db) : 0;
 // Kunci tetap dari redirect aktivasi 2FA; nilai query lain tidak dipantulkan.
@@ -124,6 +127,38 @@ const firstName = g.staff.name.trim().split(/\s+/)[0] ?? g.staff.name;
           </span>
         </a>
       </>
+    )}
+    {canReservations && (
+      <a
+        class="d-st"
+        data-tone={cancelRequests > 0 ? 'warn' : 'good'}
+        href="/dashboard/reservasi?tab=confirmed"
+      >
+        <span class="l">Pengajuan pembatalan</span>
+        <span class="v">{cancelRequests}</span>
+        <span class="n">
+          {cancelRequests > 0
+            ? 'Pelanggan meminta batal: putuskan di detail reservasi'
+            : 'Tidak ada pengajuan'}
+        </span>
+      </a>
+    )}
+    {refunds && (
+      <a
+        class="d-st"
+        data-tone={refunds.menunggu + refunds.transfer > 0 ? 'warn' : 'good'}
+        href={
+          refunds.menunggu > 0 ? '/dashboard/refund?tab=menunggu' : '/dashboard/refund?tab=transfer'
+        }
+      >
+        <span class="l">Refund diproses</span>
+        <span class="v">{refunds.menunggu + refunds.transfer}</span>
+        <span class="n">
+          {refunds.menunggu + refunds.transfer > 0
+            ? `${refunds.menunggu} menunggu Owner, ${refunds.transfer} menunggu transfer`
+            : 'Tidak ada refund yang menunggu'}
+        </span>
+      </a>
     )}
     {canSchedules && (
       <a

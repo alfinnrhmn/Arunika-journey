@@ -4,6 +4,7 @@
 import SectionHead from './SectionHead.astro';
 import HFIcon from '../../hf/HFIcon.astro';
 import { whatsappHref } from '../../trips/detail/words';
+import { formatRupiah } from '../../../lib/format';
 import type { BookingView } from '../../../features/booking/status';
 
 interface Props {
@@ -13,6 +14,23 @@ interface Props {
 const { view, kind } = Astro.props;
 /** Private Trip: tanpa jadwal dan kuota, jadi teks tidak boleh menyebut kursi atau kuota. */
 const priv = view.type === 'private';
+
+/** Keadaan refund untuk pelanggan; tanpa refund, booking dibatalkan tanpa pengembalian dana. */
+const refundText = (() => {
+  const r = view.refund;
+  if (!r) return 'Tidak ada pengembalian dana untuk booking ini.';
+  const rp = formatRupiah(r.amount);
+  switch (r.state) {
+    case 'pending_approval':
+      return `Pengajuan refund ${rp} sedang ditinjau tim kami. Kami mengabari Anda lewat email.`;
+    case 'approved':
+      return `Refund ${rp} sudah disetujui dan akan ditransfer ke rekening pengirim pembayaran.`;
+    case 'processed':
+      return `Refund ${rp} sudah ditransfer. Dana biasanya masuk dalam beberapa hari kerja.`;
+    default:
+      return 'Pengajuan refund tidak dapat kami setujui. Keterangannya ada di email yang kami kirim.';
+  }
+})();
 
 const body = {
   needs_attention: {
@@ -58,6 +76,10 @@ const body = {
         <div class="rs">
           <b>Status</b>
           <span>{kind === 'cancelled' ? 'Dibatalkan' : 'Refund'}</span>
+        </div>
+        <div class="rs">
+          <b>Refund</b>
+          <span>{refundText}</span>
         </div>
         <div class="rs last">
           <b>Pesan lagi</b>

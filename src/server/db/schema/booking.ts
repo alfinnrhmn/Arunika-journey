@@ -67,6 +67,9 @@ export const bookings = pgTable(
     balanceDueDate: date('balance_due_date', { mode: 'string' }),
     /** Kapan pengingat pelunasan dikirim (sekali per booking). */
     balanceRemindedAt: tstz('balance_reminded_at'),
+    /** Permintaan pembatalan dari pelanggan (booking Confirmed) yang menunggu keputusan admin; kosong bila tidak ada. */
+    cancelRequestedAt: tstz('cancel_requested_at'),
+    cancelRequestReason: text('cancel_request_reason'),
     contactName: text('contact_name').notNull(),
     contactEmail: text('contact_email').notNull(),
     contactPhone: text('contact_phone').notNull(),
@@ -215,10 +218,17 @@ export const refunds = pgTable(
       .references(() => payments.id, { onDelete: 'restrict' }),
     amount: idr('amount').notNull(),
     reason: text('reason').notNull(),
+    /** Persentase kebijakan batal yang dipakai saat pengajuan (kosong bila nominal ditentukan manual). */
+    percent: smallint('percent'),
     status: refundStatus('status').notNull().default('pending_approval'),
+    requestedBy: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
     approvedBy: uuid('approved_by').references(() => users.id, { onDelete: 'set null' }),
+    approvedAt: tstz('approved_at'),
     processedBy: uuid('processed_by').references(() => users.id, { onDelete: 'set null' }),
+    processedAt: tstz('processed_at'),
     decisionNote: text('decision_note'),
+    /** Catatan transfer pengembalian dana (mis. tanggal dan rekening tujuan secara umum); tanpa nomor rekening penuh. */
+    processedNote: text('processed_note'),
     ...timestamps(),
   },
   (t) => [

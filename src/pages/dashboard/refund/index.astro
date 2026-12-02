@@ -1,0 +1,403 @@
+---
+// Refund: antrean keputusan atas refund yang timbul dari pembatalan. Owner menyetujui (boleh mengubah nominal) atau
+// menolak (alasan wajib); setelah dana ditransfer manual, staf menandai "ditransfer". Satu halaman menangani GET dan
+// POST (field `aksi`); keputusan dijalankan domain (features/refunds) dan kembali lewat redirect 303 dengan kunci tetap,
+// jadi teks dari masukan tidak pernah dipantulkan. Izin: halaman `pembayaran.verifikasi`; setujui/tolak `refund.setujui`.
+import '../../../styles/pages/dashboard-reservasi.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Badge from '../../../components/dashboard/Badge.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import { ago, stamp } from '../../../components/dashboard/lib';
+import type { Flash } from '../../../components/dashboard/lib';
+import { attempt, REASON_MAX } from '../../../features/booking';
+import {
+  approveRefunds,
+  listRefundCases,
+  processRefunds,
+  refundCounts,
+  rejectRefunds,
+  type RefundCase,
+  type RefundTab,
+} from '../../../features/refunds';
+import { formatRupiah } from '../../../lib/format';
+import { guard, isUuid } from '../../../server/auth/guard';
+import { can } from '../../../server/auth/permissions';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'pembayaran.verifikasi');
+if ('response' in g) return g.response;
+const isOwner = can(g.staff.role, 'refund.setujui');
+const db = getDb();
+
+const TABS: RefundTab[] = ['menunggu', 'transfer', 'riwayat'];
+const params = Astro.url.searchParams;
+const tabParam = params.get('tab') ?? '';
+const tab: RefundTab = (TABS as string[]).includes(tabParam) ? (tabParam as RefundTab) : 'menunggu';
+const to = (query: string) => Astro.redirect(`/dashboard/refund?${query}`, 303);
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const field = (k: string, max: number) => {
+    const v = form.get(k);
+    return typeof v === 'string' ? v.trim().slice(0, max) : '';
+  };
+  const aksi = field('aksi', 12);
+  const bookingId = field('booking', 40);
+  const back = `tab=${tab}`;
+  if (!isUuid(bookingId) || !['setujui', 'tolak', 'transfer'].includes(aksi)) {
+    return to(`${back}&galat=tidak-ditemukan`);
+  }
+  // Menyetujui dan menolak refund hanya Owner; Admin Operasional boleh menandai ditransfer.
+  if ((aksi === 'setujui' || aksi === 'tolak') && !isOwner) return to(`${back}&galat=izin`);
+
+  let nominal: number | undefined;
+  if (aksi === 'setujui') {
+    const raw = field('nominal', 20).replace(/[.\s]/g, '');
+    if (raw !== '') {
+      if (!/^\d{1,12}$/.test(raw)) return to(`${back}&galat=nominal`);
+      nominal = Number(raw);
+    }
+  }
+  const note = field('catatan', REASON_MAX + 100);
+  const result = await attempt(() =>
+    aksi === 'setujui'
+      ? approveRefunds(db, { bookingId, actorId: g.staff.id, note, amount: nominal })
+      : aksi === 'tolak'
+        ? rejectRefunds(db, { bookingId, actorId: g.staff.id, note })
+        : processRefunds(db, { bookingId, actorId: g.staff.id, note }),
+  );
+  if (!result.ok) {
+    const KEY: Record<string, string> = {
+      reason_required: 'catatan',
+      refund_invalid: 'nominal',
+      refund_state: 'status',
+      booking_not_found: 'tidak-ditemukan',
+    };
+    return to(`${back}&galat=${KEY[result.error.code] ?? 'status'}`);
+  }
+  const hasil = aksi === 'setujui' ? 'disetujui' : aksi === 'tolak' ? 'ditolak' : 'ditransfer';
+  return to(`tab=${aksi === 'setujui' ? 'transfer' : 'riwayat'}&hasil=${hasil}`);
+}
+
+const RESULTS: Record<string, Flash> = {
+  disetujui: {
+    tone: 'ok',
+    text: 'Refund disetujui dan pemesan diberi tahu lewat email. Transfer dananya, lalu tandai ditransfer.',
+  },
+  ditolak: {
+    tone: 'ok',
+    text: 'Refund ditolak. Pemesan diberi tahu lewat email beserta alasannya.',
+  },
+  ditransfer: {
+    tone: 'ok',
+    text: 'Refund ditandai sudah ditransfer dan pemesan diberi tahu lewat email.',
+  },
+};
+const ERRORS: Record<string, Flash> = {
+  izin: {
+    tone: 'bad',
+    text: 'Hanya Owner yang boleh menyetujui atau menolak refund. Tidak ada yang diubah.',
+  },
+  'tidak-ditemukan': { tone: 'bad', text: 'Refund tidak ditemukan. Tidak ada yang diubah.' },
+  status: {
+    tone: 'bad',
+    text: 'Refund ini sudah diputuskan atau statusnya berubah. Halaman ini menampilkan keadaan terbaru.',
+  },
+  catatan: {
+    tone: 'bad',
+    text: 'Catatan wajib diisi (3 sampai 500 karakter). Tidak ada yang diubah.',
+  },
+  nominal: {
+    tone: 'bad',
+    text: 'Nominal tidak valid: harus bilangan bulat lebih dari nol dan tidak melebihi jumlah yang sudah dibayar. Tidak ada yang diubah.',
+  },
+};
+const errKey = params.get('galat') ?? '';
+const okKey = params.get('hasil') ?? '';
+const flash = Object.hasOwn(ERRORS, errKey)
+  ? ERRORS[errKey]!
+  : Object.hasOwn(RESULTS, okKey)
+    ? RESULTS[okKey]!
+    : null;
+
+const now = new Date();
+const [counts, rows] = await Promise.all([refundCounts(db), listRefundCases(db, tab)]);
+const pickRaw = params.get('pilih') ?? '';
+const picked: RefundCase | null = isUuid(pickRaw)
+  ? (rows.find((r) => r.bookingId === pickRaw) ?? null)
+  : null;
+
+const TAB_LABEL: Record<RefundTab, string> = {
+  menunggu: 'Menunggu persetujuan',
+  transfer: 'Menunggu transfer',
+  riwayat: 'Riwayat',
+};
+const TAB_COUNT: Partial<Record<RefundTab, number>> = {
+  menunggu: counts.menunggu,
+  transfer: counts.transfer,
+};
+const STATUS: Record<
+  RefundCase['status'],
+  { tone: 'warn' | 'info' | 'ok' | 'bad'; label: string }
+> = {
+  pending_approval: { tone: 'warn', label: 'Menunggu Owner' },
+  approved: { tone: 'info', label: 'Menunggu transfer' },
+  processed: { tone: 'ok', label: 'Ditransfer' },
+  rejected: { tone: 'bad', label: 'Ditolak' },
+};
+const subtitle =
+  counts.menunggu + counts.transfer > 0
+    ? `${counts.menunggu} menunggu persetujuan Owner · ${counts.transfer} menunggu transfer`
+    : 'Tidak ada refund yang menunggu keputusan';
+---
+
+<Dashboard title="Refund" crumb={['Operasional', 'Refund']} active="refund">
+  <div class="d-ph">
+    <div>
+      <h1>Refund</h1>
+      <p>{subtitle}</p>
+    </div>
+  </div>
+
+  {flash && (
+    <div class="d-flash" data-tone={flash.tone} role={flash.tone === 'bad' ? 'alert' : 'status'}>
+      <Icon name={flash.tone === 'ok' ? 'check' : 'alert'} size={16} />
+      <span>{flash.text}</span>
+    </div>
+  )}
+
+  <div class="d-tools">
+    <nav class="d-chips" aria-label="Tab refund">
+      {TABS.map((t) => (
+        <a
+          class="d-ch"
+          href={`/dashboard/refund?tab=${t}`}
+          aria-current={tab === t ? 'page' : undefined}
+        >
+          <span>{TAB_LABEL[t]}</span>
+          {TAB_COUNT[t] !== undefined && <i>{TAB_COUNT[t]}</i>}
+        </a>
+      ))}
+    </nav>
+  </div>
+
+  <div class="d-cols" data-solo={picked ? undefined : ''}>
+    <div class="d-stack">
+      <section class="d-pn" aria-labelledby="judul-refund">
+        <header>
+          <h2 id="judul-refund">{TAB_LABEL[tab]}</h2>
+          <span class="d-help">{tab === 'riwayat' ? 'Urut: terbaru' : 'Urut: terlama'}</span>
+        </header>
+        {rows.length === 0 ? (
+          <div class="d-empty">
+            <b>Tidak ada refund di tab ini</b>
+            Refund muncul di sini setelah reservasi yang sudah dibayar dibatalkan.
+          </div>
+        ) : (
+          <table class="d-tbl">
+            <caption class="d-sr">Daftar refund</caption>
+            <thead>
+              <tr>
+                <th scope="col">Reservasi</th>
+                <th scope="col">Trip</th>
+                <th scope="col" class="num">
+                  Refund
+                </th>
+                <th scope="col">Diajukan</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => {
+                const st = STATUS[r.status];
+                return (
+                  <tr class={r.bookingId === picked?.bookingId ? 'sel' : undefined}>
+                    <th scope="row">
+                      <a class="pick" href={`/dashboard/refund?tab=${tab}&pilih=${r.bookingId}`}>
+                        {r.code}
+                      </a>
+                      <span class="who">{r.contactName}</span>
+                    </th>
+                    <td>{r.tripTitle}</td>
+                    <td class="num">
+                      {formatRupiah(r.amount)}
+                      <span class="sub">dari {formatRupiah(r.paid)} dibayar</span>
+                    </td>
+                    <td>
+                      {ago(r.requestedAt, now)}
+                      <span class="sub">{stamp(r.requestedAt)}</span>
+                    </td>
+                    <td>
+                      <Badge tone={st.tone} label={st.label} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </div>
+
+    {picked && (
+      <aside class="d-pn" aria-labelledby="judul-detail">
+        <header>
+          <h2 id="judul-detail">{picked.code}</h2>
+          <a class="ac" href={`/dashboard/refund?tab=${tab}`}>
+            Tutup
+          </a>
+        </header>
+        <dl class="r-pn-body">
+          <div class="d-rw">
+            <dt>Pemesan</dt>
+            <dd>{picked.contactName}</dd>
+          </div>
+          <div class="d-rw">
+            <dt>Status</dt>
+            <dd>
+              <Badge tone={STATUS[picked.status].tone} label={STATUS[picked.status].label} />
+            </dd>
+          </div>
+          <div class="d-rw">
+            <dt>Total booking</dt>
+            <dd>{formatRupiah(picked.totalAmount)}</dd>
+          </div>
+          <div class="d-rw">
+            <dt>Sudah dibayar</dt>
+            <dd>{formatRupiah(picked.paid)}</dd>
+          </div>
+          <div class="d-rw remain">
+            <dt>Refund</dt>
+            <dd>
+              {formatRupiah(picked.amount)}
+              {picked.percent !== null && <small>{picked.percent}% sesuai kebijakan</small>}
+            </dd>
+          </div>
+          <div class="d-rw">
+            <dt>Diajukan</dt>
+            <dd>
+              {stamp(picked.requestedAt, true)} WIB
+              {picked.requestedByName && <small>oleh {picked.requestedByName}</small>}
+            </dd>
+          </div>
+          <div class="d-rw">
+            <dt>Alasan pembatalan</dt>
+            <dd>{picked.reason}</dd>
+          </div>
+          {picked.decisionNote && (
+            <div class="d-rw">
+              <dt>Catatan Owner</dt>
+              <dd>{picked.decisionNote}</dd>
+            </div>
+          )}
+          {picked.processedNote && (
+            <div class="d-rw">
+              <dt>Catatan transfer</dt>
+              <dd>{picked.processedNote}</dd>
+            </div>
+          )}
+        </dl>
+        <p class="r-refund">
+          <a class="ac" href={`/dashboard/reservasi/${picked.bookingId}`}>
+            Buka reservasi
+          </a>
+        </p>
+
+        {picked.status === 'pending_approval' && isOwner && (
+          <>
+            <form method="post" class="r-cancel-form" data-once>
+              <input type="hidden" name="aksi" value="setujui" />
+              <input type="hidden" name="booking" value={picked.bookingId} />
+              <div class="d-fd">
+                <label for="nominal-setuju">Nominal disetujui (Rp)</label>
+                <input
+                  class="d-in"
+                  id="nominal-setuju"
+                  name="nominal"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  value={String(picked.amount)}
+                />
+                <span class="d-help">
+                  Ubah bila perlu; tidak boleh melebihi {formatRupiah(picked.paid)} yang sudah
+                  dibayar.
+                </span>
+              </div>
+              <div class="d-fd">
+                <label for="catatan-setuju">Catatan (opsional)</label>
+                <input
+                  class="d-in"
+                  id="catatan-setuju"
+                  name="catatan"
+                  type="text"
+                  maxlength={REASON_MAX}
+                />
+              </div>
+              <button class="d-bt" data-tone="primary" type="submit">
+                Setujui refund
+              </button>
+            </form>
+            <details class="r-cancel">
+              <summary class="d-bt" data-tone="danger">
+                Tolak refund
+              </summary>
+              <form method="post" data-once>
+                <input type="hidden" name="aksi" value="tolak" />
+                <input type="hidden" name="booking" value={picked.bookingId} />
+                <div class="d-fd">
+                  <label for="catatan-tolak">Alasan penolakan (dikirim ke pemesan)</label>
+                  <textarea
+                    class="d-ta"
+                    id="catatan-tolak"
+                    name="catatan"
+                    rows="3"
+                    required
+                    minlength="3"
+                    maxlength={REASON_MAX}
+                  ></textarea>
+                </div>
+                <button class="d-bt" data-tone="danger" type="submit">
+                  Tolak refund
+                </button>
+              </form>
+            </details>
+          </>
+        )}
+        {picked.status === 'pending_approval' && !isOwner && (
+          <p class="d-note">Hanya Owner yang dapat menyetujui atau menolak refund.</p>
+        )}
+
+        {picked.status === 'approved' && (
+          <form method="post" class="r-cancel-form" data-once>
+            <input type="hidden" name="aksi" value="transfer" />
+            <input type="hidden" name="booking" value={picked.bookingId} />
+            <div class="d-fd">
+              <label for="catatan-transfer">Catatan transfer</label>
+              <input
+                class="d-in"
+                id="catatan-transfer"
+                name="catatan"
+                type="text"
+                required
+                minlength="3"
+                maxlength={REASON_MAX}
+                placeholder="Mis. ditransfer 3 Des ke rekening pengirim"
+              />
+              <span class="d-help">
+                Jangan menulis nomor rekening lengkap. Pemesan dikabari lewat email.
+              </span>
+            </div>
+            <button class="d-bt" data-tone="primary" type="submit">
+              Tandai sudah ditransfer
+            </button>
+          </form>
+        )}
+      </aside>
+    )}
+  </div>
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>
