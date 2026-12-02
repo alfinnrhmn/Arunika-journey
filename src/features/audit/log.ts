@@ -35,6 +35,8 @@ export const ACTION_LABEL: Record<string, string> = {
   'booking.created': 'Membuat reservasi',
   'booking.created_from_proposal': 'Membuat booking dari proposal',
   'booking.expired': 'Reservasi kedaluwarsa',
+  'booking.balance_overdue': 'Pelunasan melewati jatuh tempo',
+  'booking.completed': 'Perjalanan selesai',
   'booking.participants_saved': 'Mengisi daftar peserta',
   'payment.proof_submitted': 'Mengunggah bukti bayar',
   'payment.approved': 'Memverifikasi pembayaran',

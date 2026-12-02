@@ -30,6 +30,24 @@ describe('renderEmail', () => {
       batas: '2026-12-03T03:00:00.000Z',
       link: '/pesanan/ARJ-2611-0001?t=xyz',
     },
+    balance_paid: {
+      kode_booking: 'ARJ-2611-0003',
+      nama: 'Budi',
+      jumlah: 'Rp 1.400.000',
+      total: 'Rp 2.000.000',
+    },
+    balance_reminder: {
+      kode_booking: 'ARJ-2611-0003',
+      nama: 'Budi',
+      sisa: 'Rp 1.400.000',
+      jatuh_tempo: '2027-01-13',
+    },
+    balance_overdue: {
+      kode_booking: 'ARJ-2611-0003',
+      nama: 'Budi',
+      sisa: 'Rp 1.400.000',
+      jatuh_tempo: '2027-01-13',
+    },
     staff_password_reset: {
       nama: 'Bagas',
       menit: 60,

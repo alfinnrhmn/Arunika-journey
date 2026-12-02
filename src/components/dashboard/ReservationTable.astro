@@ -54,6 +54,14 @@ const href = (id: string) => `/dashboard/reservasi/${id}?balik=${encodeURICompon
         </td>
         <td>
           <Badge tone={bookingTone(r.status)} label={BOOKING_STATUS_LABEL[r.status]} />
+          {r.status === 'confirmed' && r.balanceStatus === 'overdue' && (
+            <span class="sub">Pelunasan lewat tempo</span>
+          )}
+          {r.status === 'confirmed' && r.balanceStatus === 'due' && (
+            <span class="sub">
+              Pelunasan {r.balanceDueDate ? `s.d. ${dateWithDay(r.balanceDueDate)}` : 'belum lunas'}
+            </span>
+          )}
         </td>
       </tr>
     ))}

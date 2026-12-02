@@ -6,6 +6,7 @@ export * from './schedule';
 export * from './draft';
 export * from './start-payment';
 export * from './proof';
+export * from './balance';
 export * from './expire';
 export * from './verify';
 export * from './private-participants';

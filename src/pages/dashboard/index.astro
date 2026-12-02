@@ -8,6 +8,7 @@ import Icon from '../../components/dashboard/Icon.astro';
 import { countAwaitingVerification } from '../../features/payments';
 import {
   countAlmostFullSchedules,
+  balanceWorkload,
   countAwaitingDeposit,
   requestWorkload,
 } from '../../features/overview';
@@ -25,6 +26,7 @@ const db = getDb();
 const awaiting = canVerify ? await countAwaitingVerification(db) : 0;
 const work = canRequests ? await requestWorkload(db) : null;
 const awaitingDeposit = canReservations ? await countAwaitingDeposit(db) : 0;
+const balance = canReservations ? await balanceWorkload(db) : null;
 const canSchedules = can(g.staff.role, 'jadwal.kelola');
 const almostFull = canSchedules ? await countAlmostFullSchedules(db) : 0;
 // Kunci tetap dari redirect aktivasi 2FA; nilai query lain tidak dipantulkan.
@@ -96,6 +98,32 @@ const firstName = g.staff.name.trim().split(/\s+/)[0] ?? g.staff.name;
         <span class="v">{awaitingDeposit}</span>
         <span class="n">Booking belum dibayar atau sedang diperiksa</span>
       </a>
+    )}
+    {balance && (
+      <>
+        <a
+          class="d-st"
+          data-tone={balance.lewatTempo > 0 ? 'bad' : 'good'}
+          href="/dashboard/reservasi?tab=confirmed"
+        >
+          <span class="l">Pelunasan lewat tempo</span>
+          <span class="v">{balance.lewatTempo}</span>
+          <span class="n">
+            {balance.lewatTempo > 0
+              ? 'Hubungi pemesan atau putuskan tindak lanjut'
+              : 'Tidak ada yang terlambat'}
+          </span>
+        </a>
+        <a class="d-st" data-tone="neutral" href="/dashboard/reservasi?tab=confirmed">
+          <span class="l">Menunggu pelunasan</span>
+          <span class="v">{balance.belumLunas}</span>
+          <span class="n">
+            {balance.menungguVerifikasi > 0
+              ? `${balance.menungguVerifikasi} bukti menunggu verifikasi`
+              : 'Booking Confirmed dengan sisa tagihan'}
+          </span>
+        </a>
+      </>
     )}
     {canSchedules && (
       <a

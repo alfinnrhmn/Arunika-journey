@@ -1,7 +1,7 @@
 import { and, count, eq, inArray, sql } from 'drizzle-orm';
 import type { Executor } from '../../server/db/codes';
 import { todayInJakarta } from '../../lib/format';
-import { bookings, quoteRequests, tripSchedules } from '../../server/db/schema';
+import { bookings, payments, quoteRequests, tripSchedules } from '../../server/db/schema';
 import { FEW_SEATS_THRESHOLD } from '../schedules/seats';
 
 /**
@@ -56,4 +56,33 @@ export async function countAlmostFullSchedules(
       ),
     );
   return Number(row?.n ?? 0);
+}
+
+export interface BalanceWorkload {
+  /** Booking Confirmed yang pelunasannya belum selesai dan belum lewat batas. */
+  belumLunas: number;
+  /** Sudah melewati batas pelunasan. */
+  lewatTempo: number;
+  /** Bukti pelunasan menunggu verifikasi (juga tampil di antrean Pembayaran). */
+  menungguVerifikasi: number;
+}
+
+export async function balanceWorkload(db: Executor): Promise<BalanceWorkload> {
+  const rows = await db
+    .select({ s: bookings.balanceStatus, n: count() })
+    .from(bookings)
+    .where(
+      and(eq(bookings.status, 'confirmed'), inArray(bookings.balanceStatus, ['due', 'overdue'])),
+    )
+    .groupBy(bookings.balanceStatus);
+  const n = (k: string) => Number(rows.find((r) => r.s === k)?.n ?? 0);
+  const [proof] = await db
+    .select({ n: count() })
+    .from(payments)
+    .where(and(eq(payments.kind, 'balance'), eq(payments.status, 'needs_verification')));
+  return {
+    belumLunas: n('due'),
+    lewatTempo: n('overdue'),
+    menungguVerifikasi: Number(proof?.n ?? 0),
+  };
 }

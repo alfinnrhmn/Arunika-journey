@@ -230,15 +230,68 @@ const RENDERERS: Record<string, Renderer> = {
         ['Tanggal berangkat', str(p.tanggal) ? formatDateShort(str(p.tanggal)) : ''],
         ['Total', str(p.total)],
         ['DP diterima', str(p.dp)],
+        ['Sisa pelunasan', str(p.sisa)],
+        ['Batas pelunasan', str(p.jatuh_tempo) ? formatDateShort(str(p.jatuh_tempo)) : ''],
       ],
       action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
+    }),
+
+  balance_paid: (p, site) =>
+    compose(`Pelunasan booking ${str(p.kode_booking)} diterima`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Pelunasan Anda sudah kami terima dan diverifikasi. Pembayaran booking ini sekarang lunas. Terima kasih.',
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ['Pelunasan diterima', str(p.jumlah)],
+        ['Total booking', str(p.total)],
+      ],
+      action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
+    }),
+
+  balance_reminder: (p, site) =>
+    compose(`Pengingat pelunasan booking ${str(p.kode_booking)}`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Sisa pembayaran booking Anda akan jatuh tempo sebentar lagi. Buka halaman status booking untuk melihat rekening tujuan dan mengunggah bukti transfer.',
+        'Abaikan email ini bila Anda sudah melunasinya dan buktinya sedang kami periksa.',
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ['Sisa pelunasan', str(p.sisa)],
+        ['Batas pelunasan', str(p.jatuh_tempo) ? formatDateShort(str(p.jatuh_tempo)) : ''],
+      ],
+      action: {
+        label: 'Buka status booking',
+        url: siteLink(site, `/cek-status?kode=${encodeURIComponent(str(p.kode_booking))}`),
+      },
+    }),
+
+  balance_overdue: (p, site) =>
+    compose(`Pelunasan booking ${str(p.kode_booking)} melewati batas`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Sisa pembayaran booking Anda sudah melewati batas pelunasan. Mohon segera lunasi, atau hubungi kami bila Anda memerlukan waktu tambahan agar tim dapat membantu.',
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ['Sisa pelunasan', str(p.sisa)],
+        ['Batas pelunasan', str(p.jatuh_tempo) ? formatDateShort(str(p.jatuh_tempo)) : ''],
+      ],
+      action: {
+        label: 'Buka status booking',
+        url: siteLink(site, `/cek-status?kode=${encodeURIComponent(str(p.kode_booking))}`),
+      },
     }),
 
   payment_rejected: (p, site) =>
     compose(`Bukti pembayaran booking ${str(p.kode_booking)} belum dapat diterima`, {
       greeting: hello(p.nama),
       paragraphs: [
-        'Tim kami sudah memeriksa bukti transfer Anda dan belum dapat memastikan pembayarannya.',
+        str(p.tahap) === 'pelunasan'
+          ? 'Tim kami sudah memeriksa bukti transfer pelunasan Anda dan belum dapat memastikan pembayarannya. Booking Anda tetap berlaku.'
+          : 'Tim kami sudah memeriksa bukti transfer Anda dan belum dapat memastikan pembayarannya.',
         `Alasan: ${str(p.alasan) || 'tidak dicantumkan'}`,
         'Buka halaman status booking untuk melihat langkah selanjutnya.',
       ],

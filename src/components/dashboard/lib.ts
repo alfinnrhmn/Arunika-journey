@@ -178,6 +178,10 @@ export function eventLabel(action: string): string {
       return 'Pembayaran ditolak';
     case 'booking.expired':
       return 'Reservasi kedaluwarsa';
+    case 'booking.balance_overdue':
+      return 'Pelunasan melewati jatuh tempo';
+    case 'booking.completed':
+      return 'Perjalanan selesai';
     case 'quote_request.submitted':
       return 'Permintaan diterima';
     case 'quote_request.claimed':

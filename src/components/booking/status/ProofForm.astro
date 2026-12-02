@@ -9,6 +9,8 @@ interface Props {
   submit?: string;
   /** Awalan id supaya dua form di satu halaman tidak berbagi id. */
   idPrefix?: string;
+  /** Tahap pembayaran yang dibuktikan: DP (bawaan) atau pelunasan. Diputuskan ulang oleh server. */
+  stage?: 'dp' | 'pelunasan';
 }
 const {
   code,
@@ -16,6 +18,7 @@ const {
   label = 'Pilih berkas bukti transfer',
   submit = 'Kirim bukti transfer',
   idPrefix = 'bukti',
+  stage = 'dp',
 } = Astro.props;
 const errId = `${idPrefix}-galat`;
 const infoId = `${idPrefix}-info`;
@@ -28,6 +31,7 @@ const infoId = `${idPrefix}-info`;
   enctype="multipart/form-data"
   data-proof-form
 >
+  {stage === 'pelunasan' && <input type="hidden" name="tahap" value="pelunasan" />}
   {error && (
     <p class="bs-err" role="alert" id={errId}>
       <svg
