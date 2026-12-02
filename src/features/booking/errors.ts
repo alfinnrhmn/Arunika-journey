@@ -31,7 +31,9 @@ export type BookingErrorCode =
   /** Keputusan refund tidak bisa dijalankan pada status sekarang. */
   | 'refund_state'
   /** Alasan wajib diisi (tiga sampai 500 karakter). */
-  | 'reason_required';
+  | 'reason_required'
+  /** Nominal atau metode pembayaran yang dicatat staf tidak valid. */
+  | 'payment_invalid';
 
 export class BookingError extends Error {
   readonly code: BookingErrorCode;

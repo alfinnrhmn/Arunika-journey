@@ -82,6 +82,7 @@ export function uiStateFor(error: BookingError): BookingUiState {
     case 'refund_invalid':
     case 'refund_state':
     case 'reason_required':
+    case 'payment_invalid':
       return 'invalid';
   }
 }

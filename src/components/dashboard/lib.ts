@@ -134,6 +134,14 @@ const CANCEL_RESULTS: Record<string, Flash> = {
     tone: 'ok',
     text: 'Reservasi dibatalkan, kursi dilepas, dan pemesan diberi tahu lewat email. Bila ada refund, pengajuannya menunggu persetujuan Owner.',
   },
+  dibuat: {
+    tone: 'ok',
+    text: 'Reservasi manual dibuat dan pembayaran dicatat. Booking langsung Confirmed dan pemesan menerima email konfirmasi.',
+  },
+  dicatat: {
+    tone: 'ok',
+    text: 'Pembayaran dicatat dan disetujui. Pemesan menerima email konfirmasi.',
+  },
   'batal-ditolak': {
     tone: 'ok',
     text: 'Pengajuan pembatalan ditolak. Reservasi tetap Confirmed dan pemesan diberi tahu lewat email.',
@@ -160,6 +168,14 @@ const CANCEL_ERRORS: Record<string, Flash> = {
   konfirmasi: {
     tone: 'bad',
     text: 'Centang konfirmasi dulu untuk membatalkan. Tidak ada yang diubah.',
+  },
+  bayar: {
+    tone: 'bad',
+    text: 'Pembayaran tidak dicatat: nominal atau metode tidak valid. DP harus antara DP dan total; pelunasan harus sama dengan sisa tagihan.',
+  },
+  antrean: {
+    tone: 'bad',
+    text: 'Ada bukti pembayaran yang menunggu verifikasi. Putuskan di antrean Pembayaran dulu. Tidak ada yang diubah.',
   },
 };
 export function cancelFlash(result: string | null, error: string | null): Flash | null {
@@ -223,6 +239,10 @@ export function eventLabel(action: string): string {
       return 'Pelunasan melewati jatuh tempo';
     case 'booking.completed':
       return 'Perjalanan selesai';
+    case 'booking.created_manual':
+      return 'Reservasi manual dibuat';
+    case 'payment.recorded':
+      return 'Pembayaran dicatat staf';
     case 'booking.cancelled':
       return 'Reservasi dibatalkan';
     case 'booking.cancel_requested':
