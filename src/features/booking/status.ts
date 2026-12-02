@@ -7,6 +7,7 @@ import {
   payments,
   proposals,
   quoteRequests,
+  refunds,
   tripSchedules,
   trips,
 } from '../../server/db/schema';
@@ -37,6 +38,13 @@ export interface BookingView {
     status: (typeof payments.$inferSelect)['status'];
     amount: number;
     hasProof: boolean;
+  } | null;
+  /** Kapan pelanggan mengajukan pembatalan (booking Confirmed), kosong bila tidak ada pengajuan aktif. */
+  cancelRequestedAt: Date | null;
+  /** Refund atas pembatalan: jumlah dan keputusan terkini; kosong bila tidak ada refund. */
+  refund: {
+    amount: number;
+    state: 'pending_approval' | 'approved' | 'processed' | 'rejected';
   } | null;
   contactName: string;
   contactEmail: string;
@@ -94,7 +102,7 @@ async function viewOf(db: Executor, bookingId: string): Promise<BookingView | nu
     return null;
   }
 
-  const [people, [payment], [balancePayment], paid] = await Promise.all([
+  const [people, [payment], [balancePayment], paid, refundRows] = await Promise.all([
     db
       .select({
         fullName: bookingParticipants.fullName,
@@ -117,7 +125,17 @@ async function viewOf(db: Executor, bookingId: string): Promise<BookingView | nu
       .orderBy(desc(payments.createdAt))
       .limit(1),
     paidAndRest(db, bookingId, row.b.totalAmount),
+    db
+      .select({ amount: refunds.amount, status: refunds.status })
+      .from(refunds)
+      .innerJoin(payments, eq(payments.id, refunds.paymentId))
+      .where(eq(payments.bookingId, bookingId)),
   ]);
+  const sum = (st: string) =>
+    refundRows.filter((r) => r.status === st).reduce((a, r) => a + r.amount, 0);
+  const refundState = (['pending_approval', 'approved', 'processed', 'rejected'] as const).find(
+    (st) => refundRows.some((r) => r.status === st),
+  );
 
   const b = row.b;
   return {
@@ -137,6 +155,8 @@ async function viewOf(db: Executor, bookingId: string): Promise<BookingView | nu
           hasProof: !!balancePayment.proofMediaId,
         }
       : null,
+    cancelRequestedAt: b.cancelRequestedAt,
+    refund: refundState ? { amount: sum(refundState), state: refundState } : null,
     contactName: b.contactName,
     contactEmail: b.contactEmail,
     adults: b.adults,

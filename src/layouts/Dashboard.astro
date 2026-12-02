@@ -5,6 +5,7 @@ import Sidebar from '../components/dashboard/Sidebar.astro';
 import Topbar from '../components/dashboard/Topbar.astro';
 import { countAwaitingVerification } from '../features/payments';
 import { countPendingRequests } from '../features/quotes';
+import { refundCounts } from '../features/refunds';
 import { countPendingAccessRequests } from '../features/staff/access';
 import { can } from '../server/auth/permissions';
 import { getDb } from '../server/db';
@@ -29,6 +30,10 @@ const badge =
     : 0;
 const pendingRequests =
   showShell && staff && can(staff.role, 'request.kelola') ? await countPendingRequests(getDb()) : 0;
+const pendingRefunds =
+  showShell && staff && can(staff.role, 'pembayaran.verifikasi')
+    ? await refundCounts(getDb()).then((c) => c.menunggu + c.transfer)
+    : 0;
 const pendingAccess =
   showShell && staff && can(staff.role, 'pengguna.kelola')
     ? await countPendingAccessRequests(getDb())
@@ -59,6 +64,7 @@ const pendingAccess =
             awaiting={badge}
             requests={pendingRequests}
             access={pendingAccess}
+            refunds={pendingRefunds}
           />
           <div class="d-main">
             <Topbar staff={staff} crumb={['Dashboard', ...crumb]} />

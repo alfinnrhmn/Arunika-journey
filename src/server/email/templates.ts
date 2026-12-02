@@ -250,6 +250,74 @@ const RENDERERS: Record<string, Renderer> = {
       action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
     }),
 
+  booking_cancelled: (p, site) =>
+    compose(`Booking ${str(p.kode_booking)} dibatalkan`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        str(p.oleh) === 'anda'
+          ? 'Pembatalan booking Anda sudah kami proses dan kursinya dilepas.'
+          : 'Booking Anda sudah dibatalkan oleh tim kami dan kursinya dilepas.',
+        ...(str(p.alasan) ? [`Alasan: ${str(p.alasan)}`] : []),
+        str(p.refund)
+          ? `Pengajuan refund sebesar ${str(p.refund)} sedang kami tinjau. Kami akan mengabari Anda lewat email setelah ada keputusan.`
+          : 'Tidak ada pengembalian dana untuk booking ini. Hubungi kami bila ada yang ingin Anda pastikan.',
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ...(str(p.refund) ? ([['Refund diajukan', str(p.refund)]] as [string, string][]) : []),
+      ],
+      action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
+    }),
+
+  cancel_request_declined: (p, site) =>
+    compose(`Pengajuan pembatalan booking ${str(p.kode_booking)}`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Pengajuan pembatalan booking Anda belum dapat kami proses. Booking Anda tetap berlaku.',
+        `Keterangan dari tim kami: ${str(p.alasan)}`,
+      ],
+      facts: [['Kode booking', str(p.kode_booking)]],
+      action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
+    }),
+
+  refund_approved: (p, site) =>
+    compose(`Refund booking ${str(p.kode_booking)} disetujui`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Refund Anda sudah disetujui. Dana akan kami transfer ke rekening pengirim pembayaran, dan kami mengabari Anda lagi setelah transfer dilakukan.',
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ['Refund disetujui', str(p.jumlah)],
+      ],
+      action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
+    }),
+
+  refund_rejected: (p, site) =>
+    compose(`Refund booking ${str(p.kode_booking)} tidak dapat diproses`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Mohon maaf, pengajuan refund untuk booking Anda tidak dapat kami setujui.',
+        `Keterangan dari tim kami: ${str(p.alasan)}`,
+        'Bila Anda ingin menanyakan keputusan ini, hubungi kami dengan kode booking di bawah.',
+      ],
+      facts: [['Kode booking', str(p.kode_booking)]],
+      action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
+    }),
+
+  refund_processed: (p, site) =>
+    compose(`Refund booking ${str(p.kode_booking)} sudah ditransfer`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Refund Anda sudah kami transfer. Dana biasanya masuk dalam beberapa hari kerja, tergantung bank Anda.',
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ['Refund ditransfer', str(p.jumlah)],
+      ],
+      action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
+    }),
+
   balance_reminder: (p, site) =>
     compose(`Pengingat pelunasan booking ${str(p.kode_booking)}`, {
       greeting: hello(p.nama),
