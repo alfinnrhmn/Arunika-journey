@@ -33,7 +33,9 @@ export type BookingErrorCode =
   /** Alasan wajib diisi (tiga sampai 500 karakter). */
   | 'reason_required'
   /** Nominal atau metode pembayaran yang dicatat staf tidak valid. */
-  | 'payment_invalid';
+  | 'payment_invalid'
+  /** Pindah jadwal tidak sah (jadwal sama, paket berbeda, atau bukan Open Trip). */
+  | 'move_invalid';
 
 export class BookingError extends Error {
   readonly code: BookingErrorCode;

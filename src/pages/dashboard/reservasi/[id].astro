@@ -3,7 +3,7 @@
 // features/reservations; halaman tidak menghitung ulang. Satu-satunya aksi nyata adalah tautan ke antrean
 // verifikasi Pembayaran (verifikasi tetap di halaman itu). Aksi: batalkan reservasi (refund menunggu Owner) dan tolak
 // pengajuan pembatalan pelanggan; keduanya form ke endpoint di folder [id]/ dan kembali lewat redirect dengan kunci tetap.
-// Pindah jadwal, kirim ulang konfirmasi, dan catatan internal belum ada. Izin `reservasi.kelola` dicek di server.
+// Aksi pindah jadwal (form ke [id]/pindah). Kirim ulang konfirmasi dan catatan internal belum ada. Izin `reservasi.kelola` dicek di server.
 import '../../../styles/pages/dashboard-reservasi.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Badge from '../../../components/dashboard/Badge.astro';
@@ -29,6 +29,7 @@ import {
   MANUAL_METHOD_LABEL,
   NOTE_MAX,
   cancellationQuote,
+  listMovableSchedules,
   REASON_MAX,
 } from '../../../features/booking';
 import { refundsOfBooking } from '../../../features/refunds';
@@ -63,6 +64,15 @@ const recordBalance =
   (b.balanceStatus === 'due' || b.balanceStatus === 'overdue') &&
   !awaiting;
 const recordDefault = recordDp && b ? b.dpAmount : (detail?.remainingAmount ?? 0);
+// Pindah jadwal: Open Trip aktif tanpa bukti menunggu verifikasi dan tanpa pengajuan pembatalan pelanggan.
+const movable =
+  !!b &&
+  b.type === 'open' &&
+  !!b.scheduleId &&
+  ['pending_payment', 'confirmed', 'needs_attention'].includes(b.status) &&
+  !b.cancelRequestedAt &&
+  !awaiting;
+const targets = movable && b ? await listMovableSchedules(db, b, now) : [];
 const selfPath = b ? `/dashboard/reservasi/${b.id}` : '';
 const holding = !!b && ['pending_payment', 'confirmed', 'completed'].includes(b.status);
 
@@ -490,6 +500,51 @@ if (detail && b) {
                 </a>
               </p>
             )}
+            {movable && (
+              <details class="r-cancel">
+                <summary class="d-bt">Pindahkan jadwal</summary>
+                {targets.length === 0 ? (
+                  <p class="d-help">
+                    Tidak ada jadwal lain dari paket ini yang terbuka dan cukup kursinya untuk{' '}
+                    {b.seatCount} peserta.
+                  </p>
+                ) : (
+                  <form method="post" action={`${selfPath}/pindah`} data-once>
+                    <div class="d-fd">
+                      <label for="jadwal-tujuan">Jadwal tujuan</label>
+                      <select class="d-in" id="jadwal-tujuan" name="jadwal" required>
+                        {targets.map((t) => (
+                          <option value={t.id}>
+                            {dateWithDay(t.departureDate)} (sisa {t.left} kursi)
+                          </option>
+                        ))}
+                      </select>
+                      <span class="d-help">
+                        Harga, DP, dan pembayaran yang sudah masuk tidak berubah, berapa pun harga
+                        jadwal tujuan.
+                        {b.status === 'needs_attention' &&
+                          ' Booking ini menjadi Confirmed begitu kursi di jadwal tujuan didapat.'}
+                      </span>
+                    </div>
+                    <div class="d-fd">
+                      <label for="alasan-pindah">Alasan (catatan internal)</label>
+                      <textarea
+                        class="d-ta"
+                        id="alasan-pindah"
+                        name="alasan"
+                        rows="2"
+                        required
+                        minlength="3"
+                        maxlength={REASON_MAX}
+                      ></textarea>
+                    </div>
+                    <button class="d-bt" data-tone="primary" type="submit">
+                      Pindahkan jadwal
+                    </button>
+                  </form>
+                )}
+              </details>
+            )}
             {cancellable && quote && (
               <details class="r-cancel">
                 <summary class="d-bt" data-tone="danger">
@@ -553,7 +608,7 @@ if (detail && b) {
             )}
             <p class="d-note">
               {cancellable
-                ? 'Bukti pembayaran yang belum diverifikasi menahan pembatalan. Pindah jadwal dan catatan internal menyusul.'
+                ? 'Bukti pembayaran yang belum diverifikasi menahan pembatalan. Catatan internal menyusul.'
                 : 'Reservasi ini tidak bisa dibatalkan lagi.'}
             </p>
           </section>

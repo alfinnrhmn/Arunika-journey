@@ -250,6 +250,23 @@ const RENDERERS: Record<string, Renderer> = {
       action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
     }),
 
+  booking_moved: (p, site) =>
+    compose(`Jadwal booking ${str(p.kode_booking)} dipindah`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Tim kami memindahkan booking Anda ke tanggal keberangkatan lain pada paket yang sama. Harga dan pembayaran yang sudah masuk tidak berubah.',
+        'Bila tanggal baru tidak cocok, hubungi kami secepatnya.',
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ['Paket', str(p.paket)],
+        ['Tanggal semula', str(p.tanggal_lama) ? formatDateShort(str(p.tanggal_lama)) : ''],
+        ['Tanggal baru', str(p.tanggal_baru) ? formatDateShort(str(p.tanggal_baru)) : ''],
+        ['Batas pelunasan', str(p.jatuh_tempo)],
+      ],
+      action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
+    }),
+
   booking_cancelled: (p, site) =>
     compose(`Booking ${str(p.kode_booking)} dibatalkan`, {
       greeting: hello(p.nama),
