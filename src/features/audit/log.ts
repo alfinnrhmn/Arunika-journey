@@ -39,6 +39,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'booking.completed': 'Perjalanan selesai',
   'booking.created_manual': 'Membuat reservasi manual',
   'payment.recorded': 'Mencatat pembayaran manual',
+  'booking.moved': 'Memindahkan jadwal reservasi',
   'booking.cancelled': 'Membatalkan reservasi',
   'booking.cancel_requested': 'Pelanggan mengajukan pembatalan',
   'booking.cancel_request_declined': 'Menolak pengajuan pembatalan',

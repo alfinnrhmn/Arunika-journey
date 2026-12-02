@@ -142,6 +142,10 @@ const CANCEL_RESULTS: Record<string, Flash> = {
     tone: 'ok',
     text: 'Pembayaran dicatat dan disetujui. Pemesan menerima email konfirmasi.',
   },
+  dipindah: {
+    tone: 'ok',
+    text: 'Jadwal reservasi dipindah. Kursi lama dilepas, kursi baru ditahan, dan pemesan diberi tahu lewat email.',
+  },
   'batal-ditolak': {
     tone: 'ok',
     text: 'Pengajuan pembatalan ditolak. Reservasi tetap Confirmed dan pemesan diberi tahu lewat email.',
@@ -172,6 +176,14 @@ const CANCEL_ERRORS: Record<string, Flash> = {
   bayar: {
     tone: 'bad',
     text: 'Pembayaran tidak dicatat: nominal atau metode tidak valid. DP harus antara DP dan total; pelunasan harus sama dengan sisa tagihan.',
+  },
+  pindah: {
+    tone: 'bad',
+    text: 'Jadwal tidak dipindah: pilih jadwal lain dari paket yang sama yang masih terbuka dan cukup kursinya. Tidak ada yang diubah.',
+  },
+  kuota: {
+    tone: 'bad',
+    text: 'Kursi di jadwal tujuan sudah tidak cukup. Pilih jadwal lain. Tidak ada yang diubah.',
   },
   antrean: {
     tone: 'bad',
@@ -243,6 +255,8 @@ export function eventLabel(action: string): string {
       return 'Reservasi manual dibuat';
     case 'payment.recorded':
       return 'Pembayaran dicatat staf';
+    case 'booking.moved':
+      return 'Jadwal dipindah';
     case 'booking.cancelled':
       return 'Reservasi dibatalkan';
     case 'booking.cancel_requested':

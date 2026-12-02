@@ -15,4 +15,5 @@ export * from './http';
 export * from './housekeeping';
 export * from './cancel';
 export * from './manual';
+export * from './move';
 export * from './cancel-policy';

@@ -36,6 +36,14 @@ describe('renderEmail', () => {
       jumlah: 'Rp 1.400.000',
       total: 'Rp 2.000.000',
     },
+    booking_moved: {
+      kode_booking: 'ARJ-2611-0003',
+      nama: 'Budi',
+      paket: 'Bromo Sunrise',
+      tanggal_lama: '2027-01-11',
+      tanggal_baru: '2027-02-15',
+      jatuh_tempo: '8 Feb 2027',
+    },
     booking_cancelled: {
       kode_booking: 'ARJ-2611-0003',
       nama: 'Budi',
