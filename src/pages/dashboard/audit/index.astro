@@ -1,0 +1,350 @@
+---
+// Log Audit (frame Doop "Dashboard 30"): riwayat perubahan penting, hanya untuk Owner (`audit.lihat`, dicek di
+// server). Hanya membaca tabel append-only `audit_logs`; tidak ada aksi ubah atau hapus. Filter lewat GET (aktor,
+// aksi, entitas, rentang tanggal WIB) sehingga bekerja tanpa JavaScript; entri terpilih lewat `?entri=`.
+// Belum ada di model data: user agent (frame menampilkannya) dan lama penyimpanan (ditentukan klien).
+import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-jadwal.css';
+import '../../../styles/pages/dashboard-audit.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Badge from '../../../components/dashboard/Badge.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import { ROLE_LABEL, initials, stamp } from '../../../components/dashboard/lib';
+import {
+  actionLabel,
+  auditDiffLines,
+  auditFacets,
+  entityLabel,
+  hasAuditFilter,
+  listAudit,
+  parseAuditFilter,
+} from '../../../features/audit/log';
+import { guard, isUuid } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'audit.lihat');
+if ('response' in g) return g.response;
+
+const db = getDb();
+const params = Astro.url.searchParams;
+const filter = parseAuditFilter(params);
+const wanted = params.get('entri') ?? '';
+const [{ items, total, page, lastPage, pageSize }, facets] = await Promise.all([
+  listAudit(db, filter),
+  auditFacets(db),
+]);
+
+const selected = (isUuid(wanted) ? items.find((r) => r.id === wanted) : undefined) ?? items[0];
+const filtered = hasAuditFilter(filter);
+
+function url(over: { hal?: number; entri?: string } = {}) {
+  const p = new URLSearchParams();
+  if (filter.actor) p.set('aktor', filter.actor);
+  if (filter.action) p.set('aksi', filter.action);
+  if (filter.entity) p.set('entitas', filter.entity);
+  if (filter.from) p.set('dari', filter.from);
+  if (filter.to) p.set('sampai', filter.to);
+  const hal = over.hal ?? page;
+  if (hal > 1) p.set('hal', String(hal));
+  if (over.entri) p.set('entri', over.entri);
+  const s = p.toString();
+  return `/dashboard/audit${s ? `?${s}` : ''}`;
+}
+const exportUrl = (() => {
+  const u = new URL(url({ hal: 1 }), 'http://x');
+  return `/dashboard/audit/ekspor${u.search}`;
+})();
+
+const when = (d: Date) => {
+  const [day, time] = stamp(d, true).split(', ');
+  return { day, time };
+};
+const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
+const to = Math.min(page * pageSize, total);
+const shortId = (id: string | null) => (id ? (id.length > 13 ? `${id.slice(0, 8)}…` : id) : '');
+const diff = selected ? auditDiffLines(selected.before, selected.after) : [];
+const selWhen = selected ? when(selected.at) : null;
+---
+
+<Dashboard title="Log audit" crumb={['Sistem', 'Log audit']} active="audit">
+  <div class="d-ph">
+    <div>
+      <h1>Log audit</h1>
+      <p>
+        Riwayat perubahan penting di dashboard: siapa mengubah apa, kapan, dan dari mana. Entri
+        tidak bisa diubah atau dihapus.
+      </p>
+    </div>
+    <a class="d-bt" href={exportUrl}>
+      <Icon name="download" size={16} />
+      Ekspor CSV
+    </a>
+  </div>
+
+  <div class="a-banner" role="note">
+    <Icon name="eye" size={18} />
+    <span>
+      <b>Hanya Owner yang dapat melihat halaman ini.</b> Admin Operasional tidak melihat menu Log
+      audit. Anda masuk sebagai {g.staff.name} ({ROLE_LABEL[g.staff.role]}).
+    </span>
+  </div>
+
+  <form class="a-filters" method="get" action="/dashboard/audit">
+    <div class="d-fd">
+      <label for="aktor">Aktor</label>
+      <select class="d-in" id="aktor" name="aktor">
+        <option value="">Semua pengguna</option>
+        <option value="sistem" selected={filter.actor === 'sistem'}>
+          Sistem atau pelanggan
+        </option>
+        {facets.actors.map((a) => (
+          <option value={a.id} selected={a.id === filter.actor}>
+            {a.name} ({ROLE_LABEL[a.role]})
+          </option>
+        ))}
+      </select>
+    </div>
+    <div class="d-fd">
+      <label for="aksi">Jenis aksi</label>
+      <select class="d-in" id="aksi" name="aksi">
+        <option value="">Semua aksi</option>
+        {facets.actions.map((a) => (
+          <option value={a} selected={a === filter.action}>
+            {actionLabel(a)}
+          </option>
+        ))}
+      </select>
+    </div>
+    <div class="d-fd">
+      <label for="entitas">Entitas</label>
+      <select class="d-in" id="entitas" name="entitas">
+        <option value="">Semua entitas</option>
+        {facets.entities.map((e) => (
+          <option value={e} selected={e === filter.entity}>
+            {entityLabel(e)}
+          </option>
+        ))}
+      </select>
+    </div>
+    <div class="d-fd">
+      <label for="dari">Dari tanggal</label>
+      <input class="d-in" id="dari" name="dari" type="date" value={filter.from} />
+    </div>
+    <div class="d-fd">
+      <label for="sampai">Sampai tanggal</label>
+      <input class="d-in" id="sampai" name="sampai" type="date" value={filter.to} />
+    </div>
+    <div class="a-fa">
+      <button class="d-bt" data-tone="primary" type="submit">
+        Terapkan
+      </button>
+      {filtered && (
+        <a class="d-bt" data-tone="ghost" href="/dashboard/audit">
+          Reset filter
+        </a>
+      )}
+    </div>
+  </form>
+
+  <div class="d-cols">
+    <section class="d-pn" aria-labelledby="judul-riwayat">
+      <header>
+        <h2 id="judul-riwayat">Riwayat perubahan</h2>
+        <span class="d-help">
+          {total} entri{filtered ? ' dalam filter ini' : ''} · urut terbaru
+        </span>
+      </header>
+      {items.length === 0 ? (
+        <div class="d-empty">
+          <b>{filtered ? 'Tidak ada entri yang cocok' : 'Belum ada entri'}</b>
+          {filtered ? (
+            <>
+              Coba ubah filter atau rentang tanggal.{' '}
+              <a class="ac" href="/dashboard/audit">
+                Reset filter
+              </a>
+            </>
+          ) : (
+            'Perubahan penting akan tercatat di sini.'
+          )}
+        </div>
+      ) : (
+        <>
+          <table class="d-tbl a-tbl">
+            <caption class="d-sr">Riwayat perubahan</caption>
+            <thead>
+              <tr>
+                <th scope="col">Waktu (WIB)</th>
+                <th scope="col">Aktor</th>
+                <th scope="col">Aksi</th>
+                <th scope="col">Entitas</th>
+                <th scope="col">Ringkasan perubahan</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((r) => {
+                const w = when(r.at);
+                return (
+                  <tr class={r.id === selected?.id ? 'sel' : undefined}>
+                    <td class="n">
+                      {w.day}
+                      <span class="sub">{w.time}</span>
+                    </td>
+                    <td>
+                      {r.actorName ? (
+                        <div class="a-who">
+                          <span class="d-av" aria-hidden="true">
+                            {initials(r.actorName)}
+                          </span>
+                          <div>
+                            <b>{r.actorName}</b>
+                          </div>
+                        </div>
+                      ) : (
+                        <span class="a-sys">Sistem atau pelanggan</span>
+                      )}
+                    </td>
+                    <th scope="row" class="a-ac">
+                      <a
+                        href={`${url({ entri: r.id })}#detail`}
+                        aria-current={r.id === selected?.id ? 'true' : undefined}
+                      >
+                        {actionLabel(r.action)}
+                      </a>
+                    </th>
+                    <td>
+                      {r.ref.title ?? entityLabel(r.entity)}
+                      <span class="sub">
+                        {r.ref.title ? (r.ref.sub ?? entityLabel(r.entity)) : shortId(r.entityId)}
+                      </span>
+                    </td>
+                    <td class="a-ar">{r.summary}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <div class="r-pager">
+            <span>
+              Menampilkan {from} sampai {to} dari {total} entri
+            </span>
+            {lastPage > 1 && (
+              <nav class="btns" aria-label="Halaman">
+                {page > 1 ? (
+                  <a class="d-bt" href={url({ hal: page - 1 })} rel="prev">
+                    Sebelumnya
+                  </a>
+                ) : (
+                  <span class="d-bt" aria-disabled="true">
+                    Sebelumnya
+                  </span>
+                )}
+                <span class="d-bt" data-tone="ghost" aria-current="page">
+                  Halaman {page} dari {lastPage}
+                </span>
+                {page < lastPage ? (
+                  <a class="d-bt" href={url({ hal: page + 1 })} rel="next">
+                    Berikutnya
+                  </a>
+                ) : (
+                  <span class="d-bt" aria-disabled="true">
+                    Berikutnya
+                  </span>
+                )}
+              </nav>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+
+    <section class="d-pn" id="detail" aria-labelledby="judul-detail">
+      <header>
+        <h2 id="judul-detail">Detail entri</h2>
+      </header>
+      {selected && selWhen ? (
+        <div class="a-detail">
+          <div class="a-dt">
+            <Badge tone="info" label={actionLabel(selected.action)} />
+            <span class="d-help">
+              {selWhen.day}, {selWhen.time} WIB
+            </span>
+          </div>
+          <dl class="a-dl">
+            <div>
+              <dt>Aktor</dt>
+              <dd>
+                {selected.actorName ? (
+                  <>
+                    {selected.actorName}
+                    <small>{selected.actorRole ? ROLE_LABEL[selected.actorRole] : ''}</small>
+                  </>
+                ) : (
+                  'Sistem atau pelanggan'
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>Entitas</dt>
+              <dd>
+                {selected.ref.title ?? entityLabel(selected.entity)}
+                <small>
+                  {selected.ref.title ? (selected.ref.sub ?? entityLabel(selected.entity)) : ''}
+                </small>
+              </dd>
+            </div>
+            <div>
+              <dt>Jenis</dt>
+              <dd>{entityLabel(selected.entity)}</dd>
+            </div>
+            <div>
+              <dt>ID entitas</dt>
+              <dd class="a-mono">{selected.entityId ?? '-'}</dd>
+            </div>
+            <div>
+              <dt>Kode aksi</dt>
+              <dd class="a-mono">{selected.action}</dd>
+            </div>
+            <div>
+              <dt>IP</dt>
+              <dd class="a-mono">{selected.ip ?? '-'}</dd>
+            </div>
+          </dl>
+          <div>
+            <h3 class="a-h3">Sebelum dan sesudah</h3>
+            {diff.length === 0 ? (
+              <p class="d-help">Entri ini tidak menyimpan nilai sebelum atau sesudah.</p>
+            ) : (
+              <div class="a-df" role="group" aria-label="Perbandingan sebelum dan sesudah">
+                {diff.map((l) => (
+                  <div class="a-dl-line" data-kind={l.kind}>
+                    <span aria-hidden="true">
+                      {l.kind === 'del' ? '-' : l.kind === 'add' ? '+' : ' '}
+                    </span>
+                    <span class="d-sr">
+                      {l.kind === 'del' ? 'Dihapus: ' : l.kind === 'add' ? 'Ditambah: ' : 'Tetap: '}
+                    </span>
+                    {l.text}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div class="d-empty">
+          <b>Belum ada entri dipilih</b>
+          Pilih satu aksi di daftar untuk melihat rinciannya.
+        </div>
+      )}
+      <p class="d-note">
+        Log audit hanya bisa ditambah, tidak bisa diubah atau dihapus. Lama penyimpanan: [ditentukan
+        klien].
+      </p>
+    </section>
+  </div>
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>

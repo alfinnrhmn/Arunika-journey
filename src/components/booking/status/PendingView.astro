@@ -3,6 +3,7 @@
 // tujuan transfer manual, langkah, dan form unggah bukti. Desain memakai virtual account; domain memakai
 // transfer manual dengan verifikasi admin, jadi bagian 01 menampilkan rekening dari Pengaturan.
 import SectionHead from './SectionHead.astro';
+import AccountList from './AccountList.astro';
 import ProofForm from './ProofForm.astro';
 import { formatRupiah } from '../../../lib/format';
 import type { BookingView } from '../../../features/booking/status';
@@ -17,6 +18,8 @@ interface Props {
   lapsed: boolean;
 }
 const { view, accounts, error, lapsed } = Astro.props;
+/** Private Trip: tanpa jadwal dan kuota, jadi teks tidak boleh menyebut kursi atau kuota. */
+const priv = view.type === 'private';
 
 const amount = view.payment?.amount ?? view.dpAmount;
 const deadline = view.holdExpiresAt ? formatWib(view.holdExpiresAt) : null;
@@ -54,29 +57,7 @@ const deadline = view.holdExpiresAt ? formatWib(view.holdExpiresAt) : null;
 
 <div>
   <SectionHead num="01" title="Transfer ke rekening" />
-  {accounts.length > 0 ? (
-    <ul class="bs-accts">
-      {accounts.map((a) => (
-        <li class="bs-acct">
-          <div>
-            <div class="k">{a.bank}</div>
-            <div class="num">{a.number}</div>
-            <div class="holder">a.n. {a.holder}</div>
-          </div>
-          <button class="bs-copy" type="button" data-copy={a.number} hidden>
-            Salin nomor
-          </button>
-        </li>
-      ))}
-    </ul>
-  ) : (
-    <div class="bs-acct bs-acct-empty">
-      <div>
-        <div class="k">Rekening tujuan</div>
-        <div class="num">[rekening diisi klien]</div>
-      </div>
-    </div>
-  )}
+  <AccountList accounts={accounts} />
   <div class="bs-steps">
     <div class="st">
       <b>1</b>
@@ -109,7 +90,8 @@ const deadline = view.holdExpiresAt ? formatWib(view.holdExpiresAt) : null;
     </div>
   )}
   <p class="bs-fine">
-    Belum bisa membayar sekarang? Kuota Anda dilepas otomatis setelah batas waktu dan tidak ada
-    biaya. Anda dapat memesan lagi selama kuota masih tersedia.
+    {priv
+      ? 'Belum bisa membayar sekarang? Booking ini ditutup otomatis setelah batas waktu dan tidak ada biaya. Hubungi kami bila Anda memerlukan waktu tambahan atau tagihan baru.'
+      : 'Belum bisa membayar sekarang? Kuota Anda dilepas otomatis setelah batas waktu dan tidak ada biaya. Anda dapat memesan lagi selama kuota masih tersedia.'}
   </p>
 </div>

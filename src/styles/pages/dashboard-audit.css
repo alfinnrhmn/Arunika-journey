@@ -1,0 +1,221 @@
+/* Log Audit (/dashboard/audit), diport dari frame Doop "Dashboard 30". Dasar dashboard (kartu .d-pn, tabel .d-tbl,
+   lencana, tombol) ada di dashboard.css; pager dan .d-fd/.d-in dari halaman Reservasi dan Jadwal. */
+
+.a-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--color-dawn-soft);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--color-dawn-deep);
+}
+.a-banner b {
+  font-weight: 600;
+}
+.a-banner .d-ic {
+  flex: none;
+}
+
+.a-filters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+  gap: 14px;
+  align-items: end;
+  padding: 16px 20px;
+  background: var(--color-dash-surface);
+  border: 1px solid var(--color-dash-border);
+  border-radius: 12px;
+}
+.a-filters .d-in {
+  width: 100%;
+  min-width: 0;
+}
+.a-fa {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Tabel: kolom sempit, isi boleh turun baris. */
+.a-tbl td,
+.a-tbl th {
+  white-space: normal;
+  vertical-align: middle;
+  font-size: 13px;
+  line-height: 19px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.a-tbl th:first-child,
+.a-tbl td:first-child {
+  padding-left: 16px;
+}
+.a-tbl th:last-child,
+.a-tbl td:last-child {
+  padding-right: 14px;
+}
+.a-tbl td.n {
+  white-space: nowrap;
+}
+.a-tbl tr.sel > td:first-child {
+  box-shadow: inset 3px 0 0 var(--color-dash-text);
+}
+.a-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.a-who b {
+  display: block;
+  font-weight: 600;
+}
+.a-who span:not(.d-av) {
+  display: block;
+  font-size: 12px;
+  color: var(--color-dash-muted);
+}
+.a-sys {
+  color: var(--color-dash-muted);
+}
+.a-ac {
+  font-weight: 600;
+}
+.a-ac a {
+  color: inherit;
+  text-decoration: none;
+}
+.a-ac a:hover,
+.a-ac a[aria-current='true'] {
+  text-decoration: underline;
+}
+.a-ar {
+  color: var(--color-dash-muted);
+  overflow-wrap: anywhere;
+}
+.a-ip,
+.a-mono {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  color: var(--color-dash-muted);
+}
+.a-ip {
+  overflow-wrap: anywhere;
+}
+
+/* Detail entri */
+.a-detail {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.a-dt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.a-dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.a-dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--color-dash-border);
+  font-size: 13px;
+  line-height: 19px;
+}
+.a-dl > div:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.a-dl dt {
+  color: var(--color-dash-muted);
+  flex: 0 0 80px;
+}
+.a-dl dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 500;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.a-dl dd small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-dash-muted);
+}
+.a-dl dd.a-mono {
+  font-weight: 400;
+  font-size: 12px;
+}
+.a-h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.a-df {
+  border: 1px solid var(--color-dash-border);
+  border-radius: 10px;
+  overflow: hidden;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  line-height: 20px;
+}
+.a-dl-line {
+  padding: 3px 12px;
+  color: var(--color-dash-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.a-dl-line[data-kind='del'] {
+  background: var(--color-status-full-soft);
+  color: var(--color-status-full);
+}
+.a-dl-line[data-kind='add'] {
+  background: var(--color-status-ok-soft);
+  color: var(--color-status-ok);
+}
+.a-dl-line > span[aria-hidden] {
+  display: inline-block;
+  width: 1.4ch;
+}
+
+@media (max-width: 1100px) {
+  .a-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .a-fa {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Lebar kolom tabel: tanpa kolom IP (ada di panel detail) supaya ringkasan punya ruang. */
+.a-tbl {
+  table-layout: fixed;
+  width: 100%;
+}
+.a-tbl th:nth-child(1) {
+  width: 92px;
+}
+.a-tbl th:nth-child(2) {
+  width: 118px;
+}
+.a-tbl th:nth-child(3) {
+  width: 124px;
+}
+.a-tbl th:nth-child(4) {
+  width: 128px;
+}
+.a-tbl td {
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,157 @@
+---
+// Terima undangan staf (halaman publik bertoken, tanpa sesi). GET menampilkan formulir bila tautan masih berlaku;
+// POST membuat kata sandi dan mengaktifkan akun (features/staff/admin.ts: token sekali pakai, hanya hash di
+// database). Semua kegagalan token (salah, kedaluwarsa, terpakai, dibatalkan) memakai teks yang SAMA. Percobaan
+// dibatasi per IP. Sandi tidak pernah dipantulkan atau dicatat. 2FA diwajibkan middleware saat masuk pertama.
+import Dashboard from '../../../layouts/Dashboard.astro';
+import AuthShell from '../../../components/dashboard/AuthShell.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import { MIN_PASSWORD_LENGTH } from '../../../server/auth/auth';
+import { acceptInvite, getInvite, isStaffError } from '../../../features/staff/admin';
+import { rateLimit } from '../../../server/rate-limit';
+import { getDb } from '../../../server/db';
+
+const token = String(Astro.params.token ?? '').slice(0, 200);
+const db = getDb();
+
+type View = 'form' | 'invalid' | 'done' | 'limited';
+let view: View = 'form';
+let error: string | null = null;
+let invite: { name: string; email: string } | null = null;
+
+const rate = rateLimit(`invite:${Astro.clientAddress ?? 'unknown'}`, 20, 15 * 60_000);
+if (!rate.allowed) {
+  view = 'limited';
+  Astro.response.status = 429;
+  Astro.response.headers.set('Retry-After', String(rate.retryAfter));
+} else {
+  invite = await getInvite(db, token);
+  if (!invite) {
+    view = 'invalid';
+    Astro.response.status = 404;
+  } else if (Astro.request.method === 'POST') {
+    let form: FormData | null = null;
+    try {
+      form = await Astro.request.formData();
+    } catch {
+      form = null;
+    }
+    const password = String(form?.get('sandi') ?? '').slice(0, 200);
+    const again = String(form?.get('ulang') ?? '').slice(0, 200);
+    if (password !== again) {
+      Astro.response.status = 422;
+      error = 'Kedua kata sandi harus sama.';
+    } else {
+      try {
+        await acceptInvite(db, { token, password });
+        view = 'done';
+      } catch (e) {
+        if (!isStaffError(e)) throw e;
+        if (e.code === 'invite_invalid') {
+          view = 'invalid';
+          Astro.response.status = 404;
+        } else {
+          Astro.response.status = 422;
+          error = e.message;
+        }
+      }
+    }
+  }
+}
+// same-origin (bukan no-referrer): no-referrer membuat formulir POST mengirim Origin: null dan ditolak middleware.
+Astro.response.headers.set('Referrer-Policy', 'same-origin');
+---
+
+<Dashboard title="Aktifkan akun" bare>
+  <AuthShell>
+    {view === 'form' && invite && (
+      <>
+        <div>
+          <h1>Aktifkan akun Anda</h1>
+          <p class="m-sub">
+            Halo {invite.name}. Buat kata sandi untuk {invite.email}. Setelah masuk pertama, Anda
+            diminta mengaktifkan verifikasi dua langkah.
+          </p>
+        </div>
+        <form
+          class="m-form"
+          method="post"
+          action={`/dashboard/undangan/${encodeURIComponent(token)}`}
+        >
+          {error && (
+            <div class="m-err" role="alert" id="galat-undangan">
+              <Icon name="alert" size={16} />
+              <span>{error}</span>
+            </div>
+          )}
+          <div class="m-f">
+            <label for="sandi">Kata sandi baru</label>
+            <input
+              class="m-in"
+              id="sandi"
+              name="sandi"
+              type="password"
+              autocomplete="new-password"
+              minlength={MIN_PASSWORD_LENGTH}
+              maxlength="128"
+              required
+              autofocus
+              aria-describedby={error ? 'galat-undangan' : 'bantu-sandi'}
+            />
+            <span class="m-hint" id="bantu-sandi">
+              Minimal {MIN_PASSWORD_LENGTH} karakter.
+            </span>
+          </div>
+          <div class="m-f">
+            <label for="ulang">Ulangi kata sandi</label>
+            <input
+              class="m-in"
+              id="ulang"
+              name="ulang"
+              type="password"
+              autocomplete="new-password"
+              minlength={MIN_PASSWORD_LENGTH}
+              maxlength="128"
+              required
+            />
+          </div>
+          <button class="d-bt" data-tone="primary" data-size="md" type="submit">
+            Aktifkan akun
+          </button>
+        </form>
+      </>
+    )}
+
+    {view === 'done' && (
+      <>
+        <div>
+          <h1>Akun aktif</h1>
+          <p class="m-sub">
+            Kata sandi sudah dibuat. Masuk dengan email dan kata sandi tadi; Anda akan diminta
+            mengaktifkan verifikasi dua langkah.
+          </p>
+        </div>
+        <a class="d-bt" data-tone="primary" data-size="md" href="/dashboard/masuk">
+          Masuk ke dashboard
+        </a>
+      </>
+    )}
+
+    {view === 'invalid' && (
+      <div>
+        <h1>Tautan tidak berlaku</h1>
+        <p class="m-sub">
+          Tautan undangan ini salah, sudah dipakai, atau sudah kedaluwarsa. Minta Owner mengirim
+          undangan baru.
+        </p>
+      </div>
+    )}
+
+    {view === 'limited' && (
+      <div>
+        <h1>Terlalu banyak percobaan</h1>
+        <p class="m-sub">Tunggu beberapa menit, lalu buka kembali tautan undangan Anda.</p>
+      </div>
+    )}
+  </AuthShell>
+</Dashboard>

@@ -86,6 +86,9 @@ export interface ReservationRow {
   id: string;
   code: string;
   status: BookingStatus;
+  /** Sisa tagihan: kosong bila tidak ada; `due` atau `overdue` bila belum lunas. */
+  balanceStatus: (typeof bookings.$inferSelect)['balanceStatus'];
+  balanceDueDate: string | null;
   contactName: string;
   tripTitle: string | null;
   departureDate: string | null;
@@ -158,6 +161,8 @@ export async function listReservations(
       id: bookings.id,
       code: bookings.code,
       status: bookings.status,
+      balanceStatus: bookings.balanceStatus,
+      balanceDueDate: bookings.balanceDueDate,
       contactName: bookings.contactName,
       tripTitle: trips.title,
       departureDate: tripSchedules.departureDate,

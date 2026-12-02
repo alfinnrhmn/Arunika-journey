@@ -72,9 +72,27 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Katalog',
     items: [
-      { key: 'paket', label: 'Paket Trip', icon: 'package', ability: 'paket.konten' },
-      { key: 'destinasi', label: 'Destinasi', icon: 'globe', ability: 'paket.konten' },
-      { key: 'jadwal', label: 'Jadwal dan Kuota', icon: 'calendar', ability: 'jadwal.kelola' },
+      {
+        key: 'paket',
+        label: 'Paket Trip',
+        icon: 'package',
+        href: '/dashboard/paket',
+        ability: 'paket.konten',
+      },
+      {
+        key: 'destinasi',
+        label: 'Destinasi',
+        icon: 'globe',
+        href: '/dashboard/destinasi',
+        ability: 'paket.konten',
+      },
+      {
+        key: 'jadwal',
+        label: 'Jadwal dan Kuota',
+        icon: 'calendar',
+        href: '/dashboard/jadwal',
+        ability: 'jadwal.kelola',
+      },
     ],
   },
   {
@@ -92,7 +110,13 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Sistem',
     items: [
-      { key: 'pengguna', label: 'Pengguna dan Peran', icon: 'users', ability: 'pengguna.kelola' },
+      {
+        key: 'pengguna',
+        label: 'Pengguna dan Peran',
+        icon: 'users',
+        href: '/dashboard/pengguna',
+        ability: 'pengguna.kelola',
+      },
       {
         key: 'pengaturan',
         label: 'Pengaturan',
@@ -100,7 +124,13 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
         href: '/dashboard/pengaturan',
         ability: 'pengaturan.kelola',
       },
-      { key: 'audit', label: 'Log Audit', icon: 'shield', ability: 'audit.lihat' },
+      {
+        key: 'audit',
+        label: 'Log Audit',
+        icon: 'shield',
+        href: '/dashboard/audit',
+        ability: 'audit.lihat',
+      },
     ],
   },
 ];

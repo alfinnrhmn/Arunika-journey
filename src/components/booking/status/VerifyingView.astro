@@ -15,6 +15,8 @@ interface Props {
   canReplace: boolean;
 }
 const { view, error, canReplace } = Astro.props;
+/** Private Trip: tanpa jadwal dan kuota, jadi teks tidak boleh menyebut kursi atau kuota. */
+const priv = view.type === 'private';
 const amount = view.payment?.amount ?? view.dpAmount;
 ---
 
@@ -48,7 +50,8 @@ const amount = view.payment?.amount ?? view.dpAmount;
     <HFIcon name="shield" size={20} />
   </span>
   <div>
-    <b>Tidak perlu membayar ulang.</b> Kursi Anda tetap tertahan selama bukti diperiksa. Jika
+    <b>Tidak perlu membayar ulang.</b>{' '}
+    {priv ? 'Booking Anda tetap berlaku' : 'Kursi Anda tetap tertahan'} selama bukti diperiksa. Jika
     verifikasi melewati [batas waktu ditentukan klien], tim kami menghubungi Anda lewat email atau
     WhatsApp.
   </div>

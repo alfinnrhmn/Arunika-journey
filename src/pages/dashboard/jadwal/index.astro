@@ -1,0 +1,319 @@
+---
+// Daftar Jadwal dan Kuota (frame Doop "Dashboard 10"): kartu ringkasan, tab status, filter paket dan waktu, tabel
+// dikelompokkan per bulan dengan bilah kursi terisi. Semua lewat GET (tautan dan satu <form method="get">), jadi
+// bekerja tanpa JavaScript. Data dan penyaringan milik features/schedules/admin.ts. Tampilan Kalender, Ekspor, dan
+// sakelar "Terima booking" di baris belum ada: tutup/buka dilakukan di halaman detail. Izin `jadwal.kelola`.
+import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-jadwal.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Badge from '../../../components/dashboard/Badge.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import { dateWithDay, scheduleFlash } from '../../../components/dashboard/lib';
+import {
+  listSchedulableTrips,
+  listSchedules,
+  parseScheduleTab,
+  SCHEDULE_STATUS_LABEL,
+  SCHEDULE_TABS,
+  SCHEDULE_TAB_LABEL,
+} from '../../../features/schedules/admin';
+import { FEW_SEATS_THRESHOLD, seatLabel, seatsLeft } from '../../../features/schedules/seats';
+import { formatDuration, formatRupiah } from '../../../lib/format';
+import { guard } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'jadwal.kelola');
+if ('response' in g) return g.response;
+
+const params = Astro.url.searchParams;
+const tab = parseScheduleTab(params.get('tab'));
+const waktu = params.get('waktu') === 'lewat' ? 'lewat' : 'mendatang';
+const db = getDb();
+const tripList = await listSchedulableTrips(db);
+// Hanya id paket yang dikenal yang diteruskan; nilai lain diabaikan.
+const tripId = tripList.find((t) => t.id === params.get('paket'))?.id ?? '';
+const pageRaw = Number.parseInt(params.get('hal') ?? '', 10);
+const flash = scheduleFlash(params.get('hasil'), params.get('galat'), {
+  n: params.get('n'),
+  lewat: params.get('lewat'),
+});
+
+const list = await listSchedules(db, {
+  tab,
+  tripId: tripId || undefined,
+  waktu,
+  page: Number.isFinite(pageRaw) ? pageRaw : 1,
+});
+const { items, total, page, pageSize, counts } = list;
+const lastPage = Math.max(1, Math.ceil(total / pageSize));
+const fillPercent =
+  list.seatsCapacity > 0 ? Math.round((list.seatsTaken / list.seatsCapacity) * 100) : 0;
+
+function listUrl(over: { tab?: string; hal?: number } = {}) {
+  const p = new URLSearchParams();
+  const t = over.tab ?? tab;
+  if (t !== 'semua') p.set('tab', t);
+  if (tripId) p.set('paket', tripId);
+  if (waktu === 'lewat') p.set('waktu', 'lewat');
+  if (over.hal && over.hal > 1) p.set('hal', String(over.hal));
+  const s = p.toString();
+  return `/dashboard/jadwal${s ? `?${s}` : ''}`;
+}
+const here = listUrl({ hal: page });
+const anyFilter = !!tripId || tab !== 'semua' || waktu === 'lewat';
+
+// Pengelompokan per bulan (tabel sudah terurut menurut tanggal).
+const MONTHS = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+const monthOf = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+const groups: { month: string; rows: typeof items }[] = [];
+for (const row of items) {
+  const m = monthOf(row.departureDate);
+  const last = groups[groups.length - 1];
+  if (last && last.month === m) last.rows.push(row);
+  else groups.push({ month: m, rows: [row] });
+}
+
+const barTone = (r: (typeof items)[number]) => {
+  const left = seatsLeft(r.capacity, r.seatsTaken);
+  return left <= 0 ? 'bad' : left <= FEW_SEATS_THRESHOLD ? 'warn' : 'ok';
+};
+// Jadwal terbuka: hijau lega, kuning sisa sedikit; penuh merah; sisanya netral (draf, ditutup) atau kuning (dibatalkan).
+const badgeTone = (r: (typeof items)[number]) =>
+  r.status === 'open' || r.status === 'full'
+    ? barTone(r)
+    : r.status === 'cancelled'
+      ? 'warn'
+      : 'neutral';
+const statusText = (r: (typeof items)[number]) =>
+  r.status === 'open'
+    ? seatLabel(seatsLeft(r.capacity, r.seatsTaken))
+    : SCHEDULE_STATUS_LABEL[r.status];
+---
+
+<Dashboard title="Jadwal dan Kuota" crumb={['Katalog', 'Jadwal dan Kuota']} active="jadwal">
+  <div class="d-ph">
+    <div>
+      <h1>Jadwal dan Kuota</h1>
+      <p>
+        {counts.semua} jadwal {waktu === 'lewat' ? 'sudah berangkat' : 'mendatang'} ·{' '}
+        {counts.hampir_penuh} hampir penuh
+      </p>
+    </div>
+    <a class="d-bt" data-tone="primary" href="/dashboard/jadwal/baru">
+      Tambah jadwal
+    </a>
+  </div>
+
+  {flash && (
+    <div class="d-flash" data-tone={flash.tone} role="status">
+      <Icon name={flash.tone === 'bad' ? 'alert' : 'check'} size={16} />
+      <span>{flash.text}</span>
+    </div>
+  )}
+
+  <div class="d-stats">
+    <div class="d-st" data-tone="good">
+      <span class="l">Jadwal terbuka</span>
+      <span class="v">{counts.terbuka}</span>
+      <span class="n">dari {counts.semua} jadwal</span>
+    </div>
+    <div class="d-st" data-tone="good">
+      <span class="l">Kursi terisi</span>
+      <span class="v">{fillPercent}%</span>
+      <span class="n">
+        {list.seatsTaken} dari {list.seatsCapacity} kursi (terbuka dan penuh)
+      </span>
+    </div>
+    <div class="d-st" data-tone={counts.hampir_penuh > 0 ? 'warn' : 'good'}>
+      <span class="l">Hampir penuh</span>
+      <span class="v">{counts.hampir_penuh}</span>
+      <span class="n">Sisa {FEW_SEATS_THRESHOLD} kursi atau kurang</span>
+    </div>
+    <div class="d-st" data-tone={counts.draf > 0 ? 'warn' : 'good'}>
+      <span class="l">Belum terbit</span>
+      <span class="v">{counts.draf}</span>
+      <span class="n">Jadwal masih berstatus draf</span>
+    </div>
+  </div>
+
+  <form class="j-filters" method="get" action="/dashboard/jadwal">
+    {tab !== 'semua' && <input type="hidden" name="tab" value={tab} />}
+    <nav class="d-chips" aria-label="Status jadwal">
+      {SCHEDULE_TABS.map((t) => (
+        <a class="d-ch" href={listUrl({ tab: t })} aria-current={t === tab ? 'page' : undefined}>
+          <span>{SCHEDULE_TAB_LABEL[t]}</span>
+          <i>{counts[t]}</i>
+        </a>
+      ))}
+    </nav>
+    <div class="fl">
+      <label class="d-sr" for="paket">
+        Paket
+      </label>
+      <select class="r-in" id="paket" name="paket">
+        <option value="">Semua paket</option>
+        {tripList.map((t) => (
+          <option value={t.id} selected={t.id === tripId}>
+            {t.title}
+          </option>
+        ))}
+      </select>
+      <label class="d-sr" for="waktu">
+        Waktu
+      </label>
+      <select class="r-in" id="waktu" name="waktu">
+        <option value="mendatang" selected={waktu === 'mendatang'}>
+          Mendatang
+        </option>
+        <option value="lewat" selected={waktu === 'lewat'}>
+          Sudah berangkat
+        </option>
+      </select>
+      <button class="d-bt" type="submit">
+        Terapkan
+      </button>
+      {anyFilter && (
+        <a class="d-bt" data-tone="ghost" href="/dashboard/jadwal">
+          Hapus filter
+        </a>
+      )}
+    </div>
+  </form>
+
+  <section class="d-pn" aria-labelledby="judul-daftar">
+    <header>
+      <h2 id="judul-daftar">{tab === 'semua' ? 'Semua jadwal' : SCHEDULE_TAB_LABEL[tab]}</h2>
+      <span class="d-help">Urut: {waktu === 'lewat' ? 'terbaru dulu' : 'tanggal terdekat'}</span>
+    </header>
+    {items.length === 0 ? (
+      <div class="d-empty">
+        <b>{anyFilter ? 'Tidak ada jadwal yang cocok' : 'Belum ada jadwal'}</b>
+        {anyFilter ? (
+          <>
+            Coba ubah tab atau filter.{' '}
+            <a class="ac" href="/dashboard/jadwal">
+              Hapus filter
+            </a>
+          </>
+        ) : (
+          <>
+            Jadwal baru dibuat dari tombol{' '}
+            <a class="ac" href="/dashboard/jadwal/baru">
+              Tambah jadwal
+            </a>
+            . Paket tanpa jadwal tampil di website sebagai "Belum ada jadwal terbuka".
+          </>
+        )}
+      </div>
+    ) : (
+      <>
+        <table class="d-tbl">
+          <caption class="d-sr">Daftar jadwal keberangkatan Open Trip menurut tanggal</caption>
+          <thead>
+            <tr>
+              <th scope="col">Tanggal berangkat</th>
+              <th scope="col">Paket</th>
+              <th scope="col">Terisi</th>
+              <th scope="col" class="num">
+                Harga per orang
+              </th>
+              <th scope="col">Status</th>
+              <th scope="col">
+                <span class="d-sr">Ubah</span>
+              </th>
+            </tr>
+          </thead>
+          {groups.map((grp) => (
+            <tbody>
+              <tr class="j-month">
+                <th scope="colgroup" colspan="6">
+                  {grp.month}
+                </th>
+              </tr>
+              {grp.rows.map((r) => (
+                <tr>
+                  <th scope="row">{dateWithDay(r.departureDate)}</th>
+                  <td>
+                    {r.tripTitle}
+                    <span class="sub">Open Trip · {formatDuration(r.durationDays, r.nights)}</span>
+                  </td>
+                  <td>
+                    <div class="j-bar">
+                      <span class="j-track" data-tone={barTone(r)} aria-hidden="true">
+                        <i
+                          style={`width:${Math.min(100, Math.round((r.seatsTaken / r.capacity) * 100))}%`}
+                        ></i>
+                      </span>
+                      <span class="j-count">
+                        {r.seatsTaken}/{r.capacity}
+                      </span>
+                    </div>
+                  </td>
+                  <td class="num">
+                    {formatRupiah(r.price)}
+                    {r.priceOverridden && <span class="sub">harga khusus</span>}
+                  </td>
+                  <td>
+                    <Badge tone={badgeTone(r)} label={statusText(r)} />
+                  </td>
+                  <td>
+                    <a
+                      class="ac"
+                      href={`/dashboard/jadwal/${r.id}?balik=${encodeURIComponent(here)}`}
+                    >
+                      Ubah
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+        <div class="r-pager">
+          <span>
+            Menampilkan {(page - 1) * pageSize + 1}-{Math.min(page * pageSize, total)} dari {total}
+          </span>
+          {lastPage > 1 && (
+            <nav class="btns" aria-label="Halaman">
+              {page > 1 ? (
+                <a class="d-bt" href={listUrl({ hal: page - 1 })} rel="prev">
+                  Sebelumnya
+                </a>
+              ) : (
+                <span class="d-bt" aria-disabled="true">
+                  Sebelumnya
+                </span>
+              )}
+              {page < lastPage ? (
+                <a class="d-bt" href={listUrl({ hal: page + 1 })} rel="next">
+                  Berikutnya
+                </a>
+              ) : (
+                <span class="d-bt" aria-disabled="true">
+                  Berikutnya
+                </span>
+              )}
+            </nav>
+          )}
+        </div>
+      </>
+    )}
+    <p class="d-note">
+      Kuota selalu dicek sebelum pembayaran. Jadwal yang sudah memiliki booking tidak bisa dihapus,
+      hanya ditutup atau dibatalkan. Private Trip tidak memakai jadwal.
+    </p>
+  </section>
+</Dashboard>

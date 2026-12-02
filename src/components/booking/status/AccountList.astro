@@ -1,0 +1,34 @@
+---
+// Daftar rekening tujuan transfer manual (dari Pengaturan), dipakai di tahap DP (Pending Payment) dan pelunasan
+// (Confirmed). Tombol salin hanya muncul dengan JavaScript; nomor tetap terbaca tanpa JS.
+import type { ManualAccount } from '../../../features/booking/settings';
+
+interface Props {
+  accounts: ManualAccount[];
+}
+const { accounts } = Astro.props;
+---
+
+{accounts.length > 0 ? (
+  <ul class="bs-accts">
+    {accounts.map((a) => (
+      <li class="bs-acct">
+        <div>
+          <div class="k">{a.bank}</div>
+          <div class="num">{a.number}</div>
+          <div class="holder">a.n. {a.holder}</div>
+        </div>
+        <button class="bs-copy" type="button" data-copy={a.number} hidden>
+          Salin nomor
+        </button>
+      </li>
+    ))}
+  </ul>
+) : (
+  <div class="bs-acct bs-acct-empty">
+    <div>
+      <div class="k">Rekening tujuan</div>
+      <div class="num">[rekening diisi klien]</div>
+    </div>
+  </div>
+)}

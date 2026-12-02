@@ -1,0 +1,161 @@
+---
+// Atur ulang kata sandi (publik bertoken, tanpa sesi). GET menampilkan formulir bila tautan masih berlaku; POST
+// mengganti kata sandi (features/staff/recovery.ts: token 60 menit, sekali pakai, hanya hash di database, semua sesi
+// dicabut, 2FA tetap wajib). Semua kegagalan token memakai teks yang SAMA. Dibatasi per IP. Sandi tidak dipantulkan.
+import AuthShell from '../../../components/dashboard/AuthShell.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import { isStaffError } from '../../../features/staff/admin';
+import { getReset, resetPassword, RESET_MINUTES } from '../../../features/staff/recovery';
+import { MIN_PASSWORD_LENGTH } from '../../../server/auth/auth';
+import { getDb } from '../../../server/db';
+import { rateLimit } from '../../../server/rate-limit';
+
+const token = String(Astro.params.token ?? '').slice(0, 200);
+const db = getDb();
+
+let view: 'form' | 'invalid' | 'done' | 'limited' = 'form';
+let error: string | null = null;
+let found: { name: string; email: string } | null = null;
+
+const rate = rateLimit(`atur:${Astro.clientAddress ?? 'unknown'}`, 20, 15 * 60_000);
+if (!rate.allowed) {
+  view = 'limited';
+  Astro.response.status = 429;
+  Astro.response.headers.set('Retry-After', String(rate.retryAfter));
+} else {
+  found = await getReset(db, token);
+  if (!found) {
+    view = 'invalid';
+    Astro.response.status = 404;
+  } else if (Astro.request.method === 'POST') {
+    let form: FormData | null = null;
+    try {
+      form = await Astro.request.formData();
+    } catch {
+      form = null;
+    }
+    const password = String(form?.get('sandi') ?? '').slice(0, 200);
+    const again = String(form?.get('ulang') ?? '').slice(0, 200);
+    if (password !== again) {
+      Astro.response.status = 422;
+      error = 'Kedua kata sandi harus sama.';
+    } else {
+      try {
+        await resetPassword(db, { token, password });
+        view = 'done';
+      } catch (e) {
+        if (!isStaffError(e)) throw e;
+        if (e.code === 'invite_invalid') {
+          view = 'invalid';
+          Astro.response.status = 404;
+        } else {
+          Astro.response.status = 422;
+          error = e.message;
+        }
+      }
+    }
+  }
+}
+// same-origin (bukan no-referrer): no-referrer membuat formulir POST mengirim Origin: null dan ditolak middleware.
+Astro.response.headers.set('Referrer-Policy', 'same-origin');
+---
+
+<Dashboard title="Atur ulang kata sandi" bare>
+  <AuthShell>
+    {view === 'form' && found && (
+      <>
+        <div>
+          <h1>Buat kata sandi baru</h1>
+          <p class="m-sub">
+            Halo {found.name}. Kata sandi baru untuk {found.email}. Tautan ini berlaku{' '}
+            {RESET_MINUTES} menit dan hanya bisa dipakai sekali. Setelah diganti, semua perangkat
+            yang sedang masuk akan keluar.
+          </p>
+        </div>
+        <form
+          class="m-form"
+          method="post"
+          action={`/dashboard/atur-sandi/${encodeURIComponent(token)}`}
+        >
+          {error && (
+            <div class="m-err" role="alert" id="galat-atur">
+              <Icon name="alert" size={16} />
+              <span>{error}</span>
+            </div>
+          )}
+          <div class="m-f">
+            <label for="sandi">Kata sandi baru</label>
+            <input
+              class="m-in"
+              id="sandi"
+              name="sandi"
+              type="password"
+              autocomplete="new-password"
+              minlength={MIN_PASSWORD_LENGTH}
+              maxlength="128"
+              required
+              autofocus
+              aria-describedby={error ? 'galat-atur' : 'bantu-sandi'}
+            />
+            <span class="m-hint" id="bantu-sandi">
+              Minimal {MIN_PASSWORD_LENGTH} karakter.
+            </span>
+          </div>
+          <div class="m-f">
+            <label for="ulang">Ulangi kata sandi</label>
+            <input
+              class="m-in"
+              id="ulang"
+              name="ulang"
+              type="password"
+              autocomplete="new-password"
+              minlength={MIN_PASSWORD_LENGTH}
+              maxlength="128"
+              required
+            />
+          </div>
+          <button class="d-bt" data-tone="primary" data-size="md" type="submit">
+            Simpan kata sandi
+          </button>
+        </form>
+      </>
+    )}
+
+    {view === 'done' && (
+      <>
+        <div>
+          <h1>Kata sandi diganti</h1>
+          <p class="m-sub">
+            Masuk dengan kata sandi baru. Verifikasi dua langkah tetap diminta seperti biasa.
+          </p>
+        </div>
+        <a class="d-bt" data-tone="primary" data-size="md" href="/dashboard/masuk">
+          Masuk ke dashboard
+        </a>
+      </>
+    )}
+
+    {view === 'invalid' && (
+      <>
+        <div>
+          <h1>Tautan tidak berlaku</h1>
+          <p class="m-sub">
+            Tautan atur ulang ini salah, sudah dipakai, atau sudah kedaluwarsa. Minta tautan baru
+            dari halaman Lupa kata sandi.
+          </p>
+        </div>
+        <a class="d-bt" data-tone="primary" data-size="md" href="/dashboard/lupa-sandi">
+          Lupa kata sandi
+        </a>
+      </>
+    )}
+
+    {view === 'limited' && (
+      <div>
+        <h1>Terlalu banyak percobaan</h1>
+        <p class="m-sub">Tunggu beberapa menit, lalu buka kembali tautan Anda.</p>
+      </div>
+    )}
+  </AuthShell>
+</Dashboard>

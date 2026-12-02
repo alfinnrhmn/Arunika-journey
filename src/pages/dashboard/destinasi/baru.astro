@@ -1,0 +1,86 @@
+---
+// Tambah destinasi (frame Doop "Dashboard 38"). GET menampilkan form; POST divalidasi dan disimpan di server
+// (features/destinations/admin.ts). Gagal validasi atau slug kembar: halaman yang sama tampil lagi dengan isian
+// pengguna dan galat per kolom (422). Berhasil: 303 ke daftar. Izin `paket.konten` dicek di server.
+import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-jadwal.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import DestinationForm from '../../../components/dashboard/DestinationForm.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import {
+  createDestination,
+  isDestinationError,
+  parseDestinationForm,
+} from '../../../features/destinations/admin';
+import { guard } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'paket.konten');
+if ('response' in g) return g.response;
+
+const blank = { nama: '', slug: '', wilayah: '', ringkasan: '', highlight: '', status: 'draf' };
+let values = blank;
+let issues: Record<string, string> = {};
+let notice: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  const raw: Record<string, string> = {};
+  for (const key of Object.keys(blank)) {
+    const v = form?.get(key);
+    raw[key] = typeof v === 'string' ? v.slice(0, 1200) : '';
+  }
+  values = { ...blank, ...raw };
+  const parsed = parseDestinationForm(raw);
+  if (!parsed.ok) {
+    issues = parsed.issues;
+    Astro.response.status = 422;
+    notice = 'Destinasi belum tersimpan. Perbaiki isian yang ditandai merah.';
+  } else {
+    try {
+      await createDestination(getDb(), { ...parsed.value, actorId: g.staff.id });
+      return Astro.redirect('/dashboard/destinasi?hasil=dibuat', 303);
+    } catch (e) {
+      if (!isDestinationError(e) || e.code !== 'slug_taken') throw e;
+      issues = { slug: 'Slug sudah dipakai destinasi lain. Ganti slug-nya.' };
+      Astro.response.status = 422;
+      notice = 'Destinasi belum tersimpan. Perbaiki isian yang ditandai merah.';
+    }
+  }
+}
+---
+
+<Dashboard title="Tambah destinasi" crumb={['Katalog', 'Destinasi', 'Tambah']} active="destinasi">
+  <a class="r-back" href="/dashboard/destinasi">
+    <Icon name="arrow" size={14} /> Kembali ke Destinasi
+  </a>
+  <div class="d-ph">
+    <div>
+      <h1>Tambah destinasi</h1>
+      <p>Destinasi dipakai oleh paket trip dan Dokumentasi.</p>
+    </div>
+  </div>
+
+  {notice && (
+    <div class="d-flash" data-tone="bad" role="alert">
+      <Icon name="alert" size={16} />
+      <span>{notice}</span>
+    </div>
+  )}
+
+  <DestinationForm
+    action="/dashboard/destinasi/baru"
+    values={values}
+    issues={issues}
+    submit="Simpan destinasi"
+  />
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>

@@ -23,6 +23,8 @@ export interface BookingSettings {
   maxParticipants: number;
   /** Lama draf booking disimpan sebelum dibuang. */
   draftHours: number;
+  /** Pelunasan jatuh tempo berapa hari sebelum berangkat. Usulan 7 hari; klien belum menentukan. */
+  balanceDueDays: number;
   /** Rekening tujuan transfer manual. Kosong sampai klien mengisinya. */
   manualAccounts: ManualAccount[];
 }
@@ -32,6 +34,7 @@ export const DEFAULT_BOOKING_SETTINGS: BookingSettings = {
   holdMinutes: 120,
   maxParticipants: 8,
   draftHours: 24,
+  balanceDueDays: 7,
   manualAccounts: [],
 };
 
@@ -40,6 +43,7 @@ const KEYS = {
   holdMinutes: 'hold_minutes',
   maxParticipants: 'max_participants_per_booking',
   draftHours: 'draft_hours',
+  balanceDueDays: 'balance_due_days',
   manualAccounts: 'manual_accounts',
 } as const;
 
@@ -56,6 +60,7 @@ const schemas = {
     .int()
     .min(1)
     .max(24 * 14),
+  balanceDueDays: z.number().int().min(0).max(90),
   manualAccounts: z.array(
     z.object({
       bank: z.string().trim().min(1).max(60),

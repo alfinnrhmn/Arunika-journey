@@ -1357,6 +1357,13 @@
   line-height: 22px;
   color: var(--color-ink);
 }
+.pp-chk a,
+.pp-acc .bd a,
+.pp-fine-inline a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .pp-chk input {
   margin-top: 4px;
   flex: none;

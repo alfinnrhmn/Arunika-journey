@@ -1,0 +1,165 @@
+---
+// Form Destinasi (Tambah dan Ubah): nama, slug, wilayah, ringkasan, highlight (satu per baris), dan status.
+// Nilai berupa teks yang dikembalikan apa adanya saat galat; galat per kolom dari domain
+// (features/destinations/admin.ts) tampil di bawah kolomnya. Foto utama dan SEO dari frame belum ada.
+import { LIMITS } from '../../features/destinations/admin';
+
+interface Props {
+  action: string;
+  values: {
+    nama: string;
+    slug: string;
+    wilayah: string;
+    ringkasan: string;
+    highlight: string;
+    status: string;
+  };
+  issues?: Record<string, string>;
+  /** Teks tombol simpan. */
+  submit: string;
+  /** Nilai field `aksi` untuk halaman yang menangani beberapa aksi (mode ubah: "simpan"); kosong di mode tambah. */
+  aksi?: string;
+  /** Peringatan slug bila destinasi sudah terbit (mengubah slug memutus tautan lama). */
+  slugWarning?: boolean;
+}
+const { action, values, issues = {}, submit, aksi, slugWarning = false } = Astro.props;
+const e = (k: string) => issues[k];
+---
+
+<form class="j-form" method="post" action={action} data-once>
+  {aksi && <input type="hidden" name="aksi" value={aksi} />}
+  <section class="d-pn" aria-labelledby="h-info">
+    <header>
+      <h2 id="h-info">Informasi</h2>
+    </header>
+    <div class="j-sec">
+      <div class="d-fd two">
+        <label for="nama">Nama destinasi</label>
+        <input
+          class="d-in"
+          id="nama"
+          name="nama"
+          type="text"
+          required
+          maxlength={LIMITS.name}
+          value={values.nama}
+          aria-invalid={e('nama') ? 'true' : undefined}
+        />
+        {e('nama') && <span class="j-err">{e('nama')}</span>}
+      </div>
+      <div class="d-fd">
+        <label for="slug">Slug</label>
+        <input
+          class="d-in"
+          id="slug"
+          name="slug"
+          type="text"
+          maxlength={LIMITS.slug}
+          placeholder="dibuat dari nama"
+          value={values.slug}
+          aria-invalid={e('slug') ? 'true' : undefined}
+        />
+        {e('slug') ? (
+          <span class="j-err">{e('slug')}</span>
+        ) : (
+          <span class="d-help">
+            Tautan: /destinasi/{values.slug || 'slug'}.
+            {slugWarning && ' Mengubahnya setelah terbit memutus tautan lama.'}
+          </span>
+        )}
+      </div>
+      <div class="d-fd wide">
+        <label for="wilayah">Wilayah</label>
+        <input
+          class="d-in"
+          id="wilayah"
+          name="wilayah"
+          type="text"
+          maxlength={LIMITS.region}
+          placeholder="Mis. Jawa Timur"
+          value={values.wilayah}
+          aria-invalid={e('wilayah') ? 'true' : undefined}
+        />
+        {e('wilayah') && <span class="j-err">{e('wilayah')}</span>}
+      </div>
+      <div class="d-fd wide">
+        <label for="ringkasan">Ringkasan</label>
+        <textarea
+          class="d-ta"
+          id="ringkasan"
+          name="ringkasan"
+          rows="4"
+          maxlength={LIMITS.summary}
+          aria-invalid={e('ringkasan') ? 'true' : undefined}
+        >{values.ringkasan}</textarea>
+        {e('ringkasan') ? (
+          <span class="j-err">{e('ringkasan')}</span>
+        ) : (
+          <span class="d-help">
+            Maksimal {LIMITS.summary} karakter. Tampil di kartu destinasi dan halaman Destinasi.
+          </span>
+        )}
+      </div>
+      <div class="d-fd wide">
+        <label for="highlight">Highlight</label>
+        <textarea
+          class="d-ta"
+          id="highlight"
+          name="highlight"
+          rows="5"
+          placeholder={'Satu highlight per baris, mis.\nKawah Putih\nKebun teh Lembang'}
+          aria-invalid={e('highlight') ? 'true' : undefined}
+        >{values.highlight}</textarea>
+        {e('highlight') ? (
+          <span class="j-err">{e('highlight')}</span>
+        ) : (
+          <span class="d-help">
+            Maksimal {LIMITS.highlights} highlight, tiap baris maksimal {LIMITS.highlight} karakter.
+            Urutan baris menentukan urutan tampil.
+          </span>
+        )}
+      </div>
+    </div>
+  </section>
+
+  <section class="d-pn" aria-labelledby="h-status">
+    <header>
+      <h2 id="h-status">Status</h2>
+    </header>
+    <div class="j-sec">
+      <div class="d-fd wide">
+        <span class="d-lb" id="status-lb">
+          Status setelah disimpan
+        </span>
+        <div class="j-choice" role="radiogroup" aria-labelledby="status-lb">
+          <label>
+            <input type="radio" name="status" value="terbit" checked={values.status === 'terbit'} />
+            <span>
+              <b>Terbit</b>
+              <small>
+                Tampil di situs dan bisa dipilih sebagai destinasi paket. Wilayah dan ringkasan
+                wajib terisi.
+              </small>
+            </span>
+          </label>
+          <label>
+            <input type="radio" name="status" value="draf" checked={values.status !== 'terbit'} />
+            <span>
+              <b>Draf</b>
+              <small>Hanya terlihat oleh tim, belum tampil di situs.</small>
+            </span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="j-acts">
+    <button class="d-bt" data-tone="primary" type="submit">
+      {submit}
+    </button>
+    <a class="d-bt" data-tone="ghost" href="/dashboard/destinasi">
+      Batal
+    </a>
+  </div>
+</form>

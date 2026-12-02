@@ -1,0 +1,310 @@
+import { randomUUID } from 'node:crypto';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { formatDateShort, formatRupiah, todayInJakarta } from '../../lib/format';
+import { writeAudit } from '../../server/audit';
+import type { getDb } from '../../server/db';
+import type { Executor } from '../../server/db/codes';
+import {
+  bookings,
+  media,
+  payments,
+  proposals,
+  quoteRequests,
+  tripSchedules,
+} from '../../server/db/schema';
+import { queueEmail } from '../../server/outbox';
+import type { ObjectStorage } from '../../server/storage';
+import { addDaysIso } from '../quotes/proposal-schemas';
+import { hashToken } from './draft';
+import { BookingError } from './errors';
+import { validateProofFile } from './proof';
+
+type Db = ReturnType<typeof getDb>;
+
+/**
+ * Pelunasan (sisa pembayaran setelah DP). Aturan bisnis:
+ *  - Saat DP disetujui, booking mendapat `balance_status = due` dan batas pelunasan `balance_due_date` = tanggal berangkat
+ *    dikurangi `balanceDueDays` (Pengaturan; usulan 7 hari, klien belum menentukan). Bila batas itu sudah lewat atau
+ *    terlalu dekat, pelanggan diberi paling sedikit satu hari, dan batas tidak pernah melewati hari berangkat.
+ *    Private Trip tanpa tanggal berangkat: batas kosong (tidak ada pengingat atau penandaan lewat tempo otomatis).
+ *  - Pelanggan membayar sisa lewat transfer manual dan mengunggah bukti di halaman pesanan; admin memverifikasi di antrean
+ *    Pembayaran (jalur yang sama dengan DP). Jumlahnya dihitung server: total dikurangi semua pembayaran yang lunas.
+ *  - Penyapu (idempotent, aman paralel, dipanggil housekeeping dan skrip): tandai `overdue` setelah batas lewat, kirim satu
+ *    pengingat saat batas tinggal `REMINDER_DAYS` hari, dan tandai booking `completed` setelah perjalanan berakhir dan
+ *    tidak ada sisa tagihan. Booking yang sudah lewat tempo tidak dibatalkan otomatis: konsekuensinya keputusan klien.
+ */
+export const REMINDER_DAYS = 3;
+
+/** Batas pelunasan: tanggal berangkat − hari, minimal besok, maksimal hari berangkat. Tanpa tanggal berangkat: null. */
+export function computeBalanceDueDate(opts: {
+  departure: string | null;
+  dueDays: number;
+  today: string;
+}): string | null {
+  if (!opts.departure) return null;
+  const wanted = addDaysIso(opts.departure, -opts.dueDays);
+  const earliest = addDaysIso(opts.today, 1);
+  const due = wanted > earliest ? wanted : earliest;
+  return due > opts.departure ? opts.departure : due;
+}
+
+/** Tanggal berangkat sebuah booking: jadwal (Open Trip) atau tanggal mulai permintaan (Private Trip), bila ada. */
+export async function departureOf(
+  db: Executor,
+  booking: { scheduleId: string | null; proposalId: string | null },
+): Promise<string | null> {
+  if (booking.scheduleId) {
+    const [s] = await db
+      .select({ d: tripSchedules.departureDate })
+      .from(tripSchedules)
+      .where(eq(tripSchedules.id, booking.scheduleId));
+    return s?.d ?? null;
+  }
+  if (booking.proposalId) {
+    const [r] = await db
+      .select({ d: quoteRequests.startDate })
+      .from(proposals)
+      .innerJoin(quoteRequests, eq(quoteRequests.id, proposals.quoteRequestId))
+      .where(eq(proposals.id, booking.proposalId));
+    return r?.d ?? null;
+  }
+  return null;
+}
+
+/** Sudah dibayar (pembayaran lunas) dan sisa tagihan terhadap total booking. */
+export async function paidAndRest(db: Executor, bookingId: string, total: number) {
+  const [row] = await db
+    .select({ paid: sql<number>`coalesce(sum(${payments.amount}), 0)::bigint` })
+    .from(payments)
+    .where(and(eq(payments.bookingId, bookingId), eq(payments.status, 'paid')));
+  const paid = Number(row?.paid ?? 0);
+  return { paid, rest: Math.max(0, total - paid) };
+}
+
+// ------------------------------------------------------------------------------------------------
+// Pelanggan: unggah bukti pelunasan
+// ------------------------------------------------------------------------------------------------
+
+/**
+ * Pelanggan mengunggah bukti pelunasan. Hanya untuk booking `confirmed` yang masih punya sisa tagihan
+ * (`due` atau `overdue`) dan hanya pemegang token akses. Tagihan pelunasan dibuat saat unggahan pertama (jumlah dari
+ * server); unggahan berikutnya mengganti bukti selama masih menunggu verifikasi, atau membuat tagihan baru setelah
+ * ditolak. Pembayaran masuk antrean verifikasi; status `paid` hanya lewat persetujuan admin.
+ */
+export async function submitBalanceProof(
+  db: Db,
+  storage: ObjectStorage,
+  input: { code: string; token: string; data: Buffer; mime: string },
+) {
+  const type = validateProofFile(input.data, input.mime);
+
+  const [found] = await db
+    .select({ id: bookings.id })
+    .from(bookings)
+    .where(
+      and(eq(bookings.code, input.code), eq(bookings.accessTokenHash, hashToken(input.token))),
+    );
+  if (!found) throw new BookingError('booking_not_found', 'Booking tidak ditemukan');
+
+  const key = `proofs/${input.code}/${randomUUID()}.${type.ext}`;
+  await storage.put(key, input.data, input.mime);
+
+  return db.transaction(async (tx) => {
+    // Kunci booking: dua unggahan serentak tidak boleh membuat dua tagihan pelunasan.
+    const [booking] = await tx
+      .select()
+      .from(bookings)
+      .where(eq(bookings.id, found.id))
+      .for('update');
+    if (
+      !booking ||
+      booking.status !== 'confirmed' ||
+      (booking.balanceStatus !== 'due' && booking.balanceStatus !== 'overdue')
+    ) {
+      throw new BookingError(
+        'invalid_state',
+        'Booking ini tidak punya sisa tagihan untuk dilunasi',
+        {
+          status: booking?.status,
+        },
+      );
+    }
+    const { rest } = await paidAndRest(tx, booking.id, booking.totalAmount);
+    if (rest <= 0) throw new BookingError('invalid_state', 'Tidak ada sisa tagihan');
+
+    const [open] = await tx
+      .select()
+      .from(payments)
+      .where(
+        and(
+          eq(payments.bookingId, booking.id),
+          eq(payments.kind, 'balance'),
+          inArray(payments.status, ['pending', 'needs_verification']),
+        ),
+      )
+      .orderBy(desc(payments.createdAt))
+      .limit(1);
+    const payment =
+      open ??
+      (
+        await tx
+          .insert(payments)
+          .values({ bookingId: booking.id, kind: 'balance', provider: 'manual', amount: rest })
+          .returning()
+      )[0]!;
+
+    const [file] = await tx
+      .insert(media)
+      .values({ storageKey: key, mime: input.mime, size: input.data.length, tags: ['bukti-bayar'] })
+      .returning();
+    const [updated] = await tx
+      .update(payments)
+      .set({ proofMediaId: file!.id, status: 'needs_verification', method: 'bank_transfer' })
+      .where(eq(payments.id, payment.id))
+      .returning();
+    await writeAudit(tx, {
+      action: 'payment.proof_submitted',
+      entity: 'payment',
+      entityId: payment.id,
+      before: { status: payment.status },
+      after: { status: 'needs_verification', kind: 'balance', bookingCode: booking.code },
+    });
+    return { payment: updated!, mediaId: file!.id };
+  });
+}
+
+// ------------------------------------------------------------------------------------------------
+// Penyapu: jatuh tempo, pengingat, selesai
+// ------------------------------------------------------------------------------------------------
+
+export interface BalanceSweepReport {
+  overdue: number;
+  reminded: number;
+  completed: number;
+}
+
+/**
+ * Menjalankan tiga penyapuan. Tiap langkah satu UPDATE ... RETURNING bersyarat, jadi dua penyapu serentak tidak
+ * mengerjakan baris yang sama dua kali (tidak ada email ganda). `now` bisa disuntikkan untuk uji.
+ */
+export async function sweepBalances(db: Db, now: Date = new Date()): Promise<BalanceSweepReport> {
+  const today = todayInJakarta(now);
+  const reminderLimit = addDaysIso(today, REMINDER_DAYS);
+
+  // 1) Lewat jatuh tempo.
+  const overdue = await db.transaction(async (tx) => {
+    const rows = await tx
+      .update(bookings)
+      .set({ balanceStatus: 'overdue' })
+      .where(
+        and(
+          eq(bookings.status, 'confirmed'),
+          eq(bookings.balanceStatus, 'due'),
+          sql`${bookings.balanceDueDate} < ${today}::date`,
+        ),
+      )
+      .returning({
+        id: bookings.id,
+        code: bookings.code,
+        name: bookings.contactName,
+        email: bookings.contactEmail,
+        total: bookings.totalAmount,
+        due: bookings.balanceDueDate,
+      });
+    for (const b of rows) {
+      const { rest } = await paidAndRest(tx, b.id, b.total);
+      await writeAudit(tx, {
+        action: 'booking.balance_overdue',
+        entity: 'booking',
+        entityId: b.id,
+        before: { balanceStatus: 'due' },
+        after: { balanceStatus: 'overdue', code: b.code, dueDate: b.due, rest },
+      });
+      await queueEmail(tx, {
+        template: 'balance_overdue',
+        to: b.email,
+        payload: {
+          kode_booking: b.code,
+          nama: b.name,
+          sisa: formatRupiah(rest),
+          jatuh_tempo: b.due,
+        },
+      });
+    }
+    return rows.length;
+  });
+
+  // 2) Pengingat satu kali saat batas tinggal REMINDER_DAYS hari.
+  const reminded = await db.transaction(async (tx) => {
+    const rows = await tx
+      .update(bookings)
+      .set({ balanceRemindedAt: now })
+      .where(
+        and(
+          eq(bookings.status, 'confirmed'),
+          eq(bookings.balanceStatus, 'due'),
+          isNull(bookings.balanceRemindedAt),
+          sql`${bookings.balanceDueDate} between ${today}::date and ${reminderLimit}::date`,
+        ),
+      )
+      .returning({
+        id: bookings.id,
+        code: bookings.code,
+        name: bookings.contactName,
+        email: bookings.contactEmail,
+        total: bookings.totalAmount,
+        due: bookings.balanceDueDate,
+      });
+    for (const b of rows) {
+      const { rest } = await paidAndRest(tx, b.id, b.total);
+      await queueEmail(tx, {
+        template: 'balance_reminder',
+        to: b.email,
+        payload: {
+          kode_booking: b.code,
+          nama: b.name,
+          sisa: formatRupiah(rest),
+          jatuh_tempo: b.due,
+        },
+      });
+    }
+    return rows.length;
+  });
+
+  // 3) Perjalanan berakhir dan tidak ada sisa tagihan: Selesai. Tanggal akhir: jadwal (Open) atau mulai + durasi
+  // permintaan (Private); tanpa tanggal tidak pernah selesai otomatis.
+  const completed = await db.transaction(async (tx) => {
+    const rows = await tx
+      .update(bookings)
+      .set({ status: 'completed' })
+      .where(
+        and(
+          eq(bookings.status, 'confirmed'),
+          sql`(${bookings.balanceStatus} is null or ${bookings.balanceStatus} = 'paid')`,
+          // Nama tabel ditulis eksplisit: Drizzle membuangnya dari kolom pada query satu tabel (subquery jadi salah acuan).
+          sql`coalesce(
+            (select ts.return_date from trip_schedules ts where ts.id = "bookings"."schedule_id"),
+            (select qr.start_date + (qr.duration_days - 1)
+               from proposals p join quote_requests qr on qr.id = p.quote_request_id
+              where p.id = "bookings"."proposal_id")
+          ) < ${today}::date`,
+        ),
+      )
+      .returning({ id: bookings.id, code: bookings.code });
+    for (const b of rows) {
+      await writeAudit(tx, {
+        action: 'booking.completed',
+        entity: 'booking',
+        entityId: b.id,
+        before: { status: 'confirmed' },
+        after: { status: 'completed', code: b.code },
+      });
+    }
+    return rows.length;
+  });
+
+  return { overdue, reminded, completed };
+}
+
+/** Ringkasan teks untuk email dan tampilan: "Sab, 12 Des 2026" atau kosong. */
+export const dueText = (iso: string | null | undefined) => (iso ? formatDateShort(iso) : '');

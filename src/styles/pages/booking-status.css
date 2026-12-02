@@ -1752,3 +1752,79 @@
     color: #000;
   }
 }
+
+/* Daftar peserta Private Trip (form di halaman pesanan). */
+.bs-ok {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  background: var(--color-status-ok-soft);
+  color: var(--color-status-ok);
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+}
+.bs-pp {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: flex-start;
+}
+.bs-pp-row {
+  width: 100%;
+  margin: 0;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--color-line);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 20px;
+}
+.bs-pp-row legend {
+  grid-column: 1 / -1;
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin-bottom: 4px;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 26px;
+  color: var(--color-ink);
+}
+.bs-pp-row legend span {
+  margin-left: 8px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink-2);
+}
+.bs-pp-row label {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--color-ink-2);
+}
+.bs-pp-row input {
+  grid-row: 3;
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-xs);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 15px;
+}
+.bs-pp-row input:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .bs-pp-row {
+    grid-template-columns: 1fr;
+  }
+  .bs-pp-row input {
+    grid-row: auto;
+  }
+}

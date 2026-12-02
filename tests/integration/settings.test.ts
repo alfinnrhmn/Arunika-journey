@@ -36,6 +36,7 @@ function form(over: Record<string, string | string[]> = {}) {
     hold_minutes: '120',
     max_participants: '8',
     draft_hours: '24',
+    balance_due_days: '7',
     bank: [],
     nomor: [],
     pemegang: [],
@@ -70,6 +71,7 @@ describe('membaca form Pengaturan', () => {
         hold_minutes: '90',
         max_participants: '10',
         draft_hours: '48',
+        balance_due_days: '14',
         bank: ['BCA', '', ' Mandiri '],
         nomor: ['123 456 7890', '', '1234-5678-90'],
         pemegang: ['PT Arunika Journey', '', ' Arunika '],
@@ -82,6 +84,7 @@ describe('membaca form Pengaturan', () => {
       holdMinutes: 90,
       maxParticipants: 10,
       draftHours: 48,
+      balanceDueDays: 14,
       manualAccounts: [
         { bank: 'BCA', number: '123 456 7890', holder: 'PT Arunika Journey' },
         { bank: 'Mandiri', number: '1234-5678-90', holder: 'Arunika' },
@@ -91,11 +94,18 @@ describe('membaca form Pengaturan', () => {
 
   it('menolak angka di luar batas atau bukan bilangan bulat, dengan pesan per kolom dan isian mentah tetap ada', () => {
     const r = parseBookingSettingsForm(
-      form({ dp_percent: '101', hold_minutes: '4', max_participants: '0', draft_hours: 'abc' }),
+      form({
+        dp_percent: '101',
+        hold_minutes: '4',
+        max_participants: '0',
+        draft_hours: 'abc',
+        balance_due_days: '91',
+      }),
     );
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(Object.keys(r.errors).sort()).toEqual([
+      'balanceDueDays',
       'dpPercent',
       'draftHours',
       'holdMinutes',
@@ -258,6 +268,7 @@ describe('menyimpan satu tab dari halaman yang sudah basi', () => {
       hold_minutes: '120',
       max_participants: '8',
       draft_hours: '24',
+      balance_due_days: '7',
       bank: ['Mandiri'],
       nomor: ['9876543210'],
       pemegang: ['Arunika'],
@@ -295,6 +306,7 @@ describe('menyimpan satu tab dari halaman yang sudah basi', () => {
       hold_minutes: '120',
       max_participants: '8',
       draft_hours: '24',
+      balance_due_days: '7',
     }); // tanpa rekening
     const parsed = parseBookingSettingsForm(
       formForTab(staleBooking, 'booking', await getBookingSettings(db())),

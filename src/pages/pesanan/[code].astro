@@ -9,13 +9,17 @@ import VerifyingView from '../../components/booking/status/VerifyingView.astro';
 import ConfirmedView from '../../components/booking/status/ConfirmedView.astro';
 import FailedView from '../../components/booking/status/FailedView.astro';
 import NeutralView from '../../components/booking/status/NeutralView.astro';
+import ParticipantsForm from '../../components/booking/status/ParticipantsForm.astro';
 import { proofErrorText, type ShellInfo } from '../../components/booking/status/lib';
 import { getDb } from '../../server/db';
 import { getTripDetail } from '../../features/trips/queries';
 import {
   findBookingByAccess,
+  setAccessCookie,
   getBookingSettings,
+  EDITABLE_STATUSES,
   isBookingCode,
+  loadParticipantRows,
   maybeHousekeep,
   readAccessToken,
 } from '../../features/booking';
@@ -23,6 +27,9 @@ import {
 // Halaman ini memuat data pribadi pemesan: jangan diindeks dan jangan disimpan cache bersama.
 Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
 Astro.response.headers.set('Cache-Control', 'private, no-store');
+// Tautan email Private Trip membawa `?t=`. `same-origin` (bukan `no-referrer`): dengan `no-referrer` peramban
+// mengirim `Origin: null` pada form POST dan pemeriksaan asal menolak pelanggan sungguhan.
+Astro.response.headers.set('Referrer-Policy', 'same-origin');
 
 maybeHousekeep();
 
@@ -30,19 +37,33 @@ const code = (Astro.params.code ?? '').toUpperCase();
 if (!isBookingCode(code)) return Astro.redirect('/cek-status', 303);
 
 const db = getDb();
+// Tautan dari email (booking Private Trip): token diverifikasi, ditukar menjadi cookie akses, lalu URL dibersihkan
+// agar token tidak tinggal di bilah alamat atau riwayat. Token yang tidak berlaku jatuh ke cookie yang ada.
+const fromEmail = Astro.url.searchParams.get('t') ?? '';
+if (fromEmail && (await findBookingByAccess(db, code, fromEmail))) {
+  setAccessCookie(Astro.cookies, code, fromEmail);
+  return Astro.redirect(`/pesanan/${code}`, 303);
+}
 const token = readAccessToken(Astro.cookies, code);
 const view = token ? await findBookingByAccess(db, code, token) : null;
 if (!view) return Astro.redirect(`/cek-status?kode=${encodeURIComponent(code)}`, 303);
 // Draf tidak punya halaman pesanan; seharusnya tidak pernah terjadi, tetapi jangan render setengah jalan.
 if (view.status === 'draft') return Astro.redirect('/cek-status', 303);
 
-const trip = await getTripDetail(db, view.trip.slug);
+// Private Trip tidak punya halaman trip (slug kosong): ringkasan tampil tanpa foto.
+const trip = view.type === 'private' ? null : await getTripDetail(db, view.trip.slug);
+const priv = view.type === 'private';
 const now = new Date();
 const lapsed = !!view.holdExpiresAt && view.holdExpiresAt <= now;
 // Hanya kunci yang dikenal yang dipetakan ke teks tetap; nilai query mentah tidak dipantulkan.
 const params = Astro.url.searchParams;
 const errorText = proofErrorText(params.get('galat'));
 const justSent = params.get('bukti') === 'ok';
+const balanceSent = params.get('bukti') === 'pelunasan';
+// Private Trip: daftar peserta diisi pelanggan di halaman ini selama booking masih menunggu pembayaran atau confirmed.
+const showParticipants =
+  view.type === 'private' && (EDITABLE_STATUSES as readonly string[]).includes(view.status);
+const savedParticipants = showParticipants ? await loadParticipantRows(db, view.id) : new Map();
 
 const paymentStatus = view.payment?.status;
 type Kind =
@@ -69,7 +90,10 @@ else if (view.status === 'cancelled') kind = 'cancelled';
 else if (view.status === 'refunded') kind = 'refunded';
 else kind = 'attention';
 
-const settings = kind === 'pending' ? await getBookingSettings(db) : null;
+// Rekening dibaca untuk tagihan DP dan untuk pelunasan (Confirmed dengan sisa tagihan).
+const owesBalance =
+  kind === 'confirmed' && (view.balanceStatus === 'due' || view.balanceStatus === 'overdue');
+const settings = kind === 'pending' || owesBalance ? await getBookingSettings(db) : null;
 const rejected = paymentStatus === 'rejected';
 
 const shells: Record<Kind, ShellInfo> = {
@@ -80,7 +104,9 @@ const shells: Record<Kind, ShellInfo> = {
     hand: 'Satu langkah lagi',
     lead: 'Selesaikan pembayaran',
     em: 'DP',
-    lede: 'Booking Anda sudah tercatat dan kuota dikunci. Transfer DP lalu unggah bukti sebelum batas waktu.',
+    lede: priv
+      ? 'Booking Private Trip Anda sudah tercatat dari proposal yang Anda setujui. Transfer DP lalu unggah bukti sebelum batas waktu.'
+      : 'Booking Anda sudah tercatat dan kuota dikunci. Transfer DP lalu unggah bukti sebelum batas waktu.',
     badge: { label: 'Pending Payment', tone: 'pending' },
   },
   verifying: {
@@ -90,7 +116,9 @@ const shells: Record<Kind, ShellInfo> = {
     hand: 'Bukti diterima',
     lead: 'Kami sedang',
     em: 'memverifikasi DP Anda',
-    lede: 'Status berubah menjadi Confirmed setelah pembayaran terverifikasi. Kuota Anda tetap aman selama proses ini.',
+    lede: priv
+      ? 'Status berubah menjadi Confirmed setelah pembayaran terverifikasi. Booking Anda tetap berlaku selama proses ini.'
+      : 'Status berubah menjadi Confirmed setelah pembayaran terverifikasi. Kuota Anda tetap aman selama proses ini.',
     badge: { label: 'Verifikasi', tone: 'pending' },
   },
   confirmed: {
@@ -122,7 +150,9 @@ const shells: Record<Kind, ShellInfo> = {
     hand: 'Belum berhasil',
     lead: rejected ? 'Bukti pembayaran' : 'Pembayaran',
     em: rejected ? 'belum dapat diterima' : 'belum berhasil',
-    lede: 'Booking ini tidak dilanjutkan dan kursinya sudah dilepas kembali ke jadwal.',
+    lede: priv
+      ? 'Booking ini ditutup karena batas waktu pembayaran DP lewat. Hubungi kami agar tim membuat tagihan DP yang baru.'
+      : 'Booking ini tidak dilanjutkan dan kursinya sudah dilepas kembali ke jadwal.',
     badge: { label: 'Tidak berhasil', tone: 'full' },
   },
   attention: {
@@ -162,7 +192,7 @@ const shell = shells[kind];
   view={view}
   trip={trip}
   notice={
-    justSent && kind === 'verifying'
+    (justSent && kind === 'verifying') || (balanceSent && kind === 'confirmed')
       ? 'Bukti transfer berhasil dikirim. Terima kasih, tim kami akan memeriksanya.'
       : null
   }
@@ -171,11 +201,21 @@ const shell = shells[kind];
     <PendingView view={view} accounts={settings.manualAccounts} error={errorText} lapsed={lapsed} />
   )}
   {kind === 'verifying' && <VerifyingView view={view} error={errorText} canReplace={!lapsed} />}
-  {(kind === 'confirmed' || kind === 'completed') && <ConfirmedView view={view} />}
+  {(kind === 'confirmed' || kind === 'completed') && (
+    <ConfirmedView view={view} accounts={settings?.manualAccounts ?? []} error={errorText} />
+  )}
   {kind === 'failed' && <FailedView view={view} rejected={rejected} />}
   {kind === 'attention' && <NeutralView view={view} kind="needs_attention" />}
   {kind === 'cancelled' && <NeutralView view={view} kind="cancelled" />}
   {kind === 'refunded' && <NeutralView view={view} kind="refunded" />}
+  {showParticipants && (
+    <ParticipantsForm
+      view={view}
+      saved={savedParticipants}
+      result={params.get('peserta')}
+      num={kind === 'confirmed' ? '04' : kind === 'pending' ? '03' : '02'}
+    />
+  )}
 </StatusShell>
 
 <script>

@@ -1,0 +1,215 @@
+---
+// Ubah destinasi (frame Doop "Dashboard 38" dalam mode ubah). Satu halaman menangani GET dan POST dengan field
+// `aksi` = simpan | hapus. Hapus adalah hapus lunak dan ditolak selama ada paket yang memakai destinasi ini.
+// Gagal validasi: halaman tampil lagi dengan isian pengguna (422). Izin `paket.konten` dicek di server.
+import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-jadwal.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Badge from '../../../components/dashboard/Badge.astro';
+import DestinationForm from '../../../components/dashboard/DestinationForm.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import { destinationFlash } from '../../../components/dashboard/lib';
+import {
+  deleteDestination,
+  getDestination,
+  isDestinationError,
+  parseDestinationForm,
+  updateDestination,
+} from '../../../features/destinations/admin';
+import { guard, isUuid } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'paket.konten');
+if ('response' in g) return g.response;
+
+const id = Astro.params.id ?? '';
+const db = getDb();
+const self = `/dashboard/destinasi/${id}`;
+
+let submitted: Record<string, string> | null = null;
+let issues: Record<string, string> = {};
+let notice: { tone: 'ok' | 'bad'; text: string } | null = null;
+
+if (Astro.request.method === 'POST' && isUuid(id)) {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  const field = (k: string) => {
+    const v = form?.get(k);
+    return typeof v === 'string' ? v.slice(0, 1200) : '';
+  };
+  const aksi = field('aksi').slice(0, 12);
+  try {
+    if (aksi === 'hapus') {
+      await deleteDestination(db, { id, actorId: g.staff.id });
+      return Astro.redirect('/dashboard/destinasi?hasil=dihapus', 303);
+    } else if (aksi === 'simpan') {
+      const raw = Object.fromEntries(
+        ['nama', 'slug', 'wilayah', 'ringkasan', 'highlight', 'status'].map((k) => [k, field(k)]),
+      );
+      submitted = raw;
+      const parsed = parseDestinationForm(raw);
+      if (!parsed.ok) {
+        issues = parsed.issues;
+        Astro.response.status = 422;
+        notice = {
+          tone: 'bad',
+          text: 'Perubahan belum tersimpan. Perbaiki isian yang ditandai merah.',
+        };
+      } else {
+        await updateDestination(db, { id, actorId: g.staff.id, ...parsed.value });
+        return Astro.redirect(`${self}?hasil=tersimpan`, 303);
+      }
+    } else {
+      return Astro.redirect(`${self}?galat=aksi`, 303);
+    }
+  } catch (e) {
+    if (!isDestinationError(e)) throw e;
+    if (e.code === 'not_found')
+      return Astro.redirect('/dashboard/destinasi?galat=tidak-ditemukan', 303);
+    if (e.code === 'in_use') return Astro.redirect(`${self}?galat=dipakai`, 303);
+    if (e.code === 'slug_taken') {
+      issues = { slug: 'Slug sudah dipakai destinasi lain. Ganti slug-nya.' };
+      Astro.response.status = 422;
+      notice = {
+        tone: 'bad',
+        text: 'Perubahan belum tersimpan. Perbaiki isian yang ditandai merah.',
+      };
+    } else throw e;
+  }
+}
+
+const found = await getDestination(db, id);
+if (!found) Astro.response.status = 404;
+const d = found?.destination;
+const flash =
+  notice ??
+  destinationFlash(Astro.url.searchParams.get('hasil'), Astro.url.searchParams.get('galat'));
+const values = {
+  nama: submitted?.nama ?? d?.name ?? '',
+  slug: submitted?.slug ?? d?.slug ?? '',
+  wilayah: submitted?.wilayah ?? d?.region ?? '',
+  ringkasan: submitted?.ringkasan ?? d?.summary ?? '',
+  highlight: submitted?.highlight ?? (d?.highlights ?? []).join('\n'),
+  status: submitted?.status ?? (d?.status === 'published' ? 'terbit' : 'draf'),
+};
+const linked = found?.trips ?? [];
+---
+
+<Dashboard
+  title={d ? `Ubah ${d.name}` : 'Destinasi tidak ditemukan'}
+  crumb={['Katalog', 'Destinasi', d ? d.name : 'Tidak ditemukan']}
+  active="destinasi"
+>
+  <a class="r-back" href="/dashboard/destinasi">
+    <Icon name="arrow" size={14} /> Kembali ke Destinasi
+  </a>
+
+  {flash && (
+    <div class="d-flash" data-tone={flash.tone} role={flash.tone === 'bad' ? 'alert' : 'status'}>
+      <Icon name={flash.tone === 'bad' ? 'alert' : 'check'} size={16} />
+      <span>{flash.text}</span>
+    </div>
+  )}
+
+  {!found || !d ? (
+    <section class="d-pn">
+      <div class="d-empty">
+        <b>Destinasi tidak ditemukan</b>
+        Tautannya mungkin salah, atau destinasi ini sudah dihapus.{' '}
+        <a class="ac" href="/dashboard/destinasi">
+          Kembali ke daftar
+        </a>
+      </div>
+    </section>
+  ) : (
+    <>
+      <div>
+        <div class="r-head">
+          <h1>{d.name}</h1>
+          <Badge
+            tone={d.status === 'published' ? 'ok' : 'neutral'}
+            label={d.status === 'published' ? 'Terbit' : 'Draf'}
+          />
+        </div>
+        <p class="r-sub">/destinasi/{d.slug}</p>
+      </div>
+
+      <div class="d-cols">
+        <div class="d-stack">
+          <DestinationForm
+            action={self}
+            values={values}
+            issues={issues}
+            submit="Simpan perubahan"
+            aksi="simpan"
+            slugWarning={d.status === 'published'}
+          />
+        </div>
+
+        <div class="d-stack">
+          <section class="d-pn" aria-labelledby="h-paket">
+            <header>
+              <h2 id="h-paket">Paket terkait</h2>
+              <span class="d-help">{linked.length} paket</span>
+            </header>
+            {linked.length === 0 ? (
+              <div class="d-empty">
+                <b>Belum ada paket</b>
+                Paket yang memakai destinasi ini tampil di sini.
+              </div>
+            ) : (
+              <table class="d-tbl">
+                <caption class="d-sr">Paket trip yang memakai destinasi ini</caption>
+                <tbody>
+                  {linked.map((t) => (
+                    <tr>
+                      <th scope="row">{t.title}</th>
+                      <td>
+                        {t.type === 'open' ? 'Open Trip' : 'Private Trip'} ·{' '}
+                        {t.status === 'published' ? 'Terbit' : 'Draf'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+
+          <section class="d-pn" aria-labelledby="h-hapus">
+            <header>
+              <h2 id="h-hapus">Hapus destinasi</h2>
+            </header>
+            <div class="j-stack">
+              {linked.length > 0 ? (
+                <p class="d-help">
+                  Destinasi ini masih dipakai {linked.length} paket, jadi belum bisa dihapus.
+                  Lepaskan dari paketnya dulu.
+                </p>
+              ) : (
+                <form
+                  method="post"
+                  action={self}
+                  data-once
+                  data-confirm={`Hapus destinasi ${d.name}? Destinasi tidak tampil lagi di situs dan daftar ini.`}
+                >
+                  <input type="hidden" name="aksi" value="hapus" />
+                  <button class="d-bt" data-tone="danger" type="submit">
+                    Hapus destinasi
+                  </button>
+                </form>
+              )}
+            </div>
+          </section>
+        </div>
+      </div>
+    </>
+  )}
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>

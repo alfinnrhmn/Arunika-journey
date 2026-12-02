@@ -37,6 +37,7 @@ export interface RawSettingsForm {
   holdMinutes: string;
   maxParticipants: string;
   draftHours: string;
+  balanceDueDays: string;
   accounts: { bank: string; number: string; holder: string }[];
 }
 
@@ -53,7 +54,7 @@ const list = (form: FormData, name: string) =>
 export type SettingsTab = 'booking' | 'pembayaran';
 
 const TAB_FIELDS: Record<SettingsTab, string[]> = {
-  booking: ['dp_percent', 'hold_minutes', 'max_participants', 'draft_hours'],
+  booking: ['dp_percent', 'hold_minutes', 'max_participants', 'draft_hours', 'balance_due_days'],
   pembayaran: ['bank', 'nomor', 'pemegang'],
 };
 
@@ -79,6 +80,7 @@ export function formForTab(submitted: FormData, tab: SettingsTab, current: Booki
     out.append('hold_minutes', String(current.holdMinutes));
     out.append('max_participants', String(current.maxParticipants));
     out.append('draft_hours', String(current.draftHours));
+    out.append('balance_due_days', String(current.balanceDueDays));
   }
   return out;
 }
@@ -99,12 +101,13 @@ export function parseBookingSettingsForm(form: FormData): ParsedSettingsForm {
     holdMinutes: text(form, 'hold_minutes').trim(),
     maxParticipants: text(form, 'max_participants').trim(),
     draftHours: text(form, 'draft_hours').trim(),
+    balanceDueDays: text(form, 'balance_due_days').trim(),
     accounts,
   };
 
   const errors: SettingsErrors = {};
   const whole = (
-    key: 'dpPercent' | 'holdMinutes' | 'maxParticipants' | 'draftHours',
+    key: 'dpPercent' | 'holdMinutes' | 'maxParticipants' | 'draftHours' | 'balanceDueDays',
     msg: string,
   ) => {
     const s = raw[key];
@@ -117,6 +120,7 @@ export function parseBookingSettingsForm(form: FormData): ParsedSettingsForm {
   const holdMinutes = whole('holdMinutes', 'Isi menit antara 5 dan 1440 (24 jam).');
   const maxParticipants = whole('maxParticipants', 'Isi bilangan bulat dari 1 sampai 50.');
   const draftHours = whole('draftHours', 'Isi jam antara 1 dan 336 (14 hari).');
+  const balanceDueDays = whole('balanceDueDays', 'Isi hari antara 0 dan 90.');
 
   // Baris yang kosong seluruhnya dibuang; baris yang terisi sebagian ditolak (bukan diam-diam dilewati).
   const filled: ManualAccount[] = [];
@@ -141,7 +145,14 @@ export function parseBookingSettingsForm(form: FormData): ParsedSettingsForm {
   if (Object.keys(errors).length > 0) return { ok: false, errors, raw };
   return {
     ok: true,
-    values: { dpPercent, holdMinutes, maxParticipants, draftHours, manualAccounts: filled },
+    values: {
+      dpPercent,
+      holdMinutes,
+      maxParticipants,
+      draftHours,
+      balanceDueDays,
+      manualAccounts: filled,
+    },
   };
 }
 

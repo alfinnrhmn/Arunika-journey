@@ -1,9 +1,17 @@
 ---
-// Ringkasan minimal: satu kartu nyata (pembayaran menunggu verifikasi). KPI lain (reservasi baru, request
-// Private Trip, jadwal hampir penuh) menyusul bersama halamannya. Izin `ringkasan.lihat` dicek di server.
+// Ringkasan: kartu hanya untuk hal yang menuntut tindakan staf (pembayaran menunggu verifikasi, request baru,
+// request siap dibuat booking, revisi diminta, booking menunggu DP). Setiap kartu hanya muncul bila perannya boleh
+// membuka halaman tujuannya. KPI lain (jadwal hampir penuh) menyusul bersama halamannya. Izin `ringkasan.lihat`
+// dicek di server.
 import Dashboard from '../../layouts/Dashboard.astro';
 import Icon from '../../components/dashboard/Icon.astro';
 import { countAwaitingVerification } from '../../features/payments';
+import {
+  countAlmostFullSchedules,
+  balanceWorkload,
+  countAwaitingDeposit,
+  requestWorkload,
+} from '../../features/overview';
 import { guard } from '../../server/auth/guard';
 import { can } from '../../server/auth/permissions';
 import { getDb } from '../../server/db';
@@ -12,7 +20,15 @@ const g = guard(Astro.locals, 'ringkasan.lihat');
 if ('response' in g) return g.response;
 
 const canVerify = can(g.staff.role, 'pembayaran.verifikasi');
-const awaiting = canVerify ? await countAwaitingVerification(getDb()) : 0;
+const canRequests = can(g.staff.role, 'request.kelola');
+const canReservations = can(g.staff.role, 'reservasi.kelola');
+const db = getDb();
+const awaiting = canVerify ? await countAwaitingVerification(db) : 0;
+const work = canRequests ? await requestWorkload(db) : null;
+const awaitingDeposit = canReservations ? await countAwaitingDeposit(db) : 0;
+const balance = canReservations ? await balanceWorkload(db) : null;
+const canSchedules = can(g.staff.role, 'jadwal.kelola');
+const almostFull = canSchedules ? await countAlmostFullSchedules(db) : 0;
 // Kunci tetap dari redirect aktivasi 2FA; nilai query lain tidak dipantulkan.
 const justEnabled2fa = Astro.url.searchParams.get('2fa') === 'aktif';
 const firstName = g.staff.name.trim().split(/\s+/)[0] ?? g.staff.name;
@@ -41,10 +57,86 @@ const firstName = g.staff.name.trim().split(/\s+/)[0] ?? g.staff.name;
         <span class="n">{awaiting > 0 ? 'Buka antrean pembayaran' : 'Antrean kosong'}</span>
       </a>
     )}
+    {work && (
+      <>
+        <a
+          class="d-st"
+          data-tone={work.baru > 0 ? 'warn' : 'good'}
+          href="/dashboard/request?tab=pending_review"
+        >
+          <span class="l">Request baru</span>
+          <span class="v">{work.baru}</span>
+          <span class="n">{work.baru > 0 ? 'Menunggu ditinjau' : 'Tidak ada yang menunggu'}</span>
+        </a>
+        <a
+          class="d-st"
+          data-tone={work.siapBooking > 0 ? 'warn' : 'good'}
+          href="/dashboard/request?tab=disetujui"
+        >
+          <span class="l">Siap dibuat booking</span>
+          <span class="v">{work.siapBooking}</span>
+          <span class="n">
+            {work.siapBooking > 0 ? 'Proposal disetujui pelanggan' : 'Tidak ada yang menunggu'}
+          </span>
+        </a>
+        <a
+          class="d-st"
+          data-tone={work.revisi > 0 ? 'warn' : 'good'}
+          href="/dashboard/request?tab=terkirim"
+        >
+          <span class="l">Revisi diminta</span>
+          <span class="v">{work.revisi}</span>
+          <span class="n">
+            {work.revisi > 0 ? 'Perlu proposal versi baru' : 'Tidak ada yang menunggu'}
+          </span>
+        </a>
+      </>
+    )}
+    {canReservations && (
+      <a class="d-st" data-tone="neutral" href="/dashboard/reservasi?tab=pending_payment">
+        <span class="l">Menunggu DP</span>
+        <span class="v">{awaitingDeposit}</span>
+        <span class="n">Booking belum dibayar atau sedang diperiksa</span>
+      </a>
+    )}
+    {balance && (
+      <>
+        <a
+          class="d-st"
+          data-tone={balance.lewatTempo > 0 ? 'bad' : 'good'}
+          href="/dashboard/reservasi?tab=confirmed"
+        >
+          <span class="l">Pelunasan lewat tempo</span>
+          <span class="v">{balance.lewatTempo}</span>
+          <span class="n">
+            {balance.lewatTempo > 0
+              ? 'Hubungi pemesan atau putuskan tindak lanjut'
+              : 'Tidak ada yang terlambat'}
+          </span>
+        </a>
+        <a class="d-st" data-tone="neutral" href="/dashboard/reservasi?tab=confirmed">
+          <span class="l">Menunggu pelunasan</span>
+          <span class="v">{balance.belumLunas}</span>
+          <span class="n">
+            {balance.menungguVerifikasi > 0
+              ? `${balance.menungguVerifikasi} bukti menunggu verifikasi`
+              : 'Booking Confirmed dengan sisa tagihan'}
+          </span>
+        </a>
+      </>
+    )}
+    {canSchedules && (
+      <a
+        class="d-st"
+        data-tone={almostFull > 0 ? 'warn' : 'good'}
+        href="/dashboard/jadwal?tab=hampir_penuh"
+      >
+        <span class="l">Jadwal hampir penuh</span>
+        <span class="v">{almostFull}</span>
+        <span class="n">
+          {almostFull > 0 ? 'Sisa 5 kursi atau kurang' : 'Tidak ada yang hampir penuh'}
+        </span>
+      </a>
+    )}
   </div>
-
-  <p class="d-help">
-    Kartu lain (reservasi baru, request Private Trip, jadwal hampir penuh) menyusul bersama halaman
-    masing-masing.
-  </p>
 </Dashboard>

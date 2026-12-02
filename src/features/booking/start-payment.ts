@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, sql } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import { writeAudit } from '../../server/audit';
 import type { getDb } from '../../server/db';
 import { nextCode } from '../../server/db/codes';
@@ -6,8 +6,6 @@ import {
   bookingDrafts,
   bookingParticipants,
   bookings,
-  cancellationPolicies,
-  legalDocuments,
   payments,
   tripSchedules,
 } from '../../server/db/schema';
@@ -15,27 +13,13 @@ import { queueEmail } from '../../server/outbox';
 import { formatRupiah } from '../../lib/format';
 import { holdSeats } from '../schedules/quota';
 import { hashToken, newToken } from './draft';
+import { currentLegalVersions, latestCancellationPolicyId } from './legal';
 import { BookingError } from './errors';
 import { bookability, loadSchedule, priceFor, seatsRemaining } from './schedule';
 import { contactSchema, fieldIssues, participantSchema, type ParticipantInput } from './schemas';
 import { getBookingSettings } from './settings';
 
 type Db = ReturnType<typeof getDb>;
-
-/** Versi terbit terbaru tiap dokumen legal; 1 bila belum ada yang terbit (dokumen masih draf di dev). */
-async function currentLegalVersions(tx: Parameters<Parameters<Db['transaction']>[0]>[0]) {
-  const rows = await tx
-    .select({ type: legalDocuments.type, version: sql<number>`max(${legalDocuments.version})` })
-    .from(legalDocuments)
-    .where(eq(legalDocuments.status, 'published'))
-    .groupBy(legalDocuments.type);
-  const v = new Map(rows.map((r) => [r.type, Number(r.version)]));
-  return {
-    terms: v.get('terms') ?? 1,
-    privacy: v.get('privacy') ?? 1,
-    refund: v.get('refund') ?? 1,
-  };
-}
 
 /**
  * Memulai pembayaran (transfer manual): inilah saat kursi DIKUNCI (BK-02), kode ARJ dialokasikan, dan harga
@@ -154,11 +138,7 @@ export async function startPayment(db: Db, token: string, now: Date = new Date()
     const holdExpiresAt = new Date(now.getTime() + settings.holdMinutes * 60_000);
     const accessToken = newToken();
     const legal = await currentLegalVersions(tx);
-    const [policy] = await tx
-      .select({ id: cancellationPolicies.id })
-      .from(cancellationPolicies)
-      .orderBy(desc(cancellationPolicies.version))
-      .limit(1);
+    const cancellationPolicyId = await latestCancellationPolicyId(tx);
 
     const [booking] = await tx
       .insert(bookings)
@@ -179,7 +159,7 @@ export async function startPayment(db: Db, token: string, now: Date = new Date()
         dpAmount: price.dp,
         holdExpiresAt,
         legalAcceptance: { ...legal, acceptedAt: draft.acceptedAt!.toISOString() },
-        cancellationPolicyId: policy?.id ?? null,
+        cancellationPolicyId,
         source: 'web',
         accessTokenHash: hashToken(accessToken),
       })
