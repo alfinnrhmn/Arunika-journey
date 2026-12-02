@@ -1,0 +1,316 @@
+---
+// Catat request Private Trip manual (telepon, WhatsApp, atau datang langsung). Aturannya sama dengan form publik
+// (validasi, kode RQ, audit, email penerimaan); beda: tanpa batas per email, sumber = saluran staf, dan pencatat langsung
+// menjadi PIC. Semua validasi milik features/quotes; halaman membaca form dan menyajikan hasil. Pola Post/Redirect/Get:
+// sukses 303 ke detail dengan kunci tetap; galat 422 dirender ulang dengan isian tetap. Izin `request.kelola` dicek di server.
+import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-jadwal.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import { budgets, durations } from '../../../content/private-request';
+import {
+  MANUAL_CHANNELS,
+  MANUAL_CHANNEL_LABEL,
+  isQuoteError,
+  parseRequestInput,
+  submitQuoteRequest,
+  type ManualChannel,
+} from '../../../features/quotes';
+import { guard } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'request.kelola');
+if ('response' in g) return g.response;
+
+const blank = {
+  saluran: 'telepon',
+  nama: '',
+  email: '',
+  telepon: '',
+  tujuan: '',
+  tanggal: '',
+  fleksibel: '',
+  durasi: '3',
+  dewasa: '2',
+  anak: '0',
+  anggaran: 'belum-tahu',
+  cerita: '',
+};
+let values = { ...blank };
+let issues: Record<string, string> = {};
+let notice: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  const raw: Record<string, string> = {};
+  for (const key of Object.keys(blank)) {
+    const v = form?.get(key);
+    raw[key] = typeof v === 'string' ? v.slice(0, key === 'cerita' ? 2000 : 300) : '';
+  }
+  values = { ...blank, ...raw };
+  const channel = (MANUAL_CHANNELS as readonly string[]).includes(raw.saluran!)
+    ? (raw.saluran as ManualChannel)
+    : null;
+  const num = (s: string) => (/^\d{1,3}$/.test(s.trim()) ? Number(s.trim()) : Number.NaN);
+  if (!channel) issues.saluran = 'Pilih saluran pesanan';
+  if (!raw.telepon!.trim()) issues.telepon = 'Isi nomor WhatsApp pemesan';
+
+  if (channel && !issues.telepon) {
+    try {
+      const input = parseRequestInput({
+        tujuan: raw
+          .tujuan!.split(/[,\n]/)
+          .map((t) => t.trim())
+          .filter(Boolean),
+        tanggal: raw.tanggal,
+        fleksibel: raw.fleksibel === 'ya',
+        durasi: raw.durasi,
+        dewasa: num(raw.dewasa!),
+        anak: num(raw.anak!),
+        anggaran: raw.anggaran,
+        cerita: raw.cerita,
+        nama: raw.nama,
+        email: raw.email,
+        email2: raw.email, // staf mengetik sekali; konfirmasi email hanya untuk form publik
+        telepon: raw.telepon,
+        sumber: '',
+      });
+      const row = await submitQuoteRequest(getDb(), input, {
+        ip: Astro.clientAddress,
+        manual: { actorId: g.staff.id, channel },
+      });
+      return Astro.redirect(`/dashboard/request/${row.id}?hasil=dibuat`, 303);
+    } catch (e) {
+      if (!isQuoteError(e) || e.code !== 'invalid_input') throw e;
+      issues = { ...issues, ...(e.detail.issues as Record<string, string>) };
+    }
+  }
+  Astro.response.status = 422;
+  notice = 'Permintaan belum dicatat. Perbaiki isian yang ditandai merah.';
+}
+const err = (k: string) => issues[k];
+---
+
+<Dashboard
+  title="Catat request manual"
+  crumb={['Request Private Trip', 'Catat manual']}
+  active="request"
+>
+  <a class="r-back" href="/dashboard/request">
+    <Icon name="arrow" size={14} /> Kembali ke Request
+  </a>
+  <div class="d-ph">
+    <div>
+      <h1>Catat request manual</h1>
+      <p>
+        Untuk permintaan Private Trip lewat telepon, WhatsApp, atau datang langsung. Aturannya sama
+        dengan form di website; harga baru ditetapkan lewat proposal.
+      </p>
+    </div>
+  </div>
+
+  {notice && (
+    <div class="d-flash" data-tone="bad" role="alert">
+      <Icon name="alert" size={16} />
+      <span>{notice}</span>
+    </div>
+  )}
+
+  <form class="j-form" method="post" action="/dashboard/request/baru" data-once>
+    <section class="d-pn" aria-labelledby="h-pemesan">
+      <header>
+        <h2 id="h-pemesan">1. Pemesan</h2>
+      </header>
+      <div class="j-sec">
+        <div class="d-fd">
+          <label for="saluran">Saluran</label>
+          <select class="d-in" id="saluran" name="saluran" required>
+            {MANUAL_CHANNELS.map((c) => (
+              <option value={c} selected={c === values.saluran}>
+                {MANUAL_CHANNEL_LABEL[c]}
+              </option>
+            ))}
+          </select>
+          {err('saluran') && <span class="j-err">{err('saluran')}</span>}
+        </div>
+        <div class="d-fd">
+          <label for="nama">Nama pemesan</label>
+          <input
+            class="d-in"
+            id="nama"
+            name="nama"
+            type="text"
+            required
+            maxlength="100"
+            autocomplete="off"
+            value={values.nama}
+            aria-invalid={err('nama') ? 'true' : undefined}
+          />
+          {err('nama') && <span class="j-err">{err('nama')}</span>}
+        </div>
+        <div class="d-fd">
+          <label for="email">Email</label>
+          <input
+            class="d-in"
+            id="email"
+            name="email"
+            type="email"
+            required
+            maxlength="160"
+            autocomplete="off"
+            value={values.email}
+            aria-invalid={err('email') ? 'true' : undefined}
+          />
+          {err('email') ? (
+            <span class="j-err">{err('email')}</span>
+          ) : (
+            <span class="d-help">
+              Email penerimaan dan proposal dikirim ke sini. Ketik dengan teliti.
+            </span>
+          )}
+        </div>
+        <div class="d-fd">
+          <label for="telepon">WhatsApp</label>
+          <input
+            class="d-in"
+            id="telepon"
+            name="telepon"
+            type="text"
+            inputmode="tel"
+            required
+            autocomplete="off"
+            value={values.telepon}
+            aria-invalid={err('telepon') ? 'true' : undefined}
+          />
+          {err('telepon') && <span class="j-err">{err('telepon')}</span>}
+        </div>
+      </div>
+    </section>
+
+    <section class="d-pn" aria-labelledby="h-trip">
+      <header>
+        <h2 id="h-trip">2. Rencana perjalanan</h2>
+      </header>
+      <div class="j-sec">
+        <div class="d-fd wide">
+          <label for="tujuan">Tujuan (pisahkan dengan koma)</label>
+          <input
+            class="d-in"
+            id="tujuan"
+            name="tujuan"
+            type="text"
+            maxlength="300"
+            autocomplete="off"
+            value={values.tujuan}
+            aria-invalid={err('tujuan') ? 'true' : undefined}
+          />
+          {err('tujuan') ? (
+            <span class="j-err">{err('tujuan')}</span>
+          ) : (
+            <span class="d-help">Boleh kosong bila pelanggan belum menentukan.</span>
+          )}
+        </div>
+        <div class="d-fd">
+          <label for="tanggal">Perkiraan tanggal berangkat</label>
+          <input
+            class="d-in"
+            id="tanggal"
+            name="tanggal"
+            type="date"
+            required
+            value={values.tanggal}
+            aria-invalid={err('tanggal') ? 'true' : undefined}
+          />
+          {err('tanggal') && <span class="j-err">{err('tanggal')}</span>}
+        </div>
+        <div class="d-fd">
+          <label for="durasi">Lama perjalanan</label>
+          <select class="d-in" id="durasi" name="durasi" required>
+            {durations.map((d) => (
+              <option value={d.value} selected={d.value === values.durasi}>
+                {d.label}
+              </option>
+            ))}
+          </select>
+          {err('durasi') && <span class="j-err">{err('durasi')}</span>}
+        </div>
+        <div class="d-fd">
+          <label for="anggaran">Anggaran</label>
+          <select class="d-in" id="anggaran" name="anggaran">
+            {budgets.map((b) => (
+              <option value={b.value} selected={b.value === values.anggaran}>
+                {b.label}
+              </option>
+            ))}
+          </select>
+          {err('anggaran') && <span class="j-err">{err('anggaran')}</span>}
+        </div>
+        <div class="d-fd">
+          <label for="dewasa">Dewasa</label>
+          <input
+            class="d-in"
+            id="dewasa"
+            name="dewasa"
+            type="number"
+            min="1"
+            max="20"
+            required
+            value={values.dewasa}
+            aria-invalid={err('peserta') ? 'true' : undefined}
+          />
+        </div>
+        <div class="d-fd">
+          <label for="anak">Anak</label>
+          <input
+            class="d-in"
+            id="anak"
+            name="anak"
+            type="number"
+            min="0"
+            max="20"
+            value={values.anak}
+            aria-invalid={err('peserta') ? 'true' : undefined}
+          />
+          {err('peserta') && <span class="j-err">{err('peserta')}</span>}
+        </div>
+        <div class="d-fd">
+          <label for="fleksibel">Tanggal fleksibel?</label>
+          <select class="d-in" id="fleksibel" name="fleksibel">
+            <option value="" selected={values.fleksibel !== 'ya'}>
+              Tidak
+            </option>
+            <option value="ya" selected={values.fleksibel === 'ya'}>
+              Ya, bisa bergeser
+            </option>
+          </select>
+        </div>
+        <div class="d-fd wide">
+          <label for="cerita">Catatan permintaan pelanggan</label>
+          <textarea
+            class="d-ta"
+            id="cerita"
+            name="cerita"
+            rows="4"
+            maxlength="1500"
+            aria-invalid={err('cerita') ? 'true' : undefined}
+          >{values.cerita}</textarea>
+          {err('cerita') && <span class="j-err">{err('cerita')}</span>}
+        </div>
+      </div>
+    </section>
+
+    <p>
+      <button class="d-bt" data-tone="primary" type="submit">
+        Catat permintaan
+      </button>{' '}
+      <a class="d-bt" href="/dashboard/request">
+        Batal
+      </a>
+    </p>
+  </form>
+</Dashboard>
