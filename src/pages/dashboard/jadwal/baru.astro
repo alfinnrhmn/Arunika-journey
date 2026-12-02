@@ -39,7 +39,9 @@ const blank = {
   status: 'open',
 };
 type Values = typeof blank;
-let values: Values = blank;
+// Tautan dari halaman Paket (?paket=<id>) memilihkan paketnya; hanya id yang ada di daftar yang diterima.
+const preselect = tripList.find((t) => t.id === Astro.url.searchParams.get('paket'))?.id ?? '';
+let values: Values = { ...blank, paket: preselect };
 let issues: Record<string, string> = {};
 let notice: string | null = null;
 

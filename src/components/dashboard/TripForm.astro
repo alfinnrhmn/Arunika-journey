@@ -1,0 +1,432 @@
+---
+// Form Paket Trip (Tambah dan Ubah): jenis (hanya saat tambah), informasi dasar, harga dan kuota, itinerary (satu
+// baris per kegiatan), fasilitas, dan status. Nilai berupa teks yang dikembalikan apa adanya saat galat; galat per
+// kolom dari domain (features/trips/admin.ts) tampil di bawah kolomnya. Baris itinerary kosong cadangan selalu ada,
+// jadi menambah kegiatan cukup dengan mengisinya lalu menyimpan (tanpa JavaScript). Foto, kategori, dan biaya
+// tambahan dari frame belum ada.
+import { LIMITS } from '../../features/trips/admin';
+import type { TripFormValues } from '../../features/trips/form';
+
+interface Props {
+  action: string;
+  /** Nilai field `aksi` untuk halaman yang menangani beberapa aksi (mode ubah: "simpan"). */
+  aksi?: string;
+  /** Mode tambah memperlihatkan pilihan jenis; mode ubah menguncinya. */
+  mode: 'baru' | 'ubah';
+  /** Jenis yang berlaku (mode ubah: dari paket tersimpan). */
+  type: 'open' | 'private';
+  values: TripFormValues;
+  issues?: Record<string, string>;
+  destinations: { id: string; name: string; status: string }[];
+  submit: string;
+  slugWarning?: boolean;
+}
+const {
+  action,
+  aksi,
+  mode,
+  type,
+  values,
+  issues = {},
+  destinations,
+  submit,
+  slugWarning = false,
+} = Astro.props;
+const e = (k: string) => issues[k];
+// Baris cadangan: tiga baris kosong di bawah yang terisi, minimal empat baris, maksimal sesuai batas.
+const filled = values.rows.filter((r) => r.judul || r.isi || r.jam || r.tempat);
+const rows = [
+  ...filled,
+  ...Array.from({ length: Math.max(3, 4 - filled.length) }, () => ({
+    hari: '1',
+    jam: '',
+    tempat: '',
+    judul: '',
+    isi: '',
+  })),
+].slice(0, LIMITS.activities);
+---
+
+<form class="j-form" method="post" action={action} data-once>
+  {aksi && <input type="hidden" name="aksi" value={aksi} />}
+
+  {mode === 'baru' && (
+    <section class="d-pn" aria-labelledby="h-jenis">
+      <header>
+        <h2 id="h-jenis">1. Jenis paket</h2>
+      </header>
+      <div class="j-sec">
+        <div class="d-fd wide">
+          <div class="j-choice" role="radiogroup" aria-labelledby="h-jenis">
+            <label>
+              <input type="radio" name="jenis" value="open" checked={values.jenis !== 'private'} />
+              <span>
+                <b>Open Trip</b>
+                <small>
+                  Jadwal tetap, harga per orang, kuota divalidasi otomatis, DP dibayar lewat
+                  website.
+                </small>
+              </span>
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="jenis"
+                value="private"
+                checked={values.jenis === 'private'}
+              />
+              <span>
+                <b>Private Trip</b>
+                <small>
+                  Tanpa harga otomatis. Pelanggan mengirim kebutuhan, admin menyusun proposal dan
+                  harga final.
+                </small>
+              </span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+  )}
+
+  <section class="d-pn" aria-labelledby="h-dasar">
+    <header>
+      <h2 id="h-dasar">{mode === 'baru' ? '2. ' : ''}Informasi dasar</h2>
+    </header>
+    <div class="j-sec">
+      <div class="d-fd two">
+        <label for="judul">Nama paket</label>
+        <input
+          class="d-in"
+          id="judul"
+          name="judul"
+          type="text"
+          required
+          maxlength={LIMITS.title}
+          value={values.judul}
+          aria-invalid={e('judul') ? 'true' : undefined}
+        />
+        {e('judul') && <span class="j-err">{e('judul')}</span>}
+      </div>
+      <div class="d-fd">
+        <label for="slug">Alamat halaman (slug)</label>
+        <input
+          class="d-in"
+          id="slug"
+          name="slug"
+          type="text"
+          maxlength={LIMITS.slug}
+          placeholder="dibuat dari nama"
+          value={values.slug}
+          aria-invalid={e('slug') ? 'true' : undefined}
+        />
+        {e('slug') ? (
+          <span class="j-err">{e('slug')}</span>
+        ) : (
+          <span class="d-help">
+            /trips/{values.slug || 'slug'}.
+            {slugWarning && ' Mengubahnya setelah terbit memutus tautan lama.'}
+          </span>
+        )}
+      </div>
+      <div class="d-fd">
+        <label for="destinasi">Destinasi</label>
+        <select
+          class="d-in"
+          id="destinasi"
+          name="destinasi"
+          aria-invalid={e('destinasi') ? 'true' : undefined}
+        >
+          <option value="">Belum dipilih</option>
+          {destinations.map((d) => (
+            <option value={d.id} selected={d.id === values.destinasi}>
+              {d.name}
+              {d.status === 'draft' ? ' (draf)' : ''}
+            </option>
+          ))}
+        </select>
+        {e('destinasi') && <span class="j-err">{e('destinasi')}</span>}
+      </div>
+      <div class="d-fd">
+        <label for="hari">Durasi (hari)</label>
+        <input
+          class="d-in"
+          id="hari"
+          name="hari"
+          type="number"
+          min="1"
+          max={LIMITS.maxDays}
+          required
+          value={values.hari}
+          aria-invalid={e('hari') ? 'true' : undefined}
+        />
+        {e('hari') && <span class="j-err">{e('hari')}</span>}
+      </div>
+      <div class="d-fd">
+        <label for="malam">Durasi (malam)</label>
+        <input
+          class="d-in"
+          id="malam"
+          name="malam"
+          type="number"
+          min="0"
+          max={LIMITS.maxDays}
+          required
+          value={values.malam}
+          aria-invalid={e('malam') ? 'true' : undefined}
+        />
+        {e('malam') && <span class="j-err">{e('malam')}</span>}
+      </div>
+      <div class="d-fd wide">
+        <label for="ringkasan">Ringkasan singkat</label>
+        <textarea
+          class="d-ta"
+          id="ringkasan"
+          name="ringkasan"
+          rows="3"
+          maxlength={LIMITS.summary}
+          aria-invalid={e('ringkasan') ? 'true' : undefined}
+        >{values.ringkasan}</textarea>
+        {e('ringkasan') ? (
+          <span class="j-err">{e('ringkasan')}</span>
+        ) : (
+          <span class="d-help">
+            Maksimal {LIMITS.summary} karakter. Tampil di kartu paket dan hasil pencarian.
+          </span>
+        )}
+      </div>
+      <div class="d-fd wide">
+        <label for="titik">Titik kumpul</label>
+        <input
+          class="d-in"
+          id="titik"
+          name="titik"
+          type="text"
+          maxlength={LIMITS.meetingPoint}
+          placeholder="Contoh: Stasiun Malang, pukul 07.00"
+          value={values.titik}
+          aria-invalid={e('titik') ? 'true' : undefined}
+        />
+        {e('titik') ? (
+          <span class="j-err">{e('titik')}</span>
+        ) : (
+          <span class="d-help">
+            Wajib untuk menerbitkan Open Trip; tampil di halaman detail sebelum pembayaran.
+          </span>
+        )}
+      </div>
+    </div>
+  </section>
+
+  <section class="d-pn" aria-labelledby="h-harga">
+    <header>
+      <h2 id="h-harga">{mode === 'baru' ? '3. ' : ''}Harga dan kuota</h2>
+    </header>
+    <div class="j-sec">
+      {type === 'private' && mode === 'ubah' ? (
+        <p class="d-help wide">
+          Private Trip tidak punya harga otomatis: harga final disusun admin lewat proposal.
+        </p>
+      ) : (
+        <>
+          <div class="d-fd two">
+            <label for="harga">Harga per orang (Rp)</label>
+            <input
+              class="d-in"
+              id="harga"
+              name="harga"
+              type="text"
+              inputmode="numeric"
+              value={values.harga}
+              aria-invalid={e('harga') ? 'true' : undefined}
+            />
+            {e('harga') ? (
+              <span class="j-err">{e('harga')}</span>
+            ) : (
+              <span class="d-help">
+                Wajib untuk Open Trip (abaikan untuk Private Trip). Harga sudah termasuk PPN. Jadwal
+                bisa memakai harga khusus.
+              </span>
+            )}
+          </div>
+          <div class="d-fd">
+            <label for="kuota">Kuota bawaan per jadwal</label>
+            <input
+              class="d-in"
+              id="kuota"
+              name="kuota"
+              type="number"
+              min="1"
+              max={LIMITS.maxCapacity}
+              value={values.kuota}
+              aria-invalid={e('kuota') ? 'true' : undefined}
+            />
+            {e('kuota') ? (
+              <span class="j-err">{e('kuota')}</span>
+            ) : (
+              <span class="d-help">Opsional; diubah per jadwal.</span>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  </section>
+
+  <section class="d-pn" aria-labelledby="h-itin">
+    <header>
+      <h2 id="h-itin">{mode === 'baru' ? '4. ' : ''}Itinerary</h2>
+      <span class="d-help">Satu baris per kegiatan; baris kosong dilewati</span>
+    </header>
+    <div class="j-sec">
+      {e('itinerary') && <span class="j-err wide">{e('itinerary')}</span>}
+      {rows.map((r, i) => (
+        <fieldset class="t-row wide">
+          <legend>Kegiatan {i + 1}</legend>
+          <div class="d-fd">
+            <label for={`r-hari-${i}`}>Hari</label>
+            <input
+              class="d-in"
+              id={`r-hari-${i}`}
+              name="r_hari"
+              type="number"
+              min="1"
+              max={LIMITS.maxDays}
+              value={r.hari}
+              aria-invalid={e(`baris-${i + 1}-hari`) ? 'true' : undefined}
+            />
+            {e(`baris-${i + 1}-hari`) && <span class="j-err">{e(`baris-${i + 1}-hari`)}</span>}
+          </div>
+          <div class="d-fd">
+            <label for={`r-jam-${i}`}>Jam</label>
+            <input
+              class="d-in"
+              id={`r-jam-${i}`}
+              name="r_jam"
+              type="text"
+              maxlength={LIMITS.time}
+              placeholder="08.00"
+              value={r.jam}
+              aria-invalid={e(`baris-${i + 1}-jam`) ? 'true' : undefined}
+            />
+            {e(`baris-${i + 1}-jam`) && <span class="j-err">{e(`baris-${i + 1}-jam`)}</span>}
+          </div>
+          <div class="d-fd">
+            <label for={`r-tempat-${i}`}>Tempat</label>
+            <input
+              class="d-in"
+              id={`r-tempat-${i}`}
+              name="r_tempat"
+              type="text"
+              maxlength={LIMITS.place}
+              value={r.tempat}
+              aria-invalid={e(`baris-${i + 1}-tempat`) ? 'true' : undefined}
+            />
+            {e(`baris-${i + 1}-tempat`) && <span class="j-err">{e(`baris-${i + 1}-tempat`)}</span>}
+          </div>
+          <div class="d-fd t-judul">
+            <label for={`r-judul-${i}`}>Judul kegiatan</label>
+            <input
+              class="d-in"
+              id={`r-judul-${i}`}
+              name="r_judul"
+              type="text"
+              maxlength={LIMITS.activityTitle}
+              value={r.judul}
+              aria-invalid={e(`baris-${i + 1}-judul`) ? 'true' : undefined}
+            />
+            {e(`baris-${i + 1}-judul`) && <span class="j-err">{e(`baris-${i + 1}-judul`)}</span>}
+          </div>
+          <div class="d-fd t-isi">
+            <label for={`r-isi-${i}`}>Keterangan</label>
+            <textarea
+              class="d-ta"
+              id={`r-isi-${i}`}
+              name="r_isi"
+              rows="2"
+              maxlength={LIMITS.activityBody}
+              aria-invalid={e(`baris-${i + 1}-isi`) ? 'true' : undefined}
+            >{r.isi}</textarea>
+            {e(`baris-${i + 1}-isi`) && <span class="j-err">{e(`baris-${i + 1}-isi`)}</span>}
+          </div>
+        </fieldset>
+      ))}
+    </div>
+  </section>
+
+  <section class="d-pn" aria-labelledby="h-fasilitas">
+    <header>
+      <h2 id="h-fasilitas">{mode === 'baru' ? '5. ' : ''}Fasilitas dan pengecualian</h2>
+    </header>
+    <div class="j-sec">
+      <div class="d-fd two">
+        <label for="termasuk">Termasuk</label>
+        <textarea
+          class="d-ta"
+          id="termasuk"
+          name="termasuk"
+          rows="6"
+          placeholder={'Satu per baris, mis.\nTransportasi selama trip\nPemandu lokal'}
+          aria-invalid={e('termasuk') ? 'true' : undefined}
+        >{values.termasuk}</textarea>
+        {e('termasuk') && <span class="j-err">{e('termasuk')}</span>}
+      </div>
+      <div class="d-fd">
+        <label for="tidakTermasuk">Tidak termasuk</label>
+        <textarea
+          class="d-ta"
+          id="tidakTermasuk"
+          name="tidakTermasuk"
+          rows="6"
+          placeholder={'Satu per baris, mis.\nTiket pesawat'}
+          aria-invalid={e('tidakTermasuk') ? 'true' : undefined}
+        >{values.tidakTermasuk}</textarea>
+        {e('tidakTermasuk') && <span class="j-err">{e('tidakTermasuk')}</span>}
+      </div>
+      <p class="d-help wide">
+        Maksimal {LIMITS.inclusions} baris per kolom, tiap baris maksimal {LIMITS.inclusion}{' '}
+        karakter.
+      </p>
+    </div>
+  </section>
+
+  <section class="d-pn" aria-labelledby="h-status">
+    <header>
+      <h2 id="h-status">{mode === 'baru' ? '6. ' : ''}Status</h2>
+    </header>
+    <div class="j-sec">
+      <div class="d-fd wide">
+        <span class="d-lb" id="status-lb">
+          Status setelah disimpan
+        </span>
+        <div class="j-choice" role="radiogroup" aria-labelledby="status-lb">
+          <label>
+            <input type="radio" name="status" value="terbit" checked={values.status === 'terbit'} />
+            <span>
+              <b>Terbit</b>
+              <small>
+                Tampil di situs. Wajib: ringkasan, destinasi, minimal satu kegiatan
+                {type === 'open' ? ', titik kumpul' : ''}.
+              </small>
+            </span>
+          </label>
+          <label>
+            <input type="radio" name="status" value="draf" checked={values.status !== 'terbit'} />
+            <span>
+              <b>Draf</b>
+              <small>Hanya terlihat oleh tim, belum tampil di situs.</small>
+            </span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="j-acts">
+    <button class="d-bt" data-tone="primary" type="submit">
+      {submit}
+    </button>
+    <a class="d-bt" data-tone="ghost" href="/dashboard/paket">
+      Batal
+    </a>
+  </div>
+</form>

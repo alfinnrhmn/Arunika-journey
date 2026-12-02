@@ -1,0 +1,243 @@
+---
+// Ubah paket (frame Doop "Dashboard 4" dan "7"). Satu halaman menangani GET dan POST dengan field `aksi` =
+// simpan | hapus. Jenis paket dikunci. Hapus adalah hapus lunak dan ditolak selama paket masih punya jadwal. Panel
+// samping: jadwal mendatang paket ini (tautan ke Jadwal dan Kuota) dan hapus. Gagal validasi: halaman tampil lagi
+// dengan isian pengguna (422). Izin `paket.konten` dicek di server.
+import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-jadwal.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Badge from '../../../components/dashboard/Badge.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import TripForm from '../../../components/dashboard/TripForm.astro';
+import { dateWithDay, tripFlash } from '../../../components/dashboard/lib';
+import {
+  deleteTrip,
+  getTripForEdit,
+  isTripError,
+  listDestinationChoices,
+  parseTripForm,
+  updateTrip,
+} from '../../../features/trips/admin';
+import { readTripForm, tripToFormValues } from '../../../features/trips/form';
+import { SCHEDULE_STATUS_LABEL } from '../../../features/schedules/admin';
+import { guard, isUuid } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'paket.konten');
+if ('response' in g) return g.response;
+
+const id = Astro.params.id ?? '';
+const db = getDb();
+const self = `/dashboard/paket/${id}`;
+
+let submitted: ReturnType<typeof readTripForm> | null = null;
+let issues: Record<string, string> = {};
+let notice: { tone: 'ok' | 'bad'; text: string } | null = null;
+
+if (Astro.request.method === 'POST' && isUuid(id)) {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  const aksi = String(form?.get('aksi') ?? '').slice(0, 12);
+  try {
+    if (aksi === 'hapus') {
+      await deleteTrip(db, { id, actorId: g.staff.id });
+      return Astro.redirect('/dashboard/paket?hasil=dihapus', 303);
+    } else if (aksi === 'simpan') {
+      const current = await getTripForEdit(db, id);
+      if (!current) return Astro.redirect('/dashboard/paket?galat=tidak-ditemukan', 303);
+      submitted = readTripForm(form);
+      // Jenis diambil dari paket tersimpan, bukan dari form.
+      const parsed = parseTripForm(submitted, current.trip.type);
+      if (!parsed.ok) {
+        issues = parsed.issues;
+        Astro.response.status = 422;
+        notice = {
+          tone: 'bad',
+          text: 'Perubahan belum tersimpan. Perbaiki isian yang ditandai merah.',
+        };
+      } else {
+        await updateTrip(db, { id, actorId: g.staff.id, ...parsed.value });
+        return Astro.redirect(`${self}?hasil=tersimpan`, 303);
+      }
+    } else {
+      return Astro.redirect(`${self}?galat=aksi`, 303);
+    }
+  } catch (e) {
+    if (!isTripError(e)) throw e;
+    if (e.code === 'not_found')
+      return Astro.redirect('/dashboard/paket?galat=tidak-ditemukan', 303);
+    if (e.code === 'has_schedules') return Astro.redirect(`${self}?galat=jadwal`, 303);
+    Astro.response.status = 422;
+    if (e.code === 'slug_taken')
+      issues = { slug: 'Alamat halaman sudah dipakai paket lain. Ganti slug-nya.' };
+    else if (e.code === 'invalid_input') issues = (e.detail.issues as Record<string, string>) ?? {};
+    else throw e;
+    notice = {
+      tone: 'bad',
+      text: 'Perubahan belum tersimpan. Perbaiki isian yang ditandai merah.',
+    };
+  }
+}
+
+const found = await getTripForEdit(db, id);
+if (!found) Astro.response.status = 404;
+const t = found?.trip;
+const destinations = await listDestinationChoices(db);
+const flash =
+  notice ?? tripFlash(Astro.url.searchParams.get('hasil'), Astro.url.searchParams.get('galat'));
+const values = submitted ?? (found ? tripToFormValues(found) : null);
+const schedules = found?.schedules ?? [];
+const STATUS_TONE = {
+  draft: 'neutral',
+  open: 'ok',
+  full: 'bad',
+  closed: 'neutral',
+  cancelled: 'warn',
+} as const;
+---
+
+<Dashboard
+  title={t ? `Ubah ${t.title}` : 'Paket tidak ditemukan'}
+  crumb={['Katalog', 'Paket Trip', t ? t.title : 'Tidak ditemukan']}
+  active="paket"
+>
+  <a class="r-back" href="/dashboard/paket">
+    <Icon name="arrow" size={14} /> Kembali ke Paket Trip
+  </a>
+
+  {flash && (
+    <div class="d-flash" data-tone={flash.tone} role={flash.tone === 'bad' ? 'alert' : 'status'}>
+      <Icon name={flash.tone === 'bad' ? 'alert' : 'check'} size={16} />
+      <span>{flash.text}</span>
+    </div>
+  )}
+
+  {!found || !t || !values ? (
+    <section class="d-pn">
+      <div class="d-empty">
+        <b>Paket tidak ditemukan</b>
+        Tautannya mungkin salah, atau paket ini sudah dihapus.{' '}
+        <a class="ac" href="/dashboard/paket">
+          Kembali ke daftar
+        </a>
+      </div>
+    </section>
+  ) : (
+    <>
+      <div>
+        <div class="r-head">
+          <h1>{t.title}</h1>
+          <Badge
+            tone={t.status === 'published' ? 'ok' : 'neutral'}
+            label={t.status === 'published' ? 'Terbit' : 'Draf'}
+          />
+        </div>
+        <p class="r-sub">
+          {t.type === 'open' ? 'Open Trip' : 'Private Trip'} · /trips/{t.slug}
+        </p>
+      </div>
+
+      <div class="d-cols">
+        <div class="d-stack">
+          <TripForm
+            action={self}
+            aksi="simpan"
+            mode="ubah"
+            type={t.type}
+            values={values}
+            issues={issues}
+            destinations={destinations}
+            submit="Simpan perubahan"
+            slugWarning={t.status === 'published'}
+          />
+        </div>
+
+        <div class="d-stack">
+          <section class="d-pn" aria-labelledby="h-jadwal">
+            <header>
+              <h2 id="h-jadwal">Jadwal mendatang</h2>
+              <span class="d-help">{schedules.length} jadwal</span>
+            </header>
+            {t.type === 'private' ? (
+              <div class="d-empty">
+                <b>Tanpa jadwal tetap</b>
+                Private Trip tidak memakai jadwal; tanggal mengikuti permintaan pelanggan.
+              </div>
+            ) : schedules.length === 0 ? (
+              <div class="d-empty">
+                <b>Belum ada jadwal mendatang</b>
+                Tambahkan jadwal agar paket bisa dipesan.
+              </div>
+            ) : (
+              <table class="d-tbl">
+                <caption class="d-sr">Jadwal mendatang paket ini</caption>
+                <tbody>
+                  {schedules.map((s) => (
+                    <tr>
+                      <th scope="row">
+                        <a class="ac" href={`/dashboard/jadwal/${s.id}`}>
+                          {dateWithDay(s.departureDate)}
+                        </a>
+                      </th>
+                      <td class="num">
+                        {s.seatsTaken}/{s.capacity}
+                      </td>
+                      <td>
+                        <Badge
+                          tone={STATUS_TONE[s.status]}
+                          label={SCHEDULE_STATUS_LABEL[s.status]}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {t.type === 'open' && (
+              <div class="j-stack">
+                <a class="d-bt" href={`/dashboard/jadwal/baru?paket=${t.id}`}>
+                  Tambah jadwal
+                </a>
+              </div>
+            )}
+          </section>
+
+          <section class="d-pn" aria-labelledby="h-hapus">
+            <header>
+              <h2 id="h-hapus">Hapus paket</h2>
+            </header>
+            <div class="j-stack">
+              {found.scheduleTotal > 0 ? (
+                <p class="d-help">
+                  Paket ini masih punya {found.scheduleTotal} jadwal (termasuk yang sudah lewat atau
+                  dibatalkan), jadi belum bisa dihapus. Ubah statusnya menjadi Draf bila ingin
+                  menyembunyikannya dari situs.
+                </p>
+              ) : (
+                <form
+                  method="post"
+                  action={self}
+                  data-once
+                  data-confirm={`Hapus paket ${t.title}? Paket tidak tampil lagi di situs dan daftar ini.`}
+                >
+                  <input type="hidden" name="aksi" value="hapus" />
+                  <button class="d-bt" data-tone="danger" type="submit">
+                    Hapus paket
+                  </button>
+                </form>
+              )}
+            </div>
+          </section>
+        </div>
+      </div>
+    </>
+  )}
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>

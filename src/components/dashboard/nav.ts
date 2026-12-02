@@ -72,7 +72,13 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Katalog',
     items: [
-      { key: 'paket', label: 'Paket Trip', icon: 'package', ability: 'paket.konten' },
+      {
+        key: 'paket',
+        label: 'Paket Trip',
+        icon: 'package',
+        href: '/dashboard/paket',
+        ability: 'paket.konten',
+      },
       {
         key: 'destinasi',
         label: 'Destinasi',

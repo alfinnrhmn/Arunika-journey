@@ -364,3 +364,28 @@ export function destinationFlash(result: string | null, error: string | null): F
   if (result && Object.hasOwn(DESTINATION_RESULTS, result)) return DESTINATION_RESULTS[result]!;
   return null;
 }
+
+// ---- Paket Trip ----
+
+const TRIP_RESULTS: Record<string, Flash> = {
+  dibuat: {
+    tone: 'ok',
+    text: 'Paket dibuat. Tambahkan jadwal agar Open Trip bisa dipesan.',
+  },
+  tersimpan: { tone: 'ok', text: 'Perubahan paket tersimpan.' },
+  dihapus: { tone: 'ok', text: 'Paket dihapus.' },
+};
+const TRIP_ERRORS: Record<string, Flash> = {
+  'tidak-ditemukan': { tone: 'bad', text: 'Paket tidak ditemukan atau sudah dihapus.' },
+  jadwal: {
+    tone: 'bad',
+    text: 'Paket masih punya jadwal, jadi belum bisa dihapus. Ubah statusnya menjadi Draf bila ingin menyembunyikannya dari situs.',
+  },
+  aksi: { tone: 'bad', text: 'Aksi tidak dikenal. Tidak ada yang diubah.' },
+};
+/** Kilas balik halaman Paket Trip: kunci tetap dari redirect dipetakan ke teks (nilai query tidak dipantulkan). */
+export function tripFlash(result: string | null, error: string | null): Flash | null {
+  if (error && Object.hasOwn(TRIP_ERRORS, error)) return TRIP_ERRORS[error]!;
+  if (result && Object.hasOwn(TRIP_RESULTS, result)) return TRIP_RESULTS[result]!;
+  return null;
+}
