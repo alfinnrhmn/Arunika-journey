@@ -16,4 +16,5 @@ export * from './housekeeping';
 export * from './cancel';
 export * from './manual';
 export * from './move';
+export * from './edit';
 export * from './cancel-policy';

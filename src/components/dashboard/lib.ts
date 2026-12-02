@@ -142,6 +142,11 @@ const CANCEL_RESULTS: Record<string, Flash> = {
     tone: 'ok',
     text: 'Pembayaran dicatat dan disetujui. Pemesan menerima email konfirmasi.',
   },
+  diubah: {
+    tone: 'ok',
+    text: 'Data pemesan dan peserta disimpan.',
+  },
+  'tak-berubah': { tone: 'ok', text: 'Tidak ada perubahan.' },
   dipindah: {
     tone: 'ok',
     text: 'Jadwal reservasi dipindah. Kursi lama dilepas, kursi baru ditahan, dan pemesan diberi tahu lewat email.',
@@ -255,6 +260,8 @@ export function eventLabel(action: string): string {
       return 'Reservasi manual dibuat';
     case 'payment.recorded':
       return 'Pembayaran dicatat staf';
+    case 'booking.details_updated':
+      return 'Data pemesan atau peserta diubah';
     case 'booking.moved':
       return 'Jadwal dipindah';
     case 'booking.cancelled':
