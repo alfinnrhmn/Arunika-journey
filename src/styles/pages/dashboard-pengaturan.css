@@ -94,6 +94,23 @@
 .s-acc .rm {
   align-self: end;
 }
+.s-tier {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.s-tier[hidden] {
+  display: none;
+}
+.s-tier-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
 .s-acc-note {
   font-size: 12px;
   line-height: 18px;

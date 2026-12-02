@@ -6,6 +6,7 @@ import {
   bookings,
   media,
   payments,
+  refunds,
   tripSchedules,
   trips,
   users,
@@ -319,12 +320,23 @@ export async function getReservation(db: Executor, id: string): Promise<Reservat
   ]);
 
   const paymentIds = pays.map((p) => p.id);
-  const eventScope = paymentIds.length
-    ? or(
-        and(eq(auditLogs.entity, 'booking'), eq(auditLogs.entityId, id)),
-        and(eq(auditLogs.entity, 'payment'), inArray(auditLogs.entityId, paymentIds)),
-      )
-    : and(eq(auditLogs.entity, 'booking'), eq(auditLogs.entityId, id));
+  const refundIds = paymentIds.length
+    ? (
+        await db
+          .select({ id: refunds.id })
+          .from(refunds)
+          .where(inArray(refunds.paymentId, paymentIds))
+      ).map((r) => r.id)
+    : [];
+  const eventScope = or(
+    and(eq(auditLogs.entity, 'booking'), eq(auditLogs.entityId, id)),
+    paymentIds.length
+      ? and(eq(auditLogs.entity, 'payment'), inArray(auditLogs.entityId, paymentIds))
+      : undefined,
+    refundIds.length
+      ? and(eq(auditLogs.entity, 'refund'), inArray(auditLogs.entityId, refundIds))
+      : undefined,
+  );
   const events = await db
     .select({ at: auditLogs.createdAt, action: auditLogs.action, actorName: users.name })
     .from(auditLogs)

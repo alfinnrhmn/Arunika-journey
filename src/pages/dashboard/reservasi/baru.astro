@@ -1,0 +1,454 @@
+---
+// Reservasi manual (telepon, WhatsApp, datang langsung): staf memilih jadwal Open Trip, mengisi pemesan dan peserta, lalu
+// memilih apakah kursi hanya ditahan menunggu pembayaran atau pembayaran (tunai atau transfer) sudah diterima.
+// Harga, DP, dan kuota dihitung server (features/booking/manual.ts); halaman tidak menghitung apa pun. Tautan pembayaran
+// untuk pelanggan tampil SEKALI di respons POST dan tidak disimpan. Izin `reservasi.kelola` dicek di server.
+import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-jadwal.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import { dateWithDay } from '../../../components/dashboard/lib';
+import {
+  MANUAL_METHODS,
+  MANUAL_METHOD_LABEL,
+  NOTE_MAX,
+  attempt,
+  createManualBooking,
+  listBookableSchedules,
+  type ManualMethod,
+} from '../../../features/booking';
+import { formatRupiah } from '../../../lib/format';
+import { guard, isUuid } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'reservasi.kelola');
+if ('response' in g) return g.response;
+
+const db = getDb();
+const blank = {
+  jadwal: '',
+  dewasa: '2',
+  anak: '0',
+  nama: '',
+  email: '',
+  telepon: '',
+  peserta: '',
+  catatan: '',
+  bayar: 'belum',
+  metode: 'cash',
+  nominal: '',
+  catatanBayar: '',
+};
+let values = { ...blank };
+let issues: Record<string, string> = {};
+let notice: string | null = null;
+let created: { code: string; id: string; link: string } | null = null;
+
+if (Astro.request.method === 'POST') {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  const raw: Record<string, string> = {};
+  for (const key of Object.keys(blank)) {
+    const v = form?.get(key);
+    raw[key] = typeof v === 'string' ? v.slice(0, key === 'peserta' ? 2000 : 600) : '';
+  }
+  values = { ...blank, ...raw };
+  const int = (s: string) => (/^\d{1,3}$/.test(s.trim()) ? Number(s.trim()) : NaN);
+  const adults = int(raw.dewasa!);
+  const children = int(raw.anak!);
+  const nominalRaw = raw.nominal!.replace(/[.\s]/g, '');
+  const paying = raw.bayar === 'sudah';
+
+  if (!isUuid(raw.jadwal!)) issues.jadwal = 'Pilih jadwal keberangkatan';
+  if (Number.isNaN(adults)) issues.dewasa = 'Isi jumlah dewasa dengan angka';
+  if (Number.isNaN(children)) issues.anak = 'Isi jumlah anak dengan angka';
+  if (paying && !(MANUAL_METHODS as readonly string[]).includes(raw.metode!)) {
+    issues.metode = 'Pilih metode pembayaran';
+  }
+  if (paying && nominalRaw !== '' && !/^\d{1,12}$/.test(nominalRaw)) {
+    issues.nominal = 'Nominal harus bilangan bulat';
+  }
+
+  if (Object.keys(issues).length === 0) {
+    const result = await attempt(() =>
+      createManualBooking(db, {
+        actorId: g.staff.id,
+        scheduleId: raw.jadwal!,
+        adults,
+        children,
+        contact: { name: raw.nama!, email: raw.email!, phone: raw.telepon! },
+        participantNames: raw.peserta!.split('\n'),
+        notes: raw.catatan,
+        payment: paying
+          ? {
+              method: raw.metode as ManualMethod,
+              amount: nominalRaw === '' ? undefined : Number(nominalRaw),
+              note: raw.catatanBayar,
+            }
+          : null,
+      }),
+    );
+    if (result.ok) {
+      const { booking, accessToken } = result.value;
+      if (!accessToken)
+        return Astro.redirect(`/dashboard/reservasi/${booking.id}?hasil=dibuat`, 303);
+      created = {
+        code: booking.code,
+        id: booking.id,
+        link: `${Astro.url.origin}/pesanan/${booking.code}?t=${accessToken}`,
+      };
+    } else {
+      const e = result.error;
+      Astro.response.status = 422;
+      if (e.code === 'draft_incomplete') {
+        const map: Record<string, string> = {
+          'contact.name': 'nama',
+          'contact.email': 'email',
+          'contact.phone': 'telepon',
+          'party.adults': 'dewasa',
+          'party.children': 'anak',
+          participants: 'peserta',
+          notes: 'catatan',
+        };
+        for (const [k, msg] of Object.entries((e.detail.issues as Record<string, string>) ?? {})) {
+          issues[map[k] ?? 'umum'] = msg;
+        }
+        notice = 'Reservasi belum dibuat. Perbaiki isian yang ditandai merah.';
+      } else if (e.code === 'quota_insufficient') {
+        issues.dewasa = 'Sisa kursi di jadwal ini tidak cukup untuk jumlah peserta';
+        notice =
+          'Reservasi belum dibuat: kursi tidak cukup. Pilih jadwal lain atau kurangi peserta.';
+      } else if (e.code === 'schedule_unavailable' || e.code === 'schedule_not_found') {
+        issues.jadwal = 'Jadwal ini tidak lagi bisa dipesan';
+        notice = 'Reservasi belum dibuat: jadwal tidak tersedia. Pilih jadwal lain.';
+      } else if (e.code === 'payment_invalid') {
+        issues.nominal = e.detail.min
+          ? `Nominal harus antara ${formatRupiah(Number(e.detail.min))} (DP) dan ${formatRupiah(Number(e.detail.max))} (total)`
+          : e.message;
+        notice = 'Reservasi belum dibuat. Periksa nominal pembayaran.';
+      } else {
+        notice = 'Reservasi belum dibuat karena statusnya berubah. Coba lagi.';
+      }
+    }
+  } else {
+    Astro.response.status = 422;
+    notice = 'Reservasi belum dibuat. Perbaiki isian yang ditandai merah.';
+  }
+}
+
+const schedules = await listBookableSchedules(db);
+const err = (k: string) => issues[k];
+---
+
+<Dashboard title="Reservasi manual" crumb={['Reservasi', 'Reservasi manual']} active="reservasi">
+  <a class="r-back" href="/dashboard/reservasi">
+    <Icon name="arrow" size={14} /> Kembali ke Reservasi
+  </a>
+  <div class="d-ph">
+    <div>
+      <h1>Reservasi manual</h1>
+      <p>
+        Untuk pemesanan lewat telepon, WhatsApp, atau datang langsung. Harga dan DP dihitung sistem
+        seperti pemesanan di website.
+      </p>
+    </div>
+  </div>
+
+  {notice && (
+    <div class="d-flash" data-tone="bad" role="alert">
+      <Icon name="alert" size={16} />
+      <span>{notice}</span>
+    </div>
+  )}
+
+  {created && (
+    <section class="d-pn" aria-labelledby="h-dibuat">
+      <header>
+        <h2 id="h-dibuat">Reservasi {created.code} dibuat</h2>
+        <span class="d-help">Tautan tampil sekali saja</span>
+      </header>
+      <div class="j-stack">
+        <p class="d-help">
+          Kursi ditahan sampai batas pembayaran. Pemesan menerima email tagihan; kirim juga tautan
+          di bawah agar ia bisa membuka halaman pesanan dan mengunggah bukti transfer. Tautan ini
+          tidak disimpan di sini: setelah halaman ditutup, pelanggan memakai Cek Status (kode dan
+          email), atau Anda mencatat pembayarannya dari detail reservasi.
+        </p>
+        <input
+          class="d-in u-linkbox"
+          type="text"
+          readonly
+          value={created.link}
+          aria-label="Tautan pesanan"
+        />
+        <p>
+          <a class="d-bt" data-tone="primary" href={`/dashboard/reservasi/${created.id}`}>
+            Buka reservasi
+          </a>{' '}
+          <a class="d-bt" href="/dashboard/reservasi/baru">
+            Buat reservasi lain
+          </a>
+        </p>
+      </div>
+    </section>
+  )}
+
+  {!created &&
+    (schedules.length === 0 ? (
+      <section class="d-pn">
+        <div class="d-empty">
+          <b>Belum ada jadwal yang bisa dipesan</b>
+          Jadwal harus terbuka, mendatang, dan masih punya kursi.
+        </div>
+      </section>
+    ) : (
+      <form class="j-form" method="post" action="/dashboard/reservasi/baru" data-once>
+        <section class="d-pn" aria-labelledby="h-jadwal">
+          <header>
+            <h2 id="h-jadwal">1. Jadwal dan jumlah peserta</h2>
+          </header>
+          <div class="j-sec">
+            <div class="d-fd wide">
+              <label for="jadwal">Jadwal</label>
+              <select
+                class="d-in"
+                id="jadwal"
+                name="jadwal"
+                required
+                aria-invalid={err('jadwal') ? 'true' : undefined}
+              >
+                <option value="">Pilih jadwal</option>
+                {schedules.map((s) => (
+                  <option value={s.id} selected={s.id === values.jadwal}>
+                    {s.title} · {dateWithDay(s.departureDate)} · sisa {s.left} kursi
+                    {s.unit != null ? ` · ${formatRupiah(s.unit)}/orang` : ''}
+                  </option>
+                ))}
+              </select>
+              {err('jadwal') && <span class="j-err">{err('jadwal')}</span>}
+            </div>
+            <div class="d-fd">
+              <label for="dewasa">Dewasa</label>
+              <input
+                class="d-in"
+                id="dewasa"
+                name="dewasa"
+                type="number"
+                min="1"
+                max="50"
+                required
+                value={values.dewasa}
+                aria-invalid={err('dewasa') ? 'true' : undefined}
+              />
+              {err('dewasa') && <span class="j-err">{err('dewasa')}</span>}
+            </div>
+            <div class="d-fd">
+              <label for="anak">Anak</label>
+              <input
+                class="d-in"
+                id="anak"
+                name="anak"
+                type="number"
+                min="0"
+                max="50"
+                value={values.anak}
+                aria-invalid={err('anak') ? 'true' : undefined}
+              />
+              {err('anak') && <span class="j-err">{err('anak')}</span>}
+            </div>
+          </div>
+        </section>
+
+        <section class="d-pn" aria-labelledby="h-pemesan">
+          <header>
+            <h2 id="h-pemesan">2. Pemesan dan peserta</h2>
+          </header>
+          <div class="j-sec">
+            <div class="d-fd">
+              <label for="nama">Nama pemesan</label>
+              <input
+                class="d-in"
+                id="nama"
+                name="nama"
+                type="text"
+                required
+                maxlength="100"
+                autocomplete="off"
+                value={values.nama}
+                aria-invalid={err('nama') ? 'true' : undefined}
+              />
+              {err('nama') && <span class="j-err">{err('nama')}</span>}
+            </div>
+            <div class="d-fd">
+              <label for="email">Email</label>
+              <input
+                class="d-in"
+                id="email"
+                name="email"
+                type="email"
+                required
+                maxlength="254"
+                autocomplete="off"
+                value={values.email}
+                aria-invalid={err('email') ? 'true' : undefined}
+              />
+              {err('email') && <span class="j-err">{err('email')}</span>}
+            </div>
+            <div class="d-fd">
+              <label for="telepon">WhatsApp</label>
+              <input
+                class="d-in"
+                id="telepon"
+                name="telepon"
+                type="text"
+                inputmode="tel"
+                required
+                autocomplete="off"
+                value={values.telepon}
+                aria-invalid={err('telepon') ? 'true' : undefined}
+              />
+              {err('telepon') && <span class="j-err">{err('telepon')}</span>}
+            </div>
+            <div class="d-fd wide">
+              <label for="peserta">Nama peserta (opsional, satu per baris)</label>
+              <textarea
+                class="d-ta"
+                id="peserta"
+                name="peserta"
+                rows="4"
+                maxlength="2000"
+                aria-invalid={err('peserta') ? 'true' : undefined}
+              >{values.peserta}</textarea>
+              {err('peserta') ? (
+                <span class="j-err">{err('peserta')}</span>
+              ) : (
+                <span class="d-help">
+                  Dewasa dulu, lalu anak. Kosongkan bila belum ada; pemesan dicatat sebagai peserta
+                  pertama.
+                </span>
+              )}
+            </div>
+            <div class="d-fd wide">
+              <label for="catatan">Catatan internal (opsional)</label>
+              <textarea
+                class="d-ta"
+                id="catatan"
+                name="catatan"
+                rows="2"
+                maxlength="500"
+                aria-invalid={err('catatan') ? 'true' : undefined}
+              >{values.catatan}</textarea>
+              {err('catatan') && <span class="j-err">{err('catatan')}</span>}
+            </div>
+          </div>
+        </section>
+
+        <section class="d-pn" aria-labelledby="h-bayar">
+          <header>
+            <h2 id="h-bayar">3. Pembayaran</h2>
+          </header>
+          <div class="j-sec">
+            <div class="d-fd wide">
+              <span class="d-lb" id="bayar-lb">
+                Status pembayaran
+              </span>
+              <div class="j-choice" role="radiogroup" aria-labelledby="bayar-lb">
+                <label>
+                  <input
+                    type="radio"
+                    name="bayar"
+                    value="belum"
+                    checked={values.bayar !== 'sudah'}
+                  />
+                  <span>
+                    <b>Belum bayar</b>
+                    <small>Tahan kursi dan kirim tagihan DP ke pemesan</small>
+                  </span>
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="bayar"
+                    value="sudah"
+                    checked={values.bayar === 'sudah'}
+                  />
+                  <span>
+                    <b>Sudah bayar</b>
+                    <small>
+                      Catat pembayaran yang sudah diterima; reservasi langsung Confirmed
+                    </small>
+                  </span>
+                </label>
+              </div>
+            </div>
+            <div class="d-fd">
+              <label for="metode">Metode (bila sudah bayar)</label>
+              <select
+                class="d-in"
+                id="metode"
+                name="metode"
+                aria-invalid={err('metode') ? 'true' : undefined}
+              >
+                {MANUAL_METHODS.map((m) => (
+                  <option value={m} selected={m === values.metode}>
+                    {MANUAL_METHOD_LABEL[m]}
+                  </option>
+                ))}
+              </select>
+              {err('metode') && <span class="j-err">{err('metode')}</span>}
+            </div>
+            <div class="d-fd">
+              <label for="nominal">Nominal diterima (Rp)</label>
+              <input
+                class="d-in"
+                id="nominal"
+                name="nominal"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                value={values.nominal}
+                aria-invalid={err('nominal') ? 'true' : undefined}
+              />
+              {err('nominal') ? (
+                <span class="j-err">{err('nominal')}</span>
+              ) : (
+                <span class="d-help">Kosongkan untuk tepat sebesar DP. Boleh sampai total.</span>
+              )}
+            </div>
+            <div class="d-fd wide">
+              <label for="catatanBayar">Catatan pembayaran (opsional)</label>
+              <input
+                class="d-in"
+                id="catatanBayar"
+                name="catatanBayar"
+                type="text"
+                maxlength={NOTE_MAX}
+                value={values.catatanBayar}
+                placeholder="Mis. diterima tunai di kantor, tanda terima No. 12"
+              />
+              <span class="d-help">
+                Tercatat di log audit. Jangan menulis nomor rekening lengkap.
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <div class="j-actions">
+          <button class="d-bt" data-tone="primary" type="submit">
+            Buat reservasi
+          </button>
+          <a class="d-bt" href="/dashboard/reservasi">
+            Batal
+          </a>
+        </div>
+      </form>
+    ))}
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>

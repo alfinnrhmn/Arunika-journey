@@ -36,6 +36,21 @@ describe('renderEmail', () => {
       jumlah: 'Rp 1.400.000',
       total: 'Rp 2.000.000',
     },
+    booking_cancelled: {
+      kode_booking: 'ARJ-2611-0003',
+      nama: 'Budi',
+      oleh: 'tim',
+      alasan: 'Jadwal dibatalkan karena cuaca',
+      refund: 'Rp 1.000.000',
+    },
+    cancel_request_declined: {
+      kode_booking: 'ARJ-2611-0003',
+      nama: 'Budi',
+      alasan: 'Sudah lewat batas',
+    },
+    refund_approved: { kode_booking: 'ARJ-2611-0003', nama: 'Budi', jumlah: 'Rp 1.000.000' },
+    refund_rejected: { kode_booking: 'ARJ-2611-0003', nama: 'Budi', alasan: 'Di luar kebijakan' },
+    refund_processed: { kode_booking: 'ARJ-2611-0003', nama: 'Budi', jumlah: 'Rp 1.000.000' },
     balance_reminder: {
       kode_booking: 'ARJ-2611-0003',
       nama: 'Budi',

@@ -38,7 +38,16 @@ export async function approvePayment(
   input: { paymentId: string; actorId: string },
   now: Date = new Date(),
 ) {
-  return db.transaction(async (tx) => {
+  return db.transaction((tx) => approvePaymentWithin(tx, input, now));
+}
+
+/** Isi `approvePayment` di dalam transaksi pemanggil (dipakai juga oleh pencatatan pembayaran manual oleh staf). */
+export async function approvePaymentWithin(
+  tx: Executor,
+  input: { paymentId: string; actorId: string },
+  now: Date = new Date(),
+) {
+  {
     const [payment] = await tx
       .select()
       .from(payments)
@@ -149,7 +158,7 @@ export async function approvePayment(
       });
     }
     return { booking: updated!, status: next };
-  });
+  }
 }
 
 /**
