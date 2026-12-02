@@ -24,7 +24,13 @@ import {
   whatsappLink,
 } from '../../../components/dashboard/lib';
 import { BOOKING_STATUS_LABEL, getReservation } from '../../../features/reservations/queries';
-import { cancellationQuote, REASON_MAX } from '../../../features/booking';
+import {
+  MANUAL_METHODS,
+  MANUAL_METHOD_LABEL,
+  NOTE_MAX,
+  cancellationQuote,
+  REASON_MAX,
+} from '../../../features/booking';
 import { refundsOfBooking } from '../../../features/refunds';
 import { formatDuration, formatRupiah } from '../../../lib/format';
 import { guard } from '../../../server/auth/guard';
@@ -49,6 +55,14 @@ const wa = b ? whatsappLink(b.contactPhone) : null;
 const cancellable = !!b && ['pending_payment', 'confirmed', 'needs_attention'].includes(b.status);
 const quote = b && cancellable ? await cancellationQuote(db, b, now) : null;
 const refundInfo = b ? await refundsOfBooking(db, b.id) : null;
+// Pencatatan pembayaran manual: DP untuk booking yang menunggu bayar, pelunasan untuk Confirmed yang masih berutang.
+const recordDp = !!b && b.status === 'pending_payment' && !awaiting;
+const recordBalance =
+  !!b &&
+  b.status === 'confirmed' &&
+  (b.balanceStatus === 'due' || b.balanceStatus === 'overdue') &&
+  !awaiting;
+const recordDefault = recordDp && b ? b.dpAmount : (detail?.remainingAmount ?? 0);
 const selfPath = b ? `/dashboard/reservasi/${b.id}` : '';
 const holding = !!b && ['pending_payment', 'confirmed', 'completed'].includes(b.status);
 
@@ -154,7 +168,10 @@ if (detail && b) {
               </div>
               <div class="d-rw">
                 <dt>Dibuat</dt>
-                <dd>{stamp(b.createdAt, true)} WIB</dd>
+                <dd>
+                  {stamp(b.createdAt, true)} WIB
+                  {b.source === 'manual' && <small>Reservasi manual oleh staf</small>}
+                </dd>
               </div>
             </dl>
             {schedule && (
@@ -379,6 +396,58 @@ if (detail && b) {
                   Buka antrean verifikasi
                 </a>
               </div>
+            )}
+            {(recordDp || recordBalance) && (
+              <details class="r-cancel">
+                <summary class="d-bt" data-tone="primary">
+                  Catat pembayaran diterima
+                </summary>
+                <form method="post" action={`${selfPath}/catat-bayar`} data-once>
+                  <div class="d-fd">
+                    <label for="metode-bayar">Metode</label>
+                    <select class="d-in" id="metode-bayar" name="metode">
+                      {MANUAL_METHODS.map((m) => (
+                        <option value={m}>{MANUAL_METHOD_LABEL[m]}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div class="d-fd">
+                    <label for="nominal-bayar">
+                      {recordDp ? 'Nominal DP diterima (Rp)' : 'Nominal pelunasan (Rp)'}
+                    </label>
+                    <input
+                      class="d-in"
+                      id="nominal-bayar"
+                      name="nominal"
+                      type="text"
+                      inputmode="numeric"
+                      autocomplete="off"
+                      required
+                      value={String(recordDefault)}
+                      readonly={recordBalance}
+                    />
+                    <span class="d-help">
+                      {recordDp
+                        ? `Antara DP ${formatRupiah(b.dpAmount)} dan total ${formatRupiah(b.totalAmount)}.`
+                        : 'Harus sama dengan sisa tagihan; booking menjadi lunas.'}
+                    </span>
+                  </div>
+                  <div class="d-fd">
+                    <label for="catatan-bayar">Catatan (opsional)</label>
+                    <input
+                      class="d-in"
+                      id="catatan-bayar"
+                      name="catatan"
+                      type="text"
+                      maxlength={NOTE_MAX}
+                      placeholder="Mis. diterima tunai di kantor"
+                    />
+                  </div>
+                  <button class="d-bt" data-tone="primary" type="submit">
+                    Catat dan setujui pembayaran
+                  </button>
+                </form>
+              </details>
             )}
             {b.cancelRequestedAt && b.status === 'confirmed' && (
               <div class="r-req" role="status">
