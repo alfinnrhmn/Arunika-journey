@@ -342,3 +342,19 @@ input[type='month'].r-in {
   margin-left: 20px;
   margin-right: 20px;
 }
+
+/* Satu peserta pada form ubah data: nama dan kebutuhan khusus berpasangan dalam satu baris. */
+.j-sec .r-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.j-sec .r-pair > .d-fd {
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .j-sec .r-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

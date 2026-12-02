@@ -1,0 +1,262 @@
+---
+// Ubah data pemesan dan peserta oleh staf (memperbaiki salah ketik, bukan mengubah pesanan). Jumlah peserta, harga, dan
+// jadwal tidak bisa diubah di sini. Validasi dan penyimpanan milik features/booking/edit.ts; halaman ini membaca form,
+// memanggilnya, dan menyajikan hasil. Pola Post/Redirect/Get: sukses 303 ke detail dengan kunci tetap; galat 422 dirender
+// ulang dengan isian tetap. Izin `reservasi.kelola` dicek di server.
+import '../../../../styles/pages/dashboard-reservasi.css';
+import '../../../../styles/pages/dashboard-jadwal.css';
+import Dashboard from '../../../../layouts/Dashboard.astro';
+import Icon from '../../../../components/dashboard/Icon.astro';
+import {
+  STAFF_EDITABLE_STATUSES,
+  attempt,
+  updateBookingDetails,
+} from '../../../../features/booking';
+import { loadParticipantRows } from '../../../../features/booking/private-participants';
+import { getReservation } from '../../../../features/reservations/queries';
+import { guard, isUuid } from '../../../../server/auth/guard';
+import { getDb } from '../../../../server/db';
+
+const g = guard(Astro.locals, 'reservasi.kelola');
+if ('response' in g) return g.response;
+
+const id = Astro.params.id ?? '';
+const db = getDb();
+const detail = isUuid(id) ? await getReservation(db, id) : null;
+const b = detail?.booking;
+if (!b) {
+  Astro.response.status = 404;
+}
+const editable = !!b && (STAFF_EDITABLE_STATUSES as readonly string[]).includes(b.status);
+
+type Row = { name: string; needs: string };
+let values = {
+  nama: b?.contactName ?? '',
+  email: b?.contactEmail ?? '',
+  telepon: b?.contactPhone ?? '',
+};
+let rows: Row[] = [];
+if (b) {
+  const saved = await loadParticipantRows(db, b.id);
+  rows = Array.from({ length: b.seatCount }, (_, i) => ({
+    name: saved.get(i)?.fullName ?? '',
+    needs: saved.get(i)?.specialNeeds ?? '',
+  }));
+}
+let issues: Record<string, string> = {};
+let notice: string | null = null;
+
+if (b && editable && Astro.request.method === 'POST') {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  const text = (k: string, max: number) => {
+    const v = form?.get(k);
+    return typeof v === 'string' ? v.slice(0, max) : '';
+  };
+  values = { nama: text('nama', 200), email: text('email', 300), telepon: text('telepon', 60) };
+  rows = Array.from({ length: b.seatCount }, (_, i) => ({
+    name: text(`peserta-${i}`, 200),
+    needs: text(`kebutuhan-${i}`, 400),
+  }));
+  const result = await attempt(() =>
+    updateBookingDetails(db, {
+      bookingId: b.id,
+      actorId: g.staff.id,
+      contact: { name: values.nama, email: values.email, phone: values.telepon },
+      participants: rows.map((r) => ({ fullName: r.name, specialNeeds: r.needs })),
+    }),
+  );
+  if (result.ok) {
+    return Astro.redirect(
+      `/dashboard/reservasi/${b.id}?hasil=${result.value.changed.length > 0 ? 'diubah' : 'tak-berubah'}`,
+      303,
+    );
+  }
+  const e = result.error;
+  Astro.response.status = 422;
+  if (e.code === 'draft_incomplete') {
+    const map: Record<string, string> = {
+      'contact.name': 'nama',
+      'contact.email': 'email',
+      'contact.phone': 'telepon',
+    };
+    for (const [k, msg] of Object.entries((e.detail.issues as Record<string, string>) ?? {})) {
+      const m = /^(\d+)\.(fullName|specialNeeds)$/.exec(k);
+      if (m) issues[`${m[2] === 'fullName' ? 'peserta' : 'kebutuhan'}-${m[1]}`] = msg;
+      else issues[map[k] ?? 'umum'] = msg;
+    }
+    notice = 'Data belum disimpan. Perbaiki isian yang ditandai merah.';
+  } else {
+    notice = 'Data tidak disimpan karena status reservasi sudah berubah.';
+  }
+}
+const err = (k: string) => issues[k];
+const selfPath = b ? `/dashboard/reservasi/${b.id}` : '/dashboard/reservasi';
+---
+
+<Dashboard
+  title="Ubah data reservasi"
+  crumb={['Reservasi', b?.code ?? 'Tidak ditemukan', 'Ubah data']}
+  active="reservasi"
+>
+  <a class="r-back" href={selfPath}>
+    <Icon name="arrow" size={14} /> Kembali ke detail reservasi
+  </a>
+
+  {!b ? (
+    <section class="d-pn">
+      <div class="d-empty">
+        <b>Reservasi tidak ditemukan</b>
+        Tautan salah atau reservasi sudah dihapus.
+      </div>
+    </section>
+  ) : !editable ? (
+    <section class="d-pn">
+      <div class="d-empty">
+        <b>Data reservasi ini tidak bisa diubah lagi</b>
+        Hanya reservasi yang menunggu bayar, Confirmed, atau perlu perhatian yang bisa diubah.
+      </div>
+    </section>
+  ) : (
+    <>
+      <div class="d-ph">
+        <div>
+          <h1>Ubah data {b.code}</h1>
+          <p>
+            Untuk memperbaiki salah ketik. Jumlah peserta, harga, dan jadwal tidak berubah di sini
+            (untuk jadwal, pakai Pindahkan jadwal).
+          </p>
+        </div>
+      </div>
+
+      {notice && (
+        <div class="d-flash" data-tone="bad" role="alert">
+          <Icon name="alert" size={16} />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      <form class="j-form" method="post" action={`${selfPath}/ubah`} data-once>
+        <section class="d-pn" aria-labelledby="h-pemesan">
+          <header>
+            <h2 id="h-pemesan">Pemesan</h2>
+          </header>
+          <div class="j-sec">
+            <div class="d-fd">
+              <label for="nama">Nama pemesan</label>
+              <input
+                class="d-in"
+                id="nama"
+                name="nama"
+                type="text"
+                required
+                maxlength="100"
+                autocomplete="off"
+                value={values.nama}
+                aria-invalid={err('nama') ? 'true' : undefined}
+              />
+              {err('nama') && <span class="j-err">{err('nama')}</span>}
+            </div>
+            <div class="d-fd">
+              <label for="email">Email</label>
+              <input
+                class="d-in"
+                id="email"
+                name="email"
+                type="email"
+                required
+                maxlength="254"
+                autocomplete="off"
+                value={values.email}
+                aria-invalid={err('email') ? 'true' : undefined}
+              />
+              {err('email') ? (
+                <span class="j-err">{err('email')}</span>
+              ) : (
+                <span class="d-help">
+                  Dipakai untuk Cek Status dan email berikutnya. Email yang sudah terkirim tidak
+                  ikut berubah.
+                </span>
+              )}
+            </div>
+            <div class="d-fd">
+              <label for="telepon">WhatsApp</label>
+              <input
+                class="d-in"
+                id="telepon"
+                name="telepon"
+                type="text"
+                inputmode="tel"
+                required
+                autocomplete="off"
+                value={values.telepon}
+                aria-invalid={err('telepon') ? 'true' : undefined}
+              />
+              {err('telepon') && <span class="j-err">{err('telepon')}</span>}
+            </div>
+          </div>
+        </section>
+
+        <section class="d-pn" aria-labelledby="h-peserta">
+          <header>
+            <h2 id="h-peserta">Peserta</h2>
+            <span class="d-help">{b.seatCount} kursi</span>
+          </header>
+          <div class="j-sec">
+            {rows.map((r, i) => (
+              <div class="d-fd wide r-pair">
+                <div class="d-fd">
+                  <label for={`peserta-${i}`}>
+                    Peserta {i + 1} ({i < b.adults ? 'dewasa' : 'anak'})
+                  </label>
+                  <input
+                    class="d-in"
+                    id={`peserta-${i}`}
+                    name={`peserta-${i}`}
+                    type="text"
+                    maxlength="100"
+                    autocomplete="off"
+                    value={r.name}
+                    aria-invalid={err(`peserta-${i}`) ? 'true' : undefined}
+                  />
+                  {err(`peserta-${i}`) && <span class="j-err">{err(`peserta-${i}`)}</span>}
+                </div>
+                <div class="d-fd">
+                  <label for={`kebutuhan-${i}`}>Kebutuhan khusus (opsional)</label>
+                  <input
+                    class="d-in"
+                    id={`kebutuhan-${i}`}
+                    name={`kebutuhan-${i}`}
+                    type="text"
+                    maxlength="300"
+                    autocomplete="off"
+                    value={r.needs}
+                    aria-invalid={err(`kebutuhan-${i}`) ? 'true' : undefined}
+                  />
+                  {err(`kebutuhan-${i}`) && <span class="j-err">{err(`kebutuhan-${i}`)}</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+          <p class="d-note">
+            Nama boleh dikosongkan bila belum ada. Jenis peserta (dewasa dulu, lalu anak) ditentukan
+            sistem dari urutan baris.
+          </p>
+        </section>
+
+        <p>
+          <button class="d-bt" data-tone="primary" type="submit">
+            Simpan perubahan
+          </button>{' '}
+          <a class="d-bt" href={selfPath}>
+            Batal
+          </a>
+        </p>
+      </form>
+    </>
+  )}
+</Dashboard>

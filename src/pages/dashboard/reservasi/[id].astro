@@ -30,6 +30,7 @@ import {
   NOTE_MAX,
   cancellationQuote,
   listMovableSchedules,
+  STAFF_EDITABLE_STATUSES,
   REASON_MAX,
 } from '../../../features/booking';
 import { refundsOfBooking } from '../../../features/refunds';
@@ -73,6 +74,7 @@ const movable =
   !b.cancelRequestedAt &&
   !awaiting;
 const targets = movable && b ? await listMovableSchedules(db, b, now) : [];
+const editable = !!b && (STAFF_EDITABLE_STATUSES as readonly string[]).includes(b.status);
 const selfPath = b ? `/dashboard/reservasi/${b.id}` : '';
 const holding = !!b && ['pending_payment', 'confirmed', 'completed'].includes(b.status);
 
@@ -499,6 +501,11 @@ if (detail && b) {
                   Buka Refund
                 </a>
               </p>
+            )}
+            {editable && (
+              <a class="d-bt" href={`${selfPath}/ubah`}>
+                Ubah data pemesan dan peserta
+              </a>
             )}
             {movable && (
               <details class="r-cancel">
