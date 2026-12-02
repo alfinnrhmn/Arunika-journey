@@ -53,6 +53,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'payment.approved': 'Memverifikasi pembayaran',
   'payment.rejected': 'Menolak pembayaran',
   'quote_request.submitted': 'Menerima request',
+  'quote_request.created_manual': 'Mencatat request manual',
   'quote_request.claimed': 'Mengambil request',
   'quote_request.released': 'Melepas request',
   'quote_request.work_started': 'Mulai menyusun proposal',

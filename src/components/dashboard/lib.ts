@@ -344,6 +344,10 @@ export function requestTone(status: string): BookingTone {
 }
 
 const REQUEST_RESULTS: Record<string, Flash> = {
+  dibuat: {
+    tone: 'ok',
+    text: 'Permintaan dicatat. Anda menjadi PIC dan pemesan menerima email penerimaan.',
+  },
   ambil: { tone: 'ok', text: 'Anda sekarang PIC permintaan ini.' },
   lepas: { tone: 'ok', text: 'PIC dilepas. Permintaan kembali tanpa PIC.' },
   mulai: {
