@@ -70,7 +70,11 @@ const price = {
     <HFPriceSummary
       price={price}
       lineMode={view.type === 'private' ? 'label' : 'peserta'}
-      balanceNote="dilunasi sesuai jadwal pelunasan [diisi klien]."
+      balanceNote={
+        view.balanceDueDate
+          ? `dilunasi paling lambat ${formatDateShort(view.balanceDueDate)}.`
+          : 'dilunasi sesuai batas pelunasan dari tim.'
+      }
     />
   </aside>
   <p class="bs-ppn">Harga sudah termasuk PPN</p>

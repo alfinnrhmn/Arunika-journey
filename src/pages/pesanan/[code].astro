@@ -59,6 +59,7 @@ const lapsed = !!view.holdExpiresAt && view.holdExpiresAt <= now;
 const params = Astro.url.searchParams;
 const errorText = proofErrorText(params.get('galat'));
 const justSent = params.get('bukti') === 'ok';
+const balanceSent = params.get('bukti') === 'pelunasan';
 // Private Trip: daftar peserta diisi pelanggan di halaman ini selama booking masih menunggu pembayaran atau confirmed.
 const showParticipants =
   view.type === 'private' && (EDITABLE_STATUSES as readonly string[]).includes(view.status);
@@ -89,7 +90,10 @@ else if (view.status === 'cancelled') kind = 'cancelled';
 else if (view.status === 'refunded') kind = 'refunded';
 else kind = 'attention';
 
-const settings = kind === 'pending' ? await getBookingSettings(db) : null;
+// Rekening dibaca untuk tagihan DP dan untuk pelunasan (Confirmed dengan sisa tagihan).
+const owesBalance =
+  kind === 'confirmed' && (view.balanceStatus === 'due' || view.balanceStatus === 'overdue');
+const settings = kind === 'pending' || owesBalance ? await getBookingSettings(db) : null;
 const rejected = paymentStatus === 'rejected';
 
 const shells: Record<Kind, ShellInfo> = {
@@ -188,7 +192,7 @@ const shell = shells[kind];
   view={view}
   trip={trip}
   notice={
-    justSent && kind === 'verifying'
+    (justSent && kind === 'verifying') || (balanceSent && kind === 'confirmed')
       ? 'Bukti transfer berhasil dikirim. Terima kasih, tim kami akan memeriksanya.'
       : null
   }
@@ -197,7 +201,9 @@ const shell = shells[kind];
     <PendingView view={view} accounts={settings.manualAccounts} error={errorText} lapsed={lapsed} />
   )}
   {kind === 'verifying' && <VerifyingView view={view} error={errorText} canReplace={!lapsed} />}
-  {(kind === 'confirmed' || kind === 'completed') && <ConfirmedView view={view} />}
+  {(kind === 'confirmed' || kind === 'completed') && (
+    <ConfirmedView view={view} accounts={settings?.manualAccounts ?? []} error={errorText} />
+  )}
   {kind === 'failed' && <FailedView view={view} rejected={rejected} />}
   {kind === 'attention' && <NeutralView view={view} kind="needs_attention" />}
   {kind === 'cancelled' && <NeutralView view={view} kind="cancelled" />}

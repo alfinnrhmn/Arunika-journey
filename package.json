@@ -24,6 +24,7 @@
     "db:seed:dashboard": "tsx --env-file-if-exists=.env scripts/seed-dashboard.ts",
     "outbox:send": "tsx --env-file-if-exists=.env scripts/send-outbox.ts",
     "user:create": "tsx --env-file-if-exists=.env scripts/create-user.ts",
+    "housekeeping": "tsx --env-file-if-exists=.env scripts/housekeeping.ts",
     "user:reset-2fa": "tsx --env-file-if-exists=.env scripts/reset-2fa.ts",
     "user:reset-link": "tsx --env-file-if-exists=.env scripts/reset-link.ts"
   },

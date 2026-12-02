@@ -211,6 +211,15 @@ if (detail && b) {
                 <dt>Sisa pembayaran</dt>
                 <dd>{formatRupiah(detail.remainingAmount)}</dd>
               </div>
+              {b.balanceStatus && b.balanceStatus !== 'paid' && (
+                <div class="d-rw">
+                  <dt>Batas pelunasan</dt>
+                  <dd>
+                    {b.balanceDueDate ? dateWithDay(b.balanceDueDate) : 'Belum ditentukan'}
+                    {b.balanceStatus === 'overdue' && <small>Lewat tempo, belum lunas</small>}
+                  </dd>
+                </div>
+              )}
             </dl>
             <p class="d-note">
               Harga sudah termasuk PPN. Persentase DP dibekukan saat reservasi dibuat, jadi

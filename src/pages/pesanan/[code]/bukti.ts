@@ -7,6 +7,7 @@ import {
   isBookingCode,
   PROOF_MAX_BYTES,
   readAccessToken,
+  submitBalanceProof,
   submitProof,
 } from '../../../features/booking';
 import { proofErrorKey, type ProofErrorKey } from '../../../components/booking/status/lib';
@@ -59,8 +60,12 @@ export const POST: APIRoute = async ({ params, request, cookies }) => {
   if (Number.isFinite(declared) && declared > BODY_LIMIT) return fail(code, 'ukuran');
 
   let file: FormDataEntryValue | null;
+  // Tahap: 'pelunasan' untuk sisa pembayaran setelah DP; selain itu DP. Domain yang memutuskan boleh atau tidaknya.
+  let balance = false;
   try {
-    file = (await request.formData()).get('bukti');
+    const form = await request.formData();
+    file = form.get('bukti');
+    balance = form.get('tahap') === 'pelunasan';
   } catch {
     // Badan bukan multipart/form-data yang sah.
     return fail(code, 'tanpa-berkas');
@@ -71,7 +76,12 @@ export const POST: APIRoute = async ({ params, request, cookies }) => {
 
   const data = Buffer.from(await file.arrayBuffer());
   const result = await attempt(() =>
-    submitProof(getDb(), localStorage(), { code, token, data, mime: file.type }),
+    (balance ? submitBalanceProof : submitProof)(getDb(), localStorage(), {
+      code,
+      token,
+      data,
+      mime: file.type,
+    }),
   );
   if (!result.ok) {
     // Token tidak cocok (cookie lama atau sudah dicabut): jalan keluarnya Cek Status, bukan pesan galat.
@@ -83,5 +93,5 @@ export const POST: APIRoute = async ({ params, request, cookies }) => {
     }
     return fail(code, proofErrorKey(result.error));
   }
-  return back(code, 'bukti=ok');
+  return back(code, balance ? 'bukti=pelunasan' : 'bukti=ok');
 };

@@ -3,6 +3,7 @@
 // tujuan transfer manual, langkah, dan form unggah bukti. Desain memakai virtual account; domain memakai
 // transfer manual dengan verifikasi admin, jadi bagian 01 menampilkan rekening dari Pengaturan.
 import SectionHead from './SectionHead.astro';
+import AccountList from './AccountList.astro';
 import ProofForm from './ProofForm.astro';
 import { formatRupiah } from '../../../lib/format';
 import type { BookingView } from '../../../features/booking/status';
@@ -56,29 +57,7 @@ const deadline = view.holdExpiresAt ? formatWib(view.holdExpiresAt) : null;
 
 <div>
   <SectionHead num="01" title="Transfer ke rekening" />
-  {accounts.length > 0 ? (
-    <ul class="bs-accts">
-      {accounts.map((a) => (
-        <li class="bs-acct">
-          <div>
-            <div class="k">{a.bank}</div>
-            <div class="num">{a.number}</div>
-            <div class="holder">a.n. {a.holder}</div>
-          </div>
-          <button class="bs-copy" type="button" data-copy={a.number} hidden>
-            Salin nomor
-          </button>
-        </li>
-      ))}
-    </ul>
-  ) : (
-    <div class="bs-acct bs-acct-empty">
-      <div>
-        <div class="k">Rekening tujuan</div>
-        <div class="num">[rekening diisi klien]</div>
-      </div>
-    </div>
-  )}
+  <AccountList accounts={accounts} />
   <div class="bs-steps">
     <div class="st">
       <b>1</b>

@@ -11,6 +11,7 @@ import {
   trips,
 } from '../../server/db/schema';
 import { addDaysIso } from '../quotes/proposal-schemas';
+import { paidAndRest } from './balance';
 import { hashToken, newToken } from './draft';
 import { normalizePhone } from './schemas';
 
@@ -25,6 +26,18 @@ export interface BookingView {
   type: 'open' | 'private';
   status: (typeof bookings.$inferSelect)['status'];
   balanceStatus: (typeof bookings.$inferSelect)['balanceStatus'];
+  /** Batas pelunasan (YYYY-MM-DD); kosong bila belum ada sisa tagihan atau tanggal berangkat belum diketahui. */
+  balanceDueDate: string | null;
+  /** Jumlah yang sudah dibayar (pembayaran lunas) dan sisa tagihan, dihitung server. */
+  paidAmount: number;
+  restAmount: number;
+  /** Tagihan pelunasan terbaru (bukti sedang diperiksa, ditolak, atau lunas); kosong bila belum pernah diunggah. */
+  balancePayment: {
+    id: string;
+    status: (typeof payments.$inferSelect)['status'];
+    amount: number;
+    hasProof: boolean;
+  } | null;
   contactName: string;
   contactEmail: string;
   adults: number;
@@ -81,7 +94,7 @@ async function viewOf(db: Executor, bookingId: string): Promise<BookingView | nu
     return null;
   }
 
-  const [people, [payment]] = await Promise.all([
+  const [people, [payment], [balancePayment], paid] = await Promise.all([
     db
       .select({
         fullName: bookingParticipants.fullName,
@@ -97,6 +110,13 @@ async function viewOf(db: Executor, bookingId: string): Promise<BookingView | nu
       .where(and(eq(payments.bookingId, bookingId), eq(payments.kind, 'dp')))
       .orderBy(desc(payments.createdAt))
       .limit(1),
+    db
+      .select()
+      .from(payments)
+      .where(and(eq(payments.bookingId, bookingId), eq(payments.kind, 'balance')))
+      .orderBy(desc(payments.createdAt))
+      .limit(1),
+    paidAndRest(db, bookingId, row.b.totalAmount),
   ]);
 
   const b = row.b;
@@ -106,6 +126,17 @@ async function viewOf(db: Executor, bookingId: string): Promise<BookingView | nu
     type: isPrivate ? 'private' : 'open',
     status: b.status,
     balanceStatus: b.balanceStatus,
+    balanceDueDate: b.balanceDueDate,
+    paidAmount: paid.paid,
+    restAmount: paid.rest,
+    balancePayment: balancePayment
+      ? {
+          id: balancePayment.id,
+          status: balancePayment.status,
+          amount: balancePayment.amount,
+          hasProof: !!balancePayment.proofMediaId,
+        }
+      : null,
     contactName: b.contactName,
     contactEmail: b.contactEmail,
     adults: b.adults,
