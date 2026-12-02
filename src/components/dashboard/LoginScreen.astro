@@ -6,10 +6,8 @@ import Icon from './Icon.astro';
 
 /**
  * Layar Masuk (kartu kaca di atas foto, mengikuti frame Doop "Dashboard 23" sampai ke angkanya) dan state Sesi
- * berakhir (dialog putih). Tiga kontrol di kartu Masuk, "Lupa kata sandi?", "Masuk dengan akun Google tim", dan
- * "Minta undangan ke Owner", ADA di desain tetapi BELUM punya backend (tidak ada reset sandi, login Google, atau
- * alur undangan): tampil persis seperti desain, tetapi `disabled` (tidak melakukan apa pun). Hapus atau sambungkan
- * saat fiturnya ada. Keduanya form email + sandi yang
+ * berakhir (dialog putih). Dua tautan di kartu Masuk kini aktif: "Lupa kata sandi?" (/dashboard/lupa-sandi) dan "Minta undangan ke Owner"
+ * (/dashboard/minta-akses). Hanya "Masuk dengan akun Google tim" yang masih nonaktif (belum ada login Google). Keduanya form email + sandi yang
  * mengirim ke /dashboard/masuk; logika masuk, batas laju, dan alihan ada di halaman itu, bukan di sini.
  * Nilai yang dipantulkan hanya `email` (agar tidak mengetik ulang; Astro meng-escape) dan `lanjut` yang SUDAH
  * melewati safeNext. Sandi tidak pernah dipantulkan.
@@ -102,15 +100,9 @@ const fieldLabelId = mode === 'sesi' ? 'sesi' : 'masuk';
         </div>
         <div class="m-row">
           <span class="m-hint">Pastikan Caps Lock tidak aktif.</span>
-          <button
-            class="m-link m-linkbtn"
-            type="button"
-            disabled
-            aria-disabled="true"
-            title="Belum tersedia"
-          >
+          <a class="m-link" href="/dashboard/lupa-sandi">
             Lupa kata sandi?
-          </button>
+          </a>
         </div>
         <button class="d-bt" data-tone="primary" data-size="md" type="submit">
           Masuk
@@ -127,15 +119,9 @@ const fieldLabelId = mode === 'sesi' ? 'sesi' : 'masuk';
       </button>
       <p class="m-end">
         Belum punya akun?
-        <button
-          class="m-link m-linkbtn"
-          type="button"
-          disabled
-          aria-disabled="true"
-          title="Belum tersedia"
-        >
+        <a class="m-link" href="/dashboard/minta-akses">
           Minta undangan ke Owner
-        </button>
+        </a>
       </p>
     </main>
   ) : (

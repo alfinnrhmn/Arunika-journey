@@ -18,8 +18,9 @@ afterAll(async () => {
   await closeDb();
 });
 
-// Tabel menurut PRD Bagian 8 (+ code_counters untuk penomoran). Menjaga skema dan PRD tetap sejalan.
+// Tabel menurut PRD Bagian 8 (+ code_counters untuk penomoran, access_requests untuk permintaan akses staf). Menjaga skema dan PRD tetap sejalan.
 const EXPECTED_TABLES = [
+  'access_requests',
   'accounts',
   'audit_logs',
   'booking_drafts',

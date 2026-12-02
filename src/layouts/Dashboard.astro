@@ -5,6 +5,7 @@ import Sidebar from '../components/dashboard/Sidebar.astro';
 import Topbar from '../components/dashboard/Topbar.astro';
 import { countAwaitingVerification } from '../features/payments';
 import { countPendingRequests } from '../features/quotes';
+import { countPendingAccessRequests } from '../features/staff/access';
 import { can } from '../server/auth/permissions';
 import { getDb } from '../server/db';
 
@@ -28,6 +29,10 @@ const badge =
     : 0;
 const pendingRequests =
   showShell && staff && can(staff.role, 'request.kelola') ? await countPendingRequests(getDb()) : 0;
+const pendingAccess =
+  showShell && staff && can(staff.role, 'pengguna.kelola')
+    ? await countPendingAccessRequests(getDb())
+    : 0;
 ---
 
 <!doctype html>
@@ -48,7 +53,13 @@ const pendingRequests =
           Lewati ke konten
         </a>
         <div class="d-app">
-          <Sidebar staff={staff} active={active} awaiting={badge} requests={pendingRequests} />
+          <Sidebar
+            staff={staff}
+            active={active}
+            awaiting={badge}
+            requests={pendingRequests}
+            access={pendingAccess}
+          />
           <div class="d-main">
             <Topbar staff={staff} crumb={['Dashboard', ...crumb]} />
             <main id="konten" class="d-content">

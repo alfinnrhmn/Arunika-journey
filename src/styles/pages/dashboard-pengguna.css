@@ -1,0 +1,222 @@
+/* Pengguna dan Peran (/dashboard/pengguna), diport dari frame Doop "Dashboard 21". Dasar dashboard ada di
+   dashboard.css; form dari dashboard-jadwal.css. Di sini hanya yang khas halaman ini. */
+
+.u-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.u-who b {
+  font-weight: 600;
+}
+.u-who em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--color-dash-muted);
+  font-weight: 400;
+  margin-left: 6px;
+}
+.u-who .sub {
+  overflow-wrap: anywhere;
+}
+.u-tbl td,
+.u-tbl th {
+  white-space: normal;
+}
+.u-acts {
+  white-space: nowrap;
+}
+.u-acts form {
+  display: inline-block;
+  margin: 0 4px 4px 0;
+}
+
+/* Matriks peran */
+.u-mx th:not(:first-child),
+.u-mx td {
+  text-align: center;
+}
+.u-mx tbody th {
+  width: 44%;
+  font-weight: 600;
+  white-space: normal;
+}
+.u-mx .sub {
+  font-weight: 400;
+}
+.u-pm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.u-pm.yes {
+  color: var(--color-status-ok);
+}
+.u-pm.no {
+  color: var(--color-dash-muted);
+  font-weight: 400;
+}
+.u-pm.no i {
+  display: block;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-dash-border-strong);
+  margin: 0 2px;
+}
+
+/* Form undangan */
+.u-form {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.u-form textarea.d-in {
+  height: auto;
+  min-height: 84px;
+  padding: 10px 12px;
+  line-height: 21px;
+  resize: vertical;
+  font-family: inherit;
+}
+.u-role {
+  border: 1px solid var(--color-dash-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--color-dash-hover);
+  box-shadow: inset 3px 0 0 var(--color-dash-text);
+  font-size: 14px;
+}
+.u-role small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--color-dash-muted);
+}
+
+/* Tautan undangan sekali tampil */
+.u-link {
+  border-color: var(--color-dawn-deep);
+}
+.u-linkbox {
+  width: 100%;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+}
+
+/* Catatan keamanan */
+.u-notes {
+  list-style: none;
+  margin: 0;
+  padding: 12px 20px 8px;
+}
+.u-notes li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 7px 0;
+  font-size: 13px;
+  line-height: 19px;
+}
+.u-notes .d-ic {
+  flex: 0 0 16px;
+  margin-top: 1px;
+  color: var(--color-dash-muted);
+}
+
+/* Kolom pengguna diberi ruang; peran dan status tidak dipecah. */
+.u-tbl tbody th {
+  min-width: 220px;
+}
+.u-tbl td:nth-child(2),
+.u-tbl td:nth-child(3) {
+  white-space: nowrap;
+}
+
+/* Catatan permintaan akses */
+.u-note {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--color-dash-muted);
+  font-size: 13px;
+}
+
+/* Halaman konfirmasi reset 2FA (mengikuti dialog di frame "Dashboard 36") */
+.u-dialog {
+  max-width: 600px;
+  padding-bottom: 4px;
+}
+.u-dh {
+  display: flex;
+  gap: 16px;
+  padding: 24px 24px 16px;
+}
+.u-dh h1 {
+  font-size: 20px;
+  line-height: 28px;
+  margin: 0 0 4px;
+}
+.u-dh p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--color-dash-muted);
+}
+.u-dic {
+  flex: 0 0 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-status-full-soft);
+  color: var(--color-status-full);
+}
+.u-card {
+  margin: 0 24px 16px;
+  padding: 12px 16px;
+  background: var(--color-dash-bg);
+  border-radius: 10px;
+}
+.u-card .sub {
+  display: block;
+}
+.u-dialog .u-warns {
+  list-style: none;
+  margin: 0 24px 16px;
+  padding: 0;
+  border: 1px solid var(--color-dash-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.u-warns li {
+  display: flex;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-dash-border);
+  font-size: 14px;
+  line-height: 21px;
+}
+.u-warns li:first-child {
+  border-top: 0;
+}
+.u-warns .d-ic {
+  flex: 0 0 16px;
+  margin-top: 3px;
+  color: var(--color-status-full);
+}
+.u-confirm {
+  padding: 4px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.u-confirm .j-acts {
+  justify-content: flex-end;
+}

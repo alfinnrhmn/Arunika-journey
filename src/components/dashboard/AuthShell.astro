@@ -1,0 +1,20 @@
+---
+import '../../styles/pages/dashboard-masuk.css';
+import { foto } from '../../lib/photo';
+
+/**
+ * Kerangka halaman akses tanpa sesi (terima undangan, lupa sandi, atur ulang sandi, minta akses): foto latar dan
+ * kartu kaca di tengah, gaya yang sama dengan layar Masuk. Isi kartu lewat slot; logika ada di halaman.
+ */
+---
+
+<div class="m-hero" data-mode="kartu">
+  <img class="m-photo" src={foto('login-dashboard')} alt="" />
+  <div class="m-shade"></div>
+  <div class="m-brand">
+    <span class="m-word">Arunika</span>
+  </div>
+  <main class="m-glass">
+    <slot />
+  </main>
+</div>

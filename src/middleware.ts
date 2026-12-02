@@ -14,7 +14,15 @@ const OPEN_PATHS = new Set([
   '/dashboard/masuk/verifikasi',
   '/dashboard/sesi-berakhir',
   '/dashboard/tidak-ada-akses',
+  // Pemulihan dan permintaan akses: publik (orang yang belum bisa masuk), tetap lewat cek asal di atas.
+  '/dashboard/lupa-sandi',
+  '/dashboard/minta-akses',
 ]);
+
+/** Halaman publik bertoken (terima undangan, atur ulang sandi): tanpa sesi, tetap diperiksa asal permintaannya. */
+const OPEN_PREFIXES = ['/dashboard/undangan/', '/dashboard/atur-sandi/'];
+const isOpenPath = (pathname: string) =>
+  OPEN_PATHS.has(pathname) || OPEN_PREFIXES.some((p) => pathname.startsWith(p));
 
 /** Nama cookie sesi Better Auth (cookiePrefix "arj"); di produksi (cookie aman) diberi awalan __Secure-. */
 const SESSION_COOKIES = ['arj.session_token', '__Secure-arj.session_token'];
@@ -39,10 +47,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (staff) context.locals.staff = staff;
   // 2FA wajib: staf tanpa 2FA hanya boleh ke halaman aktivasi dan keluar; selebihnya (halaman maupun endpoint aksi)
   // diarahkan ke aktivasi, sehingga tidak ada rute yang bisa lupa memeriksanya.
-  if (staff && !OPEN_PATHS.has(pathname) && twoFactorGate(staff, pathname) === 'setup') {
+  if (staff && !isOpenPath(pathname) && twoFactorGate(staff, pathname) === 'setup') {
     return markPrivate(context.redirect(`${TWO_FACTOR_SETUP_PATH}?wajib=1`, 303));
   }
-  if (staff || OPEN_PATHS.has(pathname)) return markPrivate(await next());
+  if (staff || isOpenPath(pathname)) return markPrivate(await next());
 
   const params = new URLSearchParams({ lanjut: pathname + search });
   if (SESSION_COOKIES.some((name) => context.cookies.has(name))) params.set('sesi', 'berakhir');

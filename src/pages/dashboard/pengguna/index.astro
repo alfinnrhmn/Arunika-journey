@@ -1,0 +1,598 @@
+---
+// Pengguna dan Peran (frame Doop "Dashboard 21"): daftar pengguna, undang Admin Operasional, nonaktifkan atau aktifkan,
+// kirim ulang atau batalkan undangan, dan matriks peran (hanya baca, dihitung dari matriks izin di server). Satu
+// halaman menangani GET dan POST (field `aksi`). Izin `pengguna.kelola` (Owner) dicek di server.
+// Sengaja TIDAK ada: mengundang atau mengubah ke peran Owner, serta mengubah peran (lihat features/staff/admin.ts).
+// Tautan undangan ditampilkan sekali di respons POST (tidak disimpan), untuk dipakai bila email belum aktif.
+import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-jadwal.css';
+import '../../../styles/pages/dashboard-pengguna.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Badge from '../../../components/dashboard/Badge.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import { ROLE_LABEL, initials, staffFlash, stamp } from '../../../components/dashboard/lib';
+import {
+  INVITE_DAYS,
+  MESSAGE_MAX,
+  inviteStaff,
+  isStaffError,
+  listStaff,
+  cancelInvite,
+  parseInviteForm,
+  resendInvite,
+  setStaffActive,
+  summarize,
+  type StaffStatus,
+} from '../../../features/staff/admin';
+import {
+  approveAccessRequest,
+  listAccessRequests,
+  rejectAccessRequest,
+} from '../../../features/staff/access';
+import { RESET_MINUTES, issueResetLink } from '../../../features/staff/recovery';
+import { can, type Ability, type Role } from '../../../server/auth/permissions';
+import { guard, isUuid } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'pengguna.kelola');
+if ('response' in g) return g.response;
+
+const db = getDb();
+const self = '/dashboard/pengguna';
+let values = { email: '', nama: '', pesan: '' };
+let issues: Record<string, string> = {};
+let notice: { tone: 'ok' | 'bad'; text: string } | null = null;
+// Tautan sekali tampil (undangan, atur ulang sandi): judul, tautan, dan keterangan masa berlaku.
+let issued: { title: string; link: string; note: string } | null = null;
+const inviteNote = `Berlaku ${INVITE_DAYS} hari dan hanya bisa dipakai satu kali.`;
+
+if (Astro.request.method === 'POST') {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  const str = (k: string, max = 300) => {
+    const v = form?.get(k);
+    return typeof v === 'string' ? v.slice(0, max) : '';
+  };
+  const aksi = str('aksi', 24);
+  const userId = str('id', 40);
+  const origin = new URL(Astro.url).origin;
+
+  try {
+    if (aksi === 'undang') {
+      values = {
+        email: str('email', 254),
+        nama: str('nama', 100),
+        pesan: str('pesan', MESSAGE_MAX + 50),
+      };
+      const parsed = parseInviteForm(values);
+      if (!parsed.ok) {
+        issues = parsed.issues;
+        Astro.response.status = 422;
+        notice = {
+          tone: 'bad',
+          text: 'Undangan belum terkirim. Perbaiki isian yang ditandai merah.',
+        };
+      } else {
+        const out = await inviteStaff(db, { ...parsed.value, actorId: g.staff.id });
+        issued = {
+          title: `Tautan undangan untuk ${parsed.value.name}`,
+          link: `${origin}/dashboard/undangan/${out.token}`,
+          note: inviteNote,
+        };
+        values = { email: '', nama: '', pesan: '' };
+        notice = { tone: 'ok', text: 'Undangan dibuat dan masuk antrean email.' };
+      }
+    } else if (aksi === 'kirim-ulang' && isUuid(userId)) {
+      const out = await resendInvite(db, { userId, actorId: g.staff.id });
+      issued = {
+        title: 'Tautan undangan baru',
+        link: `${origin}/dashboard/undangan/${out.token}`,
+        note: inviteNote,
+      };
+      notice = { tone: 'ok', text: 'Undangan baru dibuat. Tautan lama tidak berlaku lagi.' };
+    } else if (aksi === 'tautan-sandi' && isUuid(userId)) {
+      const out = await issueResetLink(db, { userId, actorId: g.staff.id });
+      issued = {
+        title: 'Tautan atur ulang kata sandi',
+        link: `${origin}/dashboard/atur-sandi/${out.token}`,
+        note: `Berlaku ${RESET_MINUTES} menit dan hanya bisa dipakai satu kali. Semua sesi pengguna itu berakhir saat sandi diganti.`,
+      };
+      notice = { tone: 'ok', text: 'Tautan atur ulang sandi dibuat. Kirim langsung ke orangnya.' };
+    } else if (aksi === 'setujui-akses' && isUuid(str('akses', 40))) {
+      const out = await approveAccessRequest(db, { id: str('akses', 40), actorId: g.staff.id });
+      issued = {
+        title: `Tautan undangan untuk ${out.name}`,
+        link: `${origin}/dashboard/undangan/${out.token}`,
+        note: inviteNote,
+      };
+      notice = { tone: 'ok', text: 'Permintaan disetujui dan undangan dibuat.' };
+    } else if (aksi === 'tolak-akses' && isUuid(str('akses', 40))) {
+      await rejectAccessRequest(db, { id: str('akses', 40), actorId: g.staff.id });
+      return Astro.redirect(`${self}?hasil=akses-ditolak`, 303);
+    } else if (aksi === 'batalkan-undangan' && isUuid(userId)) {
+      await cancelInvite(db, { userId, actorId: g.staff.id });
+      return Astro.redirect(`${self}?hasil=dibatalkan`, 303);
+    } else if ((aksi === 'nonaktifkan' || aksi === 'aktifkan') && isUuid(userId)) {
+      await setStaffActive(db, { userId, actorId: g.staff.id, active: aksi === 'aktifkan' });
+      return Astro.redirect(
+        `${self}?hasil=${aksi === 'aktifkan' ? 'diaktifkan' : 'dinonaktifkan'}`,
+        303,
+      );
+    } else {
+      return Astro.redirect(`${self}?galat=aksi`, 303);
+    }
+  } catch (e) {
+    if (!isStaffError(e)) throw e;
+    if (e.code === 'duplicate') {
+      Astro.response.status = 422;
+      issues = { email: 'Email ini sudah terdaftar.' };
+      notice = { tone: 'bad', text: 'Undangan belum terkirim. Email sudah terdaftar.' };
+    } else if (e.code === 'invalid_input') {
+      Astro.response.status = 422;
+      issues = (e.detail.issues as { issues?: Record<string, string> })?.issues ?? {};
+      notice = {
+        tone: 'bad',
+        text: 'Undangan belum terkirim. Perbaiki isian yang ditandai merah.',
+      };
+    } else {
+      const key =
+        e.code === 'not_found'
+          ? 'tidak-ditemukan'
+          : e.code === 'self'
+            ? 'diri'
+            : e.code === 'owner_protected'
+              ? 'owner'
+              : 'status';
+      return Astro.redirect(`${self}?galat=${key}`, 303);
+    }
+  }
+}
+
+const rows = await listStaff(db);
+const access = await listAccessRequests(db);
+const sum = summarize(rows);
+const flash =
+  notice ?? staffFlash(Astro.url.searchParams.get('hasil'), Astro.url.searchParams.get('galat'));
+
+const STATUS: Record<StaffStatus, { label: string; tone: 'ok' | 'warn' | 'neutral' }> = {
+  active: { label: 'Aktif', tone: 'ok' },
+  invited: { label: 'Undangan terkirim', tone: 'warn' },
+  invite_expired: { label: 'Undangan kedaluwarsa', tone: 'neutral' },
+  disabled: { label: 'Dinonaktifkan', tone: 'neutral' },
+};
+
+// Matriks peran dihitung dari izin yang benar-benar ditegakkan server, jadi tidak bisa berbeda dari kenyataan.
+type Cell = { yes: boolean; text: string };
+const NONE: Cell = { yes: false, text: 'Tidak ada' };
+const every = (role: Role, abilities: Ability[], text = 'Ubah'): Cell =>
+  abilities.every((a) => can(role, a)) ? { yes: true, text } : NONE;
+const ROWS: { label: string; sub?: string; cell: (role: Role) => Cell }[] = [
+  {
+    label: 'Reservasi, request, dan pembayaran',
+    cell: (r) => every(r, ['reservasi.kelola', 'request.kelola', 'pembayaran.verifikasi']),
+  },
+  { label: 'Setujui refund', cell: (r) => every(r, ['refund.setujui']) },
+  { label: 'Katalog dan jadwal', cell: (r) => every(r, ['paket.konten', 'jadwal.kelola']) },
+  { label: 'Harga paket', cell: (r) => every(r, ['paket.harga']) },
+  {
+    label: 'Konten CMS',
+    sub: 'Halaman, Post, Journal, Dokumentasi, Testimoni, Media',
+    cell: (r) => every(r, ['konten.kelola']),
+  },
+  {
+    label: 'Dokumen legal',
+    sub: 'Admin Operasional hanya menyunting draf',
+    cell: (r) =>
+      can(r, 'legal.terbit')
+        ? { yes: true, text: 'Ubah dan terbitkan' }
+        : every(r, ['legal.draf'], 'Sunting draf'),
+  },
+  { label: 'Pengguna dan peran', cell: (r) => every(r, ['pengguna.kelola']) },
+  {
+    label: 'Pengaturan dan Log Audit',
+    sub: 'Termasuk Template Email dan Kebijakan Batal',
+    cell: (r) => every(r, ['pengaturan.kelola', 'audit.lihat']),
+  },
+];
+const MATRIX = ROWS.map((r) => ({
+  label: r.label,
+  sub: r.sub,
+  cells: { owner: r.cell('owner'), admin_ops: r.cell('admin_ops') },
+}));
+
+const when = (d: Date | null) => (d ? stamp(d, true) : 'Belum masuk');
+---
+
+<Dashboard title="Pengguna dan Peran" crumb={['Sistem', 'Pengguna dan Peran']} active="pengguna">
+  <div class="d-ph">
+    <div>
+      <h1>Pengguna dan Peran</h1>
+      <p>
+        {sum.total} pengguna: {sum.owners} Owner, {sum.admins} Admin Operasional aktif
+        {sum.invited > 0 ? `, ${sum.invited} undangan` : ''}
+        {sum.disabled > 0 ? `, ${sum.disabled} nonaktif` : ''}. Hanya Owner yang bisa mengundang dan
+        menonaktifkan pengguna.
+      </p>
+    </div>
+  </div>
+
+  {flash && (
+    <div class="d-flash" data-tone={flash.tone} role={flash.tone === 'bad' ? 'alert' : 'status'}>
+      <Icon name={flash.tone === 'bad' ? 'alert' : 'check'} size={16} />
+      <span>{flash.text}</span>
+    </div>
+  )}
+
+  {issued && (
+    <section class="d-pn u-link" aria-labelledby="h-link">
+      <header>
+        <h2 id="h-link">{issued.title}</h2>
+        <span class="d-help">Tampil sekali saja</span>
+      </header>
+      <div class="j-stack">
+        <p class="d-help">
+          Email ikut diantrekan. Bila pengiriman email belum aktif, kirim tautan ini langsung ke
+          orangnya lewat jalur yang aman. {issued.note} Tautan ini tidak disimpan di sini: setelah
+          halaman ditutup, buat yang baru dari daftar pengguna.
+        </p>
+        <input
+          class="d-in u-linkbox"
+          type="text"
+          readonly
+          value={issued.link}
+          aria-label="Tautan"
+        />
+      </div>
+    </section>
+  )}
+
+  {access.length > 0 && (
+    <section class="d-pn" aria-labelledby="h-akses">
+      <header>
+        <h2 id="h-akses">Permintaan akses</h2>
+        <span class="d-help">{access.length} menunggu keputusan Anda</span>
+      </header>
+      <table class="d-tbl u-tbl">
+        <caption class="d-sr">Permintaan undangan dari layar Masuk</caption>
+        <thead>
+          <tr>
+            <th scope="col">Pemohon</th>
+            <th scope="col">Catatan</th>
+            <th scope="col">
+              <span class="d-sr">Aksi</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {access.map((q) => (
+            <tr>
+              <th scope="row">
+                <div class="u-who">
+                  <span class="d-av" aria-hidden="true">
+                    {initials(q.name)}
+                  </span>
+                  <div>
+                    <b>{q.name}</b>
+                    <span class="sub">{q.email}</span>
+                    <span class="sub">Diminta {stamp(q.createdAt, true)}</span>
+                  </div>
+                </div>
+              </th>
+              <td class="u-note">{q.note ?? '—'}</td>
+              <td class="u-acts">
+                <form method="post" action={self} data-once>
+                  <input type="hidden" name="aksi" value="setujui-akses" />
+                  <input type="hidden" name="akses" value={q.id} />
+                  <button class="d-bt" data-tone="primary" data-size="sm" type="submit">
+                    Setujui dan undang
+                  </button>
+                </form>
+                <form
+                  method="post"
+                  action={self}
+                  data-once
+                  data-confirm={`Tolak permintaan dari ${q.name}? Pemohon tidak diberi tahu.`}
+                >
+                  <input type="hidden" name="aksi" value="tolak-akses" />
+                  <input type="hidden" name="akses" value={q.id} />
+                  <button class="d-bt" data-tone="ghost" data-size="sm" type="submit">
+                    Tolak
+                  </button>
+                </form>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p class="d-note">
+        Permintaan ini datang dari formulir publik di layar Masuk dan tidak memberi akses apa pun.
+        Setujui hanya bila Anda mengenal orangnya. Menyetujui membuat undangan Admin Operasional.
+      </p>
+    </section>
+  )}
+
+  <div class="d-cols">
+    <div class="d-stack">
+      <section class="d-pn" aria-labelledby="h-user">
+        <header>
+          <h2 id="h-user">Pengguna</h2>
+          <span class="d-help">{rows.length} akun</span>
+        </header>
+        <table class="d-tbl u-tbl">
+          <caption class="d-sr">Daftar pengguna dashboard</caption>
+          <thead>
+            <tr>
+              <th scope="col">Pengguna</th>
+              <th scope="col">Peran</th>
+              <th scope="col">Status</th>
+              <th scope="col">
+                <span class="d-sr">Aksi</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const me = r.id === g.staff.id;
+              const st = STATUS[r.status];
+              return (
+                <tr>
+                  <th scope="row">
+                    <div class="u-who">
+                      <span class="d-av" aria-hidden="true">
+                        {initials(r.name)}
+                      </span>
+                      <div>
+                        <b>{r.name}</b>
+                        {me && <em>Anda</em>}
+                        <span class="sub">{r.email}</span>
+                        {r.status === 'active' && (
+                          <span class="sub">Terakhir aktif: {when(r.lastLoginAt)}</span>
+                        )}
+                      </div>
+                    </div>
+                  </th>
+                  <td>
+                    <Badge
+                      tone={r.role === 'owner' ? 'info' : 'neutral'}
+                      label={ROLE_LABEL[r.role]}
+                    />
+                  </td>
+                  <td>
+                    <Badge tone={st.tone} label={st.label} />
+                    {r.status === 'active' && !r.twoFactorEnabled && (
+                      <span class="sub">2FA belum aktif</span>
+                    )}
+                  </td>
+                  <td class="u-acts">
+                    {r.role !== 'owner' && !me && (
+                      <>
+                        {r.status === 'active' && (
+                          <form method="post" action={self} data-once>
+                            <input type="hidden" name="aksi" value="tautan-sandi" />
+                            <input type="hidden" name="id" value={r.id} />
+                            <button class="d-bt" data-size="sm" type="submit">
+                              Tautan sandi
+                            </button>
+                          </form>
+                        )}
+                        {r.status === 'active' && r.twoFactorEnabled && (
+                          <a class="d-bt" data-size="sm" href={`${self}/${r.id}/reset-2fa`}>
+                            Reset 2FA
+                          </a>
+                        )}
+                        {r.status === 'active' && (
+                          <form
+                            method="post"
+                            action={self}
+                            data-once
+                            data-confirm={`Nonaktifkan ${r.name}? Ia langsung keluar dari semua perangkat dan tidak bisa masuk lagi sampai diaktifkan.`}
+                          >
+                            <input type="hidden" name="aksi" value="nonaktifkan" />
+                            <input type="hidden" name="id" value={r.id} />
+                            <button class="d-bt" data-tone="danger" data-size="sm" type="submit">
+                              Nonaktifkan
+                            </button>
+                          </form>
+                        )}
+                        {r.status === 'disabled' && (
+                          <form method="post" action={self} data-once>
+                            <input type="hidden" name="aksi" value="aktifkan" />
+                            <input type="hidden" name="id" value={r.id} />
+                            <button class="d-bt" data-size="sm" type="submit">
+                              Aktifkan
+                            </button>
+                          </form>
+                        )}
+                        {(r.status === 'invited' || r.status === 'invite_expired') && (
+                          <>
+                            <form method="post" action={self} data-once>
+                              <input type="hidden" name="aksi" value="kirim-ulang" />
+                              <input type="hidden" name="id" value={r.id} />
+                              <button class="d-bt" data-size="sm" type="submit">
+                                Kirim ulang
+                              </button>
+                            </form>
+                            <form
+                              method="post"
+                              action={self}
+                              data-once
+                              data-confirm={`Batalkan undangan untuk ${r.name}? Tautan yang sudah dikirim tidak berlaku lagi.`}
+                            >
+                              <input type="hidden" name="aksi" value="batalkan-undangan" />
+                              <input type="hidden" name="id" value={r.id} />
+                              <button class="d-bt" data-tone="ghost" data-size="sm" type="submit">
+                                Batalkan
+                              </button>
+                            </form>
+                          </>
+                        )}
+                      </>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <p class="d-note">
+          Undangan berlaku {INVITE_DAYS} hari. Pengguna yang dinonaktifkan tidak bisa masuk, tetapi
+          riwayat perubahannya tetap tersimpan di Log Audit.
+        </p>
+      </section>
+
+      <section class="d-pn" aria-labelledby="h-peran">
+        <header>
+          <h2 id="h-peran">Peran dan izin</h2>
+          <span class="d-help">Ditetapkan di sistem, hanya baca</span>
+        </header>
+        <table class="d-tbl u-mx">
+          <caption class="d-sr">Matriks peran dan izin</caption>
+          <thead>
+            <tr>
+              <th scope="col">Izin</th>
+              <th scope="col">Owner</th>
+              <th scope="col">Admin Operasional</th>
+            </tr>
+          </thead>
+          <tbody>
+            {MATRIX.map((m) => (
+              <tr>
+                <th scope="row">
+                  {m.label}
+                  {m.sub && <span class="sub">{m.sub}</span>}
+                </th>
+                {(['owner', 'admin_ops'] as const).map((role) => (
+                  <td>
+                    <span class:list={['u-pm', m.cells[role].yes ? 'yes' : 'no']}>
+                      {m.cells[role].yes ? (
+                        <Icon name="check" size={16} />
+                      ) : (
+                        <i aria-hidden="true" />
+                      )}
+                      {m.cells[role].text}
+                    </span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p class="d-note">
+          Peran tidak bisa diubah dari halaman ini. Akun Owner dibuat lewat skrip server, dan
+          undangan dari halaman ini selalu berperan Admin Operasional.
+        </p>
+      </section>
+    </div>
+
+    <div class="d-stack">
+      <section class="d-pn" aria-labelledby="h-undang">
+        <header>
+          <h2 id="h-undang">Undang pengguna</h2>
+        </header>
+        <form class="j-form u-form" method="post" action={self} data-once>
+          <input type="hidden" name="aksi" value="undang" />
+          <div class="d-fd">
+            <label for="email">Email</label>
+            <input
+              class="d-in"
+              id="email"
+              name="email"
+              type="email"
+              inputmode="email"
+              autocomplete="off"
+              maxlength="254"
+              required
+              placeholder="nama@arunikajourney.id"
+              value={values.email}
+              aria-invalid={issues.email ? 'true' : undefined}
+            />
+            {issues.email ? (
+              <span class="j-err">{issues.email}</span>
+            ) : (
+              <span class="d-help">Undangan dikirim ke alamat ini.</span>
+            )}
+          </div>
+          <div class="d-fd">
+            <label for="nama">Nama lengkap</label>
+            <input
+              class="d-in"
+              id="nama"
+              name="nama"
+              type="text"
+              autocomplete="off"
+              maxlength="100"
+              required
+              value={values.nama}
+              aria-invalid={issues.nama ? 'true' : undefined}
+            />
+            {issues.nama && <span class="j-err">{issues.nama}</span>}
+          </div>
+          <div class="d-fd">
+            <span class="d-lb">Peran</span>
+            <div class="u-role">
+              <b>Admin Operasional</b>
+              <small>
+                Kelola reservasi, pembayaran, katalog, jadwal, dan konten. Menyunting draf dokumen
+                legal; tidak menerbitkannya. Peran Owner tidak bisa diberikan dari sini.
+              </small>
+            </div>
+          </div>
+          <div class="d-fd">
+            <label for="pesan">Pesan undangan (opsional)</label>
+            <textarea
+              class="d-in"
+              id="pesan"
+              name="pesan"
+              rows="3"
+              maxlength={MESSAGE_MAX}
+              aria-invalid={issues.pesan ? 'true' : undefined}
+            >{values.pesan}</textarea>
+            {issues.pesan && <span class="j-err">{issues.pesan}</span>}
+          </div>
+          <p class="d-help">
+            Verifikasi dua langkah wajib bagi semua pengguna dan diminta saat masuk pertama.
+          </p>
+          <div class="j-acts">
+            <button class="d-bt" data-tone="primary" type="submit">
+              Kirim undangan
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section class="d-pn" aria-labelledby="h-aman">
+        <header>
+          <h2 id="h-aman">Catatan keamanan</h2>
+        </header>
+        <ul class="u-notes">
+          <li>
+            <Icon name="check" size={16} />
+            Tautan undangan hanya bisa dipakai satu kali dan berlaku {INVITE_DAYS} hari. Yang
+            tersimpan hanya hash-nya.
+          </li>
+          <li>
+            <Icon name="check" size={16} />
+            Hanya Owner yang bisa mengundang atau menonaktifkan pengguna.
+          </li>
+          <li>
+            <Icon name="check" size={16} />
+            Pengguna yang dinonaktifkan langsung keluar dari semua perangkat.
+          </li>
+          <li>
+            <Icon name="alert" size={16} />
+            Kirim tautan undangan hanya kepada orang yang dimaksud. Siapa pun yang memegang tautan
+            bisa membuat kata sandi akun itu sebelum dipakai.
+          </li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>

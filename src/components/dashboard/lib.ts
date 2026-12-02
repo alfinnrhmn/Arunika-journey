@@ -389,3 +389,39 @@ export function tripFlash(result: string | null, error: string | null): Flash | 
   if (result && Object.hasOwn(TRIP_RESULTS, result)) return TRIP_RESULTS[result]!;
   return null;
 }
+
+const STAFF_RESULTS: Record<string, Flash> = {
+  dinonaktifkan: {
+    tone: 'ok',
+    text: 'Pengguna dinonaktifkan dan langsung keluar dari semua perangkat. Riwayat perubahannya tetap tersimpan.',
+  },
+  diaktifkan: {
+    tone: 'ok',
+    text: 'Pengguna diaktifkan lagi. Ia bisa masuk dengan kata sandi dan 2FA yang sama.',
+  },
+  reset2fa: {
+    tone: 'ok',
+    text: '2FA direset. Pengguna itu keluar dari semua perangkat dan wajib mengaktifkan autentikator baru saat masuk berikutnya.',
+  },
+  'akses-ditolak': { tone: 'ok', text: 'Permintaan akses ditolak. Pemohon tidak diberi tahu.' },
+  dibatalkan: {
+    tone: 'ok',
+    text: 'Undangan dibatalkan. Tautan yang sudah dikirim tidak berlaku lagi.',
+  },
+};
+const STAFF_ERRORS: Record<string, Flash> = {
+  'tidak-ditemukan': { tone: 'bad', text: 'Pengguna tidak ditemukan.' },
+  status: {
+    tone: 'bad',
+    text: 'Status pengguna sudah berubah. Muat ulang halaman untuk melihat keadaan terbaru.',
+  },
+  diri: { tone: 'bad', text: 'Anda tidak bisa menonaktifkan akun Anda sendiri.' },
+  owner: { tone: 'bad', text: 'Akun Owner tidak bisa diubah dari halaman ini.' },
+  aksi: { tone: 'bad', text: 'Aksi tidak dikenal. Tidak ada yang diubah.' },
+};
+/** Kilas balik halaman Pengguna dan Peran: kunci tetap dipetakan ke teks (nilai query tidak dipantulkan). */
+export function staffFlash(result: string | null, error: string | null): Flash | null {
+  if (error && Object.hasOwn(STAFF_ERRORS, error)) return STAFF_ERRORS[error]!;
+  if (result && Object.hasOwn(STAFF_RESULTS, result)) return STAFF_RESULTS[result]!;
+  return null;
+}

@@ -12,8 +12,10 @@ interface Props {
   awaiting?: number;
   /** Jumlah permintaan Private Trip berstatus Pending Review untuk lencana menu Request. */
   requests?: number;
+  /** Jumlah permintaan akses (layar Masuk) menunggu keputusan Owner, untuk lencana menu Pengguna. */
+  access?: number;
 }
-const { staff, active, awaiting = 0, requests = 0 } = Astro.props;
+const { staff, active, awaiting = 0, requests = 0, access = 0 } = Astro.props;
 const groups = navFor(staff.role);
 ---
 
@@ -43,6 +45,12 @@ const groups = navFor(staff.role);
                     <span class="c">
                       {requests}
                       <span class="d-sr"> menunggu ditinjau</span>
+                    </span>
+                  )}
+                  {item.key === 'pengguna' && access > 0 && (
+                    <span class="c">
+                      {access}
+                      <span class="d-sr"> permintaan akses menunggu</span>
                     </span>
                   )}
                   {item.key === 'pembayaran' && awaiting > 0 && (
