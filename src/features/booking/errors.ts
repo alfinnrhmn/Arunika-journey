@@ -23,7 +23,17 @@ export type BookingErrorCode =
   /** Aksi tidak diizinkan pada status saat ini. */
   | 'invalid_state'
   /** Berkas bukti bayar tidak valid (jenis atau ukuran). */
-  | 'proof_invalid';
+  | 'proof_invalid'
+  /** Pembatalan ditahan: ada bukti pembayaran yang belum diverifikasi (putuskan dulu). */
+  | 'cancel_blocked'
+  /** Nominal refund tidak valid (di luar yang sudah dibayar, atau belum ditentukan). */
+  | 'refund_invalid'
+  /** Keputusan refund tidak bisa dijalankan pada status sekarang. */
+  | 'refund_state'
+  /** Alasan wajib diisi (tiga sampai 500 karakter). */
+  | 'reason_required'
+  /** Nominal atau metode pembayaran yang dicatat staf tidak valid. */
+  | 'payment_invalid';
 
 export class BookingError extends Error {
   readonly code: BookingErrorCode;

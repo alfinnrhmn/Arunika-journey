@@ -94,7 +94,12 @@ if (Astro.request.method === 'POST' && isUuid(id)) {
       });
       return Astro.redirect(to(`hasil=${aksi === 'terbitkan' ? 'terbit' : aksi}`), 303);
     } else if (aksi === 'batal') {
-      await cancelSchedule(db, { id, actorId: g.staff.id, reason: field('alasan', 600) });
+      await cancelSchedule(db, {
+        id,
+        actorId: g.staff.id,
+        reason: field('alasan', 600),
+        cascade: field('batalkan-booking', 4) === 'ya',
+      });
       return Astro.redirect(to('hasil=batal'), 303);
     } else {
       return Astro.redirect(to('galat=aksi'), 303);
@@ -105,6 +110,7 @@ if (Astro.request.method === 'POST' && isUuid(id)) {
       not_found: 'tidak-ditemukan',
       invalid_state: 'status',
       has_active_bookings: 'aktif',
+      payments_pending: 'verifikasi',
       reason_required: 'alasan',
     };
     if (e.code === 'capacity_below_taken') {
@@ -393,8 +399,18 @@ const STATUS_ID = 'jadwal-status';
                         maxlength={CANCEL_REASON_MAX}
                         placeholder="Mis. minimal peserta tidak terpenuhi atau cuaca buruk."
                       ></textarea>
-                      <span class="d-help">Alasan tercatat di log audit untuk tim.</span>
+                      <span class="d-help">
+                        Alasan tercatat di log audit. Bila booking ikut dibatalkan, alasan ini juga
+                        dikirim ke peserta lewat email.
+                      </span>
                     </div>
+                    <label class="d-chk">
+                      <input type="checkbox" name="batalkan-booking" value="ya" />
+                      <span>
+                        Batalkan juga semua booking aktif di jadwal ini. Kursi dilepas, peserta
+                        diberi tahu, dan uang yang sudah masuk diajukan refund penuh ke Owner.
+                      </span>
+                    </label>
                     <button class="d-bt" data-tone="danger" type="submit">
                       Batalkan jadwal ini
                     </button>
@@ -402,8 +418,8 @@ const STATUS_ID = 'jadwal-status';
                 </details>
               )}
               <p class="d-help">
-                Pembatalan hanya bisa selama tidak ada booking aktif. Peserta yang sudah membayar
-                ditangani dulu di Reservasi. Tindakan pembatalan tidak bisa diurungkan.
+                Tanpa pilihan "batalkan juga semua booking aktif", jadwal hanya bisa dibatalkan
+                selama tidak ada booking aktif. Tindakan pembatalan tidak bisa diurungkan.
               </p>
             </div>
           </section>

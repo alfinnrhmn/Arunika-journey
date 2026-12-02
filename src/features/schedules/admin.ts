@@ -4,6 +4,8 @@ import type { getDb } from '../../server/db';
 import type { Executor } from '../../server/db/codes';
 import { bookings, tripSchedules, trips } from '../../server/db/schema';
 import { todayInJakarta } from '../../lib/format';
+import { cancelBookingWithin } from '../booking/cancel';
+import { isBookingError } from '../booking/errors';
 import { FEW_SEATS_THRESHOLD } from './seats';
 
 /**
@@ -15,8 +17,11 @@ import { FEW_SEATS_THRESHOLD } from './seats';
  *    bersyarat (`seats_taken <= kuota baru`), bukan baca lalu tulis; status `full`/`open` ikut disesuaikan di
  *    pernyataan yang sama. CHECK di tabel tetap pagar terakhir.
  *  - Tanggal tidak bisa diubah bila jadwal sudah punya booking selain yang kedaluwarsa.
- *  - Membatalkan jadwal ditolak selama masih ada booking aktif (menunggu bayar, confirmed, perlu perhatian):
- *    proses pemberitahuan dan refund peserta belum ada, jadi tidak ada jalan pintas yang diam-diam melepas mereka.
+ *  - Membatalkan jadwal ditolak selama masih ada booking aktif (menunggu bayar, confirmed, perlu perhatian), kecuali
+ *    pemanggil secara eksplisit meminta `cascade`: semua booking aktif ikut dibatalkan dalam transaksi yang sama,
+ *    kursinya dilepas, pesertanya diberi tahu lewat email, dan uang yang sudah masuk diajukan refund PENUH ke Owner
+ *    (kegagalan operator, bukan pelanggan). Satu booking yang tidak bisa dibatalkan (mis. bukti bayar belum
+ *    diverifikasi) menggagalkan seluruhnya; tidak ada pembatalan setengah jalan.
  *    "Tutup booking" (closed) cukup untuk menghentikan pemesanan baru.
  *  - Transisi status: draft -> open (terbitkan); open/full -> closed (tutup); closed -> open/full (buka lagi);
  *    apa pun selain cancelled -> cancelled (batalkan). cancelled tidak berubah lagi.
@@ -32,6 +37,7 @@ export type ScheduleErrorCode =
   | 'date_locked'
   | 'date_taken'
   | 'has_active_bookings'
+  | 'payments_pending'
   | 'reason_required';
 
 export class ScheduleError extends Error {
@@ -443,7 +449,7 @@ const ACTIVE_BOOKING = ['pending_payment', 'confirmed', 'needs_attention'] as co
  */
 export async function cancelSchedule(
   db: Db,
-  input: { id: string; actorId: string; reason: string },
+  input: { id: string; actorId: string; reason: string; cascade?: boolean },
 ) {
   const reason = input.reason.trim();
   if (reason.length < CANCEL_REASON_MIN || reason.length > CANCEL_REASON_MAX) {
@@ -463,15 +469,36 @@ export async function cancelSchedule(
     if (s.status === 'cancelled') {
       throw new ScheduleError('invalid_state', 'Jadwal sudah dibatalkan', { status: s.status });
     }
-    const [active] = await tx
-      .select({ n: count() })
+    const active = await tx
+      .select({ id: bookings.id })
       .from(bookings)
-      .where(and(eq(bookings.scheduleId, s.id), inArray(bookings.status, [...ACTIVE_BOOKING])));
-    const n = Number(active?.n ?? 0);
-    if (n > 0) {
+      .where(and(eq(bookings.scheduleId, s.id), inArray(bookings.status, [...ACTIVE_BOOKING])))
+      .orderBy(asc(bookings.createdAt), asc(bookings.id))
+      .for('update');
+    if (active.length > 0 && !input.cascade) {
       throw new ScheduleError('has_active_bookings', 'Jadwal masih punya booking aktif', {
-        active: n,
+        active: active.length,
       });
+    }
+    let refundTotal = 0;
+    for (const b of active) {
+      try {
+        const done = await cancelBookingWithin(tx, {
+          bookingId: b.id,
+          actorId: input.actorId,
+          reason,
+          mode: 'schedule',
+        });
+        refundTotal += done.refund;
+      } catch (e) {
+        if (isBookingError(e) && e.code === 'cancel_blocked') {
+          throw new ScheduleError(
+            'payments_pending',
+            'Ada booking dengan bukti pembayaran yang belum diverifikasi. Putuskan dulu di Pembayaran.',
+          );
+        }
+        throw e;
+      }
     }
     await tx.update(tripSchedules).set({ status: 'cancelled' }).where(eq(tripSchedules.id, s.id));
     await writeAudit(tx, {
@@ -480,8 +507,9 @@ export async function cancelSchedule(
       entity: 'schedule',
       entityId: s.id,
       before: { status: s.status },
-      after: { status: 'cancelled', reason },
+      after: { status: 'cancelled', reason, cancelledBookings: active.length, refundTotal },
     });
+    return { cancelledBookings: active.length, refundTotal };
   });
 }
 

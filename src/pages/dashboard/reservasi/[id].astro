@@ -1,8 +1,9 @@
 ---
 // Detail Reservasi (DB-28): hanya baca. Semua angka (harga, DP beku, sudah dibayar, sisa) datang dari
 // features/reservations; halaman tidak menghitung ulang. Satu-satunya aksi nyata adalah tautan ke antrean
-// verifikasi Pembayaran (verifikasi tetap di halaman itu). Pembatalan, pindah jadwal, kirim ulang konfirmasi,
-// dan catatan internal belum ada di server, jadi tidak ditampilkan. Izin `reservasi.kelola` dicek di server.
+// verifikasi Pembayaran (verifikasi tetap di halaman itu). Aksi: batalkan reservasi (refund menunggu Owner) dan tolak
+// pengajuan pembatalan pelanggan; keduanya form ke endpoint di folder [id]/ dan kembali lewat redirect dengan kunci tetap.
+// Pindah jadwal, kirim ulang konfirmasi, dan catatan internal belum ada. Izin `reservasi.kelola` dicek di server.
 import '../../../styles/pages/dashboard-reservasi.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Badge from '../../../components/dashboard/Badge.astro';
@@ -10,6 +11,7 @@ import Icon from '../../../components/dashboard/Icon.astro';
 import {
   ago,
   bookingTone,
+  cancelFlash,
   dateWithDay,
   eventLabel,
   formatBytes,
@@ -22,6 +24,14 @@ import {
   whatsappLink,
 } from '../../../components/dashboard/lib';
 import { BOOKING_STATUS_LABEL, getReservation } from '../../../features/reservations/queries';
+import {
+  MANUAL_METHODS,
+  MANUAL_METHOD_LABEL,
+  NOTE_MAX,
+  cancellationQuote,
+  REASON_MAX,
+} from '../../../features/booking';
+import { refundsOfBooking } from '../../../features/refunds';
 import { formatDuration, formatRupiah } from '../../../lib/format';
 import { guard } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
@@ -29,7 +39,9 @@ import { getDb } from '../../../server/db';
 const g = guard(Astro.locals, 'reservasi.kelola');
 if ('response' in g) return g.response;
 
-const detail = await getReservation(getDb(), Astro.params.id ?? '');
+const db = getDb();
+const detail = await getReservation(db, Astro.params.id ?? '');
+const flash = cancelFlash(Astro.url.searchParams.get('hasil'), Astro.url.searchParams.get('galat'));
 const back = safeBack(Astro.url.searchParams.get('balik'));
 const now = new Date();
 if (!detail) Astro.response.status = 404;
@@ -40,6 +52,18 @@ const schedule = detail?.schedule ?? null;
 const awaiting = detail?.payments.find((p) => p.status === 'needs_verification');
 const tripTitle = trip?.title ?? 'Private Trip';
 const wa = b ? whatsappLink(b.contactPhone) : null;
+const cancellable = !!b && ['pending_payment', 'confirmed', 'needs_attention'].includes(b.status);
+const quote = b && cancellable ? await cancellationQuote(db, b, now) : null;
+const refundInfo = b ? await refundsOfBooking(db, b.id) : null;
+// Pencatatan pembayaran manual: DP untuk booking yang menunggu bayar, pelunasan untuk Confirmed yang masih berutang.
+const recordDp = !!b && b.status === 'pending_payment' && !awaiting;
+const recordBalance =
+  !!b &&
+  b.status === 'confirmed' &&
+  (b.balanceStatus === 'due' || b.balanceStatus === 'overdue') &&
+  !awaiting;
+const recordDefault = recordDp && b ? b.dpAmount : (detail?.remainingAmount ?? 0);
+const selfPath = b ? `/dashboard/reservasi/${b.id}` : '';
 const holding = !!b && ['pending_payment', 'confirmed', 'completed'].includes(b.status);
 
 let paymentSummary = '';
@@ -84,12 +108,23 @@ if (detail && b) {
         </p>
       </div>
 
+      {flash && (
+        <div
+          class="d-flash"
+          data-tone={flash.tone}
+          role={flash.tone === 'bad' ? 'alert' : 'status'}
+        >
+          <Icon name={flash.tone === 'ok' ? 'check' : 'alert'} size={16} />
+          <span>{flash.text}</span>
+        </div>
+      )}
+
       {b.status === 'needs_attention' && (
         <div class="d-flash" data-tone="warn" role="status">
           <Icon name="alert" size={16} />
           <span>
-            Kuota habis setelah hold berakhir. Putuskan pindah jadwal atau refund; fitur ini
-            menyusul.
+            Kuota habis setelah hold berakhir. Batalkan reservasi ini dengan refund penuh (bawaan,
+            menunggu Owner), atau hubungi pelanggan untuk jadwal lain; pindah jadwal belum ada.
           </span>
         </div>
       )}
@@ -133,7 +168,10 @@ if (detail && b) {
               </div>
               <div class="d-rw">
                 <dt>Dibuat</dt>
-                <dd>{stamp(b.createdAt, true)} WIB</dd>
+                <dd>
+                  {stamp(b.createdAt, true)} WIB
+                  {b.source === 'manual' && <small>Reservasi manual oleh staf</small>}
+                </dd>
               </div>
             </dl>
             {schedule && (
@@ -359,7 +397,165 @@ if (detail && b) {
                 </a>
               </div>
             )}
-            <p class="d-note">Pembatalan, pindah jadwal, dan catatan internal menyusul.</p>
+            {(recordDp || recordBalance) && (
+              <details class="r-cancel">
+                <summary class="d-bt" data-tone="primary">
+                  Catat pembayaran diterima
+                </summary>
+                <form method="post" action={`${selfPath}/catat-bayar`} data-once>
+                  <div class="d-fd">
+                    <label for="metode-bayar">Metode</label>
+                    <select class="d-in" id="metode-bayar" name="metode">
+                      {MANUAL_METHODS.map((m) => (
+                        <option value={m}>{MANUAL_METHOD_LABEL[m]}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div class="d-fd">
+                    <label for="nominal-bayar">
+                      {recordDp ? 'Nominal DP diterima (Rp)' : 'Nominal pelunasan (Rp)'}
+                    </label>
+                    <input
+                      class="d-in"
+                      id="nominal-bayar"
+                      name="nominal"
+                      type="text"
+                      inputmode="numeric"
+                      autocomplete="off"
+                      required
+                      value={String(recordDefault)}
+                      readonly={recordBalance}
+                    />
+                    <span class="d-help">
+                      {recordDp
+                        ? `Antara DP ${formatRupiah(b.dpAmount)} dan total ${formatRupiah(b.totalAmount)}.`
+                        : 'Harus sama dengan sisa tagihan; booking menjadi lunas.'}
+                    </span>
+                  </div>
+                  <div class="d-fd">
+                    <label for="catatan-bayar">Catatan (opsional)</label>
+                    <input
+                      class="d-in"
+                      id="catatan-bayar"
+                      name="catatan"
+                      type="text"
+                      maxlength={NOTE_MAX}
+                      placeholder="Mis. diterima tunai di kantor"
+                    />
+                  </div>
+                  <button class="d-bt" data-tone="primary" type="submit">
+                    Catat dan setujui pembayaran
+                  </button>
+                </form>
+              </details>
+            )}
+            {b.cancelRequestedAt && b.status === 'confirmed' && (
+              <div class="r-req" role="status">
+                <b>Pelanggan mengajukan pembatalan ({stamp(b.cancelRequestedAt, true)} WIB)</b>
+                {b.cancelRequestReason ?? 'Tanpa alasan.'}
+                <details class="r-cancel">
+                  <summary class="d-bt">Tolak pengajuan</summary>
+                  <form method="post" action={`${selfPath}/tolak-batal`} data-once>
+                    <div class="d-fd">
+                      <label for="alasan-tolak">Alasan penolakan (dikirim ke pelanggan)</label>
+                      <textarea
+                        class="d-ta"
+                        id="alasan-tolak"
+                        name="alasan"
+                        rows="3"
+                        required
+                        minlength="3"
+                        maxlength={REASON_MAX}
+                      ></textarea>
+                    </div>
+                    <button class="d-bt" type="submit">
+                      Tolak pengajuan
+                    </button>
+                  </form>
+                </details>
+              </div>
+            )}
+            {refundInfo && refundInfo.rows.length > 0 && (
+              <p class="r-refund">
+                <b>Refund:</b>{' '}
+                {refundInfo.processed > 0 &&
+                  `${formatRupiah(refundInfo.processed)} sudah ditransfer. `}
+                {refundInfo.approved > 0 &&
+                  `${formatRupiah(refundInfo.approved)} disetujui, menunggu transfer. `}
+                {refundInfo.pending > 0 &&
+                  `${formatRupiah(refundInfo.pending)} menunggu persetujuan Owner. `}
+                {refundInfo.rejected > 0 && `${formatRupiah(refundInfo.rejected)} ditolak Owner. `}
+                <a class="ac" href="/dashboard/refund">
+                  Buka Refund
+                </a>
+              </p>
+            )}
+            {cancellable && quote && (
+              <details class="r-cancel">
+                <summary class="d-bt" data-tone="danger">
+                  Batalkan reservasi
+                </summary>
+                <form method="post" action={`${selfPath}/batalkan`} data-once>
+                  <div class="d-fd">
+                    <label for="alasan-batal">Alasan pembatalan (catatan internal)</label>
+                    <textarea
+                      class="d-ta"
+                      id="alasan-batal"
+                      name="alasan"
+                      rows="3"
+                      required
+                      minlength="3"
+                      maxlength={REASON_MAX}
+                    ></textarea>
+                  </div>
+                  {quote.refundable > 0 && (
+                    <div class="d-fd">
+                      <label for="nominal-refund">Refund yang diajukan (Rp)</label>
+                      <input
+                        class="d-in"
+                        id="nominal-refund"
+                        name="nominal"
+                        type="text"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        value={
+                          b.status === 'needs_attention'
+                            ? String(quote.refundable)
+                            : quote.suggested !== null
+                              ? String(quote.suggested)
+                              : ''
+                        }
+                        required={quote.suggested === null && b.status !== 'needs_attention'}
+                      />
+                      <span class="d-help">
+                        Sudah dibayar {formatRupiah(quote.refundable)}.{' '}
+                        {b.status === 'needs_attention'
+                          ? 'Kursi habis setelah pembayaran: usulan refund penuh.'
+                          : quote.percent === null
+                            ? 'Tanggal berangkat belum diketahui, jadi nominal ditentukan manual.'
+                            : `Berangkat ${quote.daysBefore} hari lagi: kebijakan ${quote.percent}% = ${formatRupiah(quote.suggested ?? 0)}.`}{' '}
+                        Refund selalu menunggu persetujuan Owner.
+                      </span>
+                    </div>
+                  )}
+                  <label class="d-chk">
+                    <input type="checkbox" name="konfirmasi" value="ya" required />
+                    <span>
+                      Saya paham reservasi ini dibatalkan, kursi dilepas, dan pemesan diberi tahu.
+                      Tindakan ini tidak bisa diurungkan.
+                    </span>
+                  </label>
+                  <button class="d-bt" data-tone="danger" type="submit">
+                    Batalkan reservasi
+                  </button>
+                </form>
+              </details>
+            )}
+            <p class="d-note">
+              {cancellable
+                ? 'Bukti pembayaran yang belum diverifikasi menahan pembatalan. Pindah jadwal dan catatan internal menyusul.'
+                : 'Reservasi ini tidak bisa dibatalkan lagi.'}
+            </p>
           </section>
 
           <section class="d-pn" aria-labelledby="h-riwayat">

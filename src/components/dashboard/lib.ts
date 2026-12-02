@@ -127,6 +127,63 @@ export function paymentFlash(result: string | null, error: string | null): Flash
   return null;
 }
 
+// ---- Pembatalan dan refund ----
+
+const CANCEL_RESULTS: Record<string, Flash> = {
+  dibatalkan: {
+    tone: 'ok',
+    text: 'Reservasi dibatalkan, kursi dilepas, dan pemesan diberi tahu lewat email. Bila ada refund, pengajuannya menunggu persetujuan Owner.',
+  },
+  dibuat: {
+    tone: 'ok',
+    text: 'Reservasi manual dibuat dan pembayaran dicatat. Booking langsung Confirmed dan pemesan menerima email konfirmasi.',
+  },
+  dicatat: {
+    tone: 'ok',
+    text: 'Pembayaran dicatat dan disetujui. Pemesan menerima email konfirmasi.',
+  },
+  'batal-ditolak': {
+    tone: 'ok',
+    text: 'Pengajuan pembatalan ditolak. Reservasi tetap Confirmed dan pemesan diberi tahu lewat email.',
+  },
+};
+const CANCEL_ERRORS: Record<string, Flash> = {
+  'tidak-ditemukan': { tone: 'bad', text: 'Reservasi tidak ditemukan.' },
+  status: {
+    tone: 'bad',
+    text: 'Status reservasi sudah berubah, jadi aksi tidak dijalankan. Halaman ini menampilkan keadaan terbaru.',
+  },
+  alasan: {
+    tone: 'bad',
+    text: 'Alasan wajib diisi (3 sampai 500 karakter). Tidak ada yang diubah.',
+  },
+  nominal: {
+    tone: 'bad',
+    text: 'Nominal refund tidak valid: harus bilangan bulat dan tidak boleh melebihi jumlah yang sudah dibayar. Tidak ada yang diubah.',
+  },
+  verifikasi: {
+    tone: 'bad',
+    text: 'Ada bukti pembayaran yang belum diverifikasi. Putuskan dulu di Pembayaran, lalu batalkan. Tidak ada yang diubah.',
+  },
+  konfirmasi: {
+    tone: 'bad',
+    text: 'Centang konfirmasi dulu untuk membatalkan. Tidak ada yang diubah.',
+  },
+  bayar: {
+    tone: 'bad',
+    text: 'Pembayaran tidak dicatat: nominal atau metode tidak valid. DP harus antara DP dan total; pelunasan harus sama dengan sisa tagihan.',
+  },
+  antrean: {
+    tone: 'bad',
+    text: 'Ada bukti pembayaran yang menunggu verifikasi. Putuskan di antrean Pembayaran dulu. Tidak ada yang diubah.',
+  },
+};
+export function cancelFlash(result: string | null, error: string | null): Flash | null {
+  if (error && Object.hasOwn(CANCEL_ERRORS, error)) return CANCEL_ERRORS[error]!;
+  if (result && Object.hasOwn(CANCEL_RESULTS, result)) return CANCEL_RESULTS[result]!;
+  return null;
+}
+
 // ---- Reservasi ----
 
 type BookingTone = 'ok' | 'warn' | 'bad' | 'info' | 'neutral';
@@ -182,6 +239,24 @@ export function eventLabel(action: string): string {
       return 'Pelunasan melewati jatuh tempo';
     case 'booking.completed':
       return 'Perjalanan selesai';
+    case 'booking.created_manual':
+      return 'Reservasi manual dibuat';
+    case 'payment.recorded':
+      return 'Pembayaran dicatat staf';
+    case 'booking.cancelled':
+      return 'Reservasi dibatalkan';
+    case 'booking.cancel_requested':
+      return 'Pelanggan mengajukan pembatalan';
+    case 'booking.cancel_request_declined':
+      return 'Pengajuan pembatalan ditolak';
+    case 'refund.requested':
+      return 'Refund diajukan';
+    case 'refund.approved':
+      return 'Refund disetujui';
+    case 'refund.rejected':
+      return 'Refund ditolak';
+    case 'refund.processed':
+      return 'Refund ditransfer';
     case 'quote_request.submitted':
       return 'Permintaan diterima';
     case 'quote_request.claimed':
@@ -315,7 +390,11 @@ const SCHEDULE_ERRORS: Record<string, Flash> = {
   },
   aktif: {
     tone: 'bad',
-    text: 'Jadwal masih punya booking aktif (menunggu bayar, confirmed, atau perlu perhatian), jadi belum bisa dibatalkan. Tangani booking itu di Reservasi dulu, atau pakai Tutup booking untuk menghentikan pemesanan baru.',
+    text: 'Jadwal masih punya booking aktif (menunggu bayar, confirmed, atau perlu perhatian), jadi belum bisa dibatalkan. Centang "Batalkan juga semua booking aktif" untuk membatalkan semuanya dengan refund penuh, tangani dulu di Reservasi, atau pakai Tutup booking untuk menghentikan pemesanan baru.',
+  },
+  verifikasi: {
+    tone: 'bad',
+    text: 'Ada booking di jadwal ini dengan bukti pembayaran yang belum diverifikasi. Putuskan dulu di Pembayaran, lalu batalkan jadwalnya. Tidak ada yang diubah.',
   },
   alasan: {
     tone: 'bad',

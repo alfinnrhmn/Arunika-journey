@@ -1,0 +1,73 @@
+---
+// Pembatalan oleh pelanggan. Booking yang belum membayar apa pun dibatalkan langsung; booking Confirmed hanya
+// diajukan dan diputuskan tim (uang yang sudah masuk tidak dikembalikan sepihak). Perkiraan refund dihitung server
+// dari kebijakan batal dan hanya informasi; nominal akhir ditetapkan tim dan disetujui Owner. Form biasa
+// (POST-Redirect-GET) ke /pesanan/<kode>/batal; status dan nominal tidak pernah dipercaya dari klien.
+import SectionHead from './SectionHead.astro';
+import { formatRupiah } from '../../../lib/format';
+import type { RefundQuote } from '../../../features/booking/cancel';
+import type { BookingView } from '../../../features/booking/status';
+
+interface Props {
+  view: BookingView;
+  quote: RefundQuote | null;
+  num: string;
+  /** Teks galat yang sudah dipetakan (bukan nilai query mentah). */
+  error?: string | null;
+}
+const { view, quote, num, error = null } = Astro.props;
+const paid = view.status === 'confirmed';
+const requested = !!view.cancelRequestedAt;
+---
+
+<div id="batalkan">
+  <SectionHead num={num} title={paid ? 'Ajukan pembatalan' : 'Batalkan booking'} />
+  {requested ? (
+    <p class="bs-fine">
+      <b>Pengajuan pembatalan Anda sudah kami terima.</b> Tim kami akan meninjaunya dan mengabari
+      Anda lewat email. Booking tetap berlaku sampai ada keputusan.
+    </p>
+  ) : (
+    <form class="bs-proof" method="post" action={`/pesanan/${view.code}/batal`}>
+      {error && (
+        <p class="bs-err" role="alert">
+          <span>{error}</span>
+        </p>
+      )}
+      {paid ? (
+        <p class="bs-hint">
+          Pembatalan booking yang sudah dibayar diputuskan oleh tim kami.
+          {quote?.suggested !== null && quote?.percent !== null && quote ? (
+            <>
+              {' '}
+              Bila dibatalkan hari ini ({quote.daysBefore} hari sebelum berangkat), perkiraan refund{' '}
+              <b>{quote.percent}%</b> dari {formatRupiah(quote.refundable)} yang sudah dibayar,
+              yaitu <b>{formatRupiah(quote.suggested ?? 0)}</b>. Nominal akhir disetujui tim kami.
+            </>
+          ) : (
+            ' Nominal refund ditentukan tim setelah pengajuan Anda.'
+          )}
+        </p>
+      ) : (
+        <p class="bs-hint">
+          Booking ini belum dibayar, jadi pembatalan tidak dikenai biaya. Kursi Anda dilepas segera.
+        </p>
+      )}
+      <label class="q" for="alasan-batal">
+        Alasan (opsional)
+      </label>
+      <textarea class="bs-ta" id="alasan-batal" name="alasan" rows="3" maxlength="500"></textarea>
+      <label class="bs-check">
+        <input type="checkbox" name="konfirmasi" value="ya" required />
+        <span>
+          {paid
+            ? 'Saya mengajukan pembatalan booking ini.'
+            : 'Saya ingin membatalkan booking ini. Kursi akan dilepas dan tidak bisa dikembalikan.'}
+        </span>
+      </label>
+      <button class="bs-btn" data-tone="secondary" type="submit">
+        <span>{paid ? 'Ajukan pembatalan' : 'Batalkan booking'}</span>
+      </button>
+    </form>
+  )}
+</div>
