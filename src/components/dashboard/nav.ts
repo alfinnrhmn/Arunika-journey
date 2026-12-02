@@ -118,7 +118,13 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
         href: '/dashboard/pengaturan',
         ability: 'pengaturan.kelola',
       },
-      { key: 'audit', label: 'Log Audit', icon: 'shield', ability: 'audit.lihat' },
+      {
+        key: 'audit',
+        label: 'Log Audit',
+        icon: 'shield',
+        href: '/dashboard/audit',
+        ability: 'audit.lihat',
+      },
     ],
   },
 ];
