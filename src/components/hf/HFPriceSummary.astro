@@ -11,12 +11,15 @@ interface Props {
   extraLabel?: string;
   /** Catatan di bawah sisa pelunasan (jadwal pelunasan belum ditentukan klien). */
   balanceNote?: string;
+  /** `peserta` (bawaan): "Rp x × n peserta" per jenis peserta. `label`: tampilkan label baris apa adanya (rincian proposal Private Trip). */
+  lineMode?: 'peserta' | 'label';
 }
 const {
   price,
   heading = 'Rincian harga',
   extraLabel = 'Tidak ada',
   balanceNote = 'dilunasi sesuai jadwal pelunasan [diisi klien].',
+  lineMode = 'peserta',
 } = Astro.props;
 ---
 
@@ -25,7 +28,9 @@ const {
   {price.lines.map((l) => (
     <div class="row" data-ps="line">
       <span data-ps="line-label">
-        {formatRupiah(l.unitPrice)} × {l.qty} {l.label === 'Anak' ? 'anak' : 'peserta'}
+        {lineMode === 'label'
+          ? l.label
+          : `${formatRupiah(l.unitPrice)} × ${l.qty} ${l.label === 'Anak' ? 'anak' : 'peserta'}`}
       </span>
       <span data-ps="line-amount">{formatRupiah(l.amount)}</span>
     </div>
@@ -84,6 +89,7 @@ const {
     white-space: nowrap;
   }
   .hf-ps .total {
+    flex-wrap: wrap;
     align-items: baseline;
     padding-top: 12px;
     border-top: 1px solid var(--color-line);

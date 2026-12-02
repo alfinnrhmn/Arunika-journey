@@ -448,3 +448,29 @@
 .m-hint .m-link {
   font-size: inherit;
 }
+
+/* Halaman akses tanpa sesi (undangan, lupa sandi, minta akses): kartu kaca sendirian, di tengah (tanpa kolom teks di kiri). */
+.m-hero[data-mode='kartu'] {
+  justify-content: center;
+}
+.m-hero[data-mode='kartu'] .m-glass {
+  margin-right: 0;
+  max-width: calc(100% - 32px);
+}
+
+/* Kolom jebakan bot (formulir publik): tidak terlihat dan tidak bisa difokus manusia. */
+.m-trap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+textarea.m-in {
+  height: auto;
+  min-height: 84px;
+  padding: 10px 12px;
+  line-height: 20px;
+  resize: vertical;
+  font-family: inherit;
+}

@@ -1,0 +1,167 @@
+---
+// Minta undangan ke Owner (publik, dari layar Masuk). Formulir hanya mencatat nama, email, dan catatan singkat; tidak
+// memberi akses apa pun. Owner meninjau di Pengguna dan Peran (features/staff/access.ts). Jawaban SELALU sama
+// (diterima) walau email sudah terdaftar, sudah menunggu, atau antrean penuh: tidak bisa dipakai menebak akun. Dibatasi
+// per IP; kolom jebakan `situs` disembunyikan untuk manusia (isi = bot, diabaikan diam-diam).
+import AuthShell from '../../components/dashboard/AuthShell.astro';
+import Icon from '../../components/dashboard/Icon.astro';
+import Dashboard from '../../layouts/Dashboard.astro';
+import { isStaffError } from '../../features/staff/admin';
+import { NOTE_MAX, parseAccessForm, submitAccessRequest } from '../../features/staff/access';
+import { getDb } from '../../server/db';
+import { rateLimit } from '../../server/rate-limit';
+
+let view: 'form' | 'sent' | 'limited' = 'form';
+let issues: Record<string, string> = {};
+let values = { nama: '', email: '', catatan: '' };
+
+if (Astro.request.method === 'POST') {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  const get = (k: string, max: number) => {
+    const v = form?.get(k);
+    return typeof v === 'string' ? v.slice(0, max) : '';
+  };
+  values = {
+    nama: get('nama', 120),
+    email: get('email', 260),
+    catatan: get('catatan', NOTE_MAX + 50),
+  };
+  const limit = rateLimit(`akses:${Astro.clientAddress ?? 'unknown'}`, 5, 60 * 60_000);
+  if (!limit.allowed) {
+    view = 'limited';
+    Astro.response.status = 429;
+    Astro.response.headers.set('Retry-After', String(limit.retryAfter));
+  } else if (get('situs', 200)) {
+    // Bot: tampak berhasil, tidak mencatat apa pun.
+    view = 'sent';
+  } else {
+    const parsed = parseAccessForm(values);
+    if (!parsed.ok) {
+      issues = parsed.issues;
+      Astro.response.status = 422;
+    } else {
+      try {
+        await submitAccessRequest(getDb(), parsed.value);
+        view = 'sent';
+      } catch (e) {
+        if (!isStaffError(e)) throw e;
+        issues = (e.detail.issues as Record<string, string>) ?? {};
+        Astro.response.status = 422;
+      }
+    }
+  }
+}
+const err = (k: string) => issues[k];
+---
+
+<Dashboard title="Minta undangan" bare>
+  <AuthShell>
+    {view === 'form' && (
+      <>
+        <div>
+          <h1>Minta undangan ke Owner</h1>
+          <p class="m-sub">
+            Akun dashboard hanya dibuat oleh Owner. Isi data Anda; bila disetujui, undangan dikirim
+            ke email ini.
+          </p>
+        </div>
+        <form class="m-form" method="post" action="/dashboard/minta-akses">
+          {Object.keys(issues).length > 0 && (
+            <div class="m-err" role="alert" id="galat-akses">
+              <Icon name="alert" size={16} />
+              <span>Permintaan belum terkirim. Periksa isian yang ditandai.</span>
+            </div>
+          )}
+          <div class="m-f">
+            <label for="nama">Nama lengkap</label>
+            <input
+              class="m-in"
+              id="nama"
+              name="nama"
+              type="text"
+              maxlength="100"
+              required
+              autocomplete="name"
+              value={values.nama}
+              aria-invalid={err('nama') ? 'true' : undefined}
+            />
+            {err('nama') && <span class="m-hint">{err('nama')}</span>}
+          </div>
+          <div class="m-f">
+            <label for="email">Email</label>
+            <input
+              class="m-in"
+              id="email"
+              name="email"
+              type="email"
+              inputmode="email"
+              maxlength="254"
+              required
+              autocomplete="email"
+              placeholder="nama@arunikajourney.id"
+              value={values.email}
+              aria-invalid={err('email') ? 'true' : undefined}
+            />
+            {err('email') && <span class="m-hint">{err('email')}</span>}
+          </div>
+          <div class="m-f">
+            <label for="catatan">Catatan untuk Owner (opsional)</label>
+            <textarea
+              class="m-in"
+              id="catatan"
+              name="catatan"
+              rows="3"
+              maxlength={NOTE_MAX}
+              aria-invalid={err('catatan') ? 'true' : undefined}
+            >{values.catatan}</textarea>
+            {err('catatan') && <span class="m-hint">{err('catatan')}</span>}
+          </div>
+          <div class="m-trap" aria-hidden="true">
+            <label for="situs">Jangan diisi</label>
+            <input id="situs" name="situs" type="text" tabindex="-1" autocomplete="off" />
+          </div>
+          <button class="d-bt" data-tone="primary" data-size="md" type="submit">
+            Kirim permintaan
+          </button>
+          <p class="m-end">
+            <a class="m-link" href="/dashboard/masuk">
+              Kembali ke halaman masuk
+            </a>
+          </p>
+        </form>
+      </>
+    )}
+
+    {view === 'sent' && (
+      <>
+        <div>
+          <h1>Permintaan terkirim</h1>
+          <p class="m-sub">
+            Owner akan meninjau permintaan Anda. Bila disetujui, Anda menerima undangan untuk
+            membuat kata sandi. Menolak tidak memberi tahu pemohon.
+          </p>
+        </div>
+        <a class="d-bt" data-tone="primary" data-size="md" href="/dashboard/masuk">
+          Kembali ke halaman masuk
+        </a>
+      </>
+    )}
+
+    {view === 'limited' && (
+      <>
+        <div>
+          <h1>Terlalu banyak permintaan</h1>
+          <p class="m-sub">Tunggu sekitar satu jam, lalu coba lagi.</p>
+        </div>
+        <a class="d-bt" data-size="md" href="/dashboard/masuk">
+          Kembali ke halaman masuk
+        </a>
+      </>
+    )}
+  </AuthShell>
+</Dashboard>

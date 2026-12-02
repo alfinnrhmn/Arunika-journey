@@ -178,6 +178,10 @@ export function eventLabel(action: string): string {
       return 'Pembayaran ditolak';
     case 'booking.expired':
       return 'Reservasi kedaluwarsa';
+    case 'booking.balance_overdue':
+      return 'Pelunasan melewati jatuh tempo';
+    case 'booking.completed':
+      return 'Perjalanan selesai';
     case 'quote_request.submitted':
       return 'Permintaan diterima';
     case 'quote_request.claimed':
@@ -198,6 +202,12 @@ export function eventLabel(action: string): string {
       return 'Pelanggan meminta revisi';
     case 'quote_request.expired':
       return 'Kedaluwarsa: proposal tidak diputuskan';
+    case 'quote_request.converted':
+      return 'Booking dan tagihan DP dibuat';
+    case 'quote_request.payment_link_resent':
+      return 'Tautan pembayaran dikirim ulang';
+    case 'quote_request.reopened':
+      return 'Dibuka lagi: batas bayar DP lewat';
     default:
       return 'Perubahan tercatat';
   }
@@ -209,7 +219,8 @@ export function eventLabel(action: string): string {
  */
 export function safeBack(
   value: string | null | undefined,
-  base: '/dashboard/reservasi' | '/dashboard/request' = '/dashboard/reservasi',
+  base:
+    '/dashboard/reservasi' | '/dashboard/request' | '/dashboard/jadwal' = '/dashboard/reservasi',
 ): string {
   if (!value) return base;
   if (value.includes('..') || value.includes('//') || value.includes('\\')) return base;
@@ -244,6 +255,14 @@ const REQUEST_RESULTS: Record<string, Flash> = {
     text: 'Permintaan mulai disusun. Anda menjadi PIC bila sebelumnya belum ada.',
   },
   ditutup: { tone: 'ok', text: 'Permintaan ditutup sebagai Tidak dilanjutkan.' },
+  booking: {
+    tone: 'ok',
+    text: 'Booking dan tagihan DP dibuat. Pelanggan menerima tautan pembayaran lewat email dan Cek Status; buktinya masuk ke antrean Pembayaran.',
+  },
+  tautan: {
+    tone: 'ok',
+    text: 'Tautan pembayaran baru dikirim ke email pemesan. Tautan sebelumnya tidak berlaku lagi.',
+  },
   'proposal-kirim': {
     tone: 'ok',
     text: 'Proposal terkirim. Pelanggan melihatnya lewat tautan di email atau lewat Cek Status.',
@@ -270,5 +289,143 @@ const REQUEST_ERRORS: Record<string, Flash> = {
 export function requestFlash(result: string | null, error: string | null): Flash | null {
   if (error && Object.hasOwn(REQUEST_ERRORS, error)) return REQUEST_ERRORS[error]!;
   if (result && Object.hasOwn(REQUEST_RESULTS, result)) return REQUEST_RESULTS[result]!;
+  return null;
+}
+
+// ---- Jadwal dan Kuota ----
+
+const SCHEDULE_RESULTS: Record<string, Flash> = {
+  tersimpan: { tone: 'ok', text: 'Perubahan jadwal tersimpan.' },
+  terbit: {
+    tone: 'ok',
+    text: 'Jadwal diterbitkan. Jadwal kini tampil di website dan bisa dipesan.',
+  },
+  tutup: {
+    tone: 'ok',
+    text: 'Booking ditutup. Pemesanan baru berhenti; booking yang sudah ada tidak berubah.',
+  },
+  buka: { tone: 'ok', text: 'Booking dibuka kembali.' },
+  batal: { tone: 'ok', text: 'Jadwal dibatalkan.' },
+};
+const SCHEDULE_ERRORS: Record<string, Flash> = {
+  'tidak-ditemukan': { tone: 'bad', text: 'Jadwal tidak ditemukan.' },
+  status: {
+    tone: 'bad',
+    text: 'Status jadwal sudah berubah, jadi aksi tidak dijalankan. Halaman ini menampilkan keadaan terbaru.',
+  },
+  aktif: {
+    tone: 'bad',
+    text: 'Jadwal masih punya booking aktif (menunggu bayar, confirmed, atau perlu perhatian), jadi belum bisa dibatalkan. Tangani booking itu di Reservasi dulu, atau pakai Tutup booking untuk menghentikan pemesanan baru.',
+  },
+  alasan: {
+    tone: 'bad',
+    text: 'Alasan pembatalan wajib diisi (3 sampai 500 karakter). Tidak ada yang diubah.',
+  },
+  aksi: { tone: 'bad', text: 'Aksi tidak dikenal. Tidak ada yang diubah.' },
+};
+/**
+ * Kilas balik halaman Jadwal: kunci tetap dari redirect dipetakan ke teks. `dibuat` memuat jumlah (`n`, `lewat`) yang
+ * hanya diterima bila berupa bilangan bulat kecil; nilai query lain tidak pernah dipantulkan.
+ */
+export function scheduleFlash(
+  result: string | null,
+  error: string | null,
+  counts: { n?: string | null; lewat?: string | null } = {},
+): Flash | null {
+  if (error && Object.hasOwn(SCHEDULE_ERRORS, error)) return SCHEDULE_ERRORS[error]!;
+  if (result === 'dibuat') {
+    const num = (v: string | null | undefined) => (v && /^\d{1,3}$/.test(v) ? Number(v) : 0);
+    const n = num(counts.n);
+    const skipped = num(counts.lewat);
+    if (n < 1) return { tone: 'ok', text: 'Jadwal dibuat.' };
+    return {
+      tone: 'ok',
+      text: `${n} jadwal dibuat${skipped > 0 ? `; ${skipped} tanggal dilewati karena sudah ada jadwal untuk paket yang sama` : ''}.`,
+    };
+  }
+  if (result && Object.hasOwn(SCHEDULE_RESULTS, result)) return SCHEDULE_RESULTS[result]!;
+  return null;
+}
+
+// ---- Destinasi ----
+
+const DESTINATION_RESULTS: Record<string, Flash> = {
+  dibuat: { tone: 'ok', text: 'Destinasi dibuat.' },
+  tersimpan: { tone: 'ok', text: 'Perubahan destinasi tersimpan.' },
+  dihapus: { tone: 'ok', text: 'Destinasi dihapus.' },
+};
+const DESTINATION_ERRORS: Record<string, Flash> = {
+  'tidak-ditemukan': { tone: 'bad', text: 'Destinasi tidak ditemukan atau sudah dihapus.' },
+  dipakai: {
+    tone: 'bad',
+    text: 'Destinasi masih dipakai paket trip, jadi belum bisa dihapus. Lepaskan dari paketnya dulu.',
+  },
+  aksi: { tone: 'bad', text: 'Aksi tidak dikenal. Tidak ada yang diubah.' },
+};
+/** Kilas balik halaman Destinasi: kunci tetap dari redirect dipetakan ke teks (nilai query tidak dipantulkan). */
+export function destinationFlash(result: string | null, error: string | null): Flash | null {
+  if (error && Object.hasOwn(DESTINATION_ERRORS, error)) return DESTINATION_ERRORS[error]!;
+  if (result && Object.hasOwn(DESTINATION_RESULTS, result)) return DESTINATION_RESULTS[result]!;
+  return null;
+}
+
+// ---- Paket Trip ----
+
+const TRIP_RESULTS: Record<string, Flash> = {
+  dibuat: {
+    tone: 'ok',
+    text: 'Paket dibuat. Tambahkan jadwal agar Open Trip bisa dipesan.',
+  },
+  tersimpan: { tone: 'ok', text: 'Perubahan paket tersimpan.' },
+  dihapus: { tone: 'ok', text: 'Paket dihapus.' },
+};
+const TRIP_ERRORS: Record<string, Flash> = {
+  'tidak-ditemukan': { tone: 'bad', text: 'Paket tidak ditemukan atau sudah dihapus.' },
+  jadwal: {
+    tone: 'bad',
+    text: 'Paket masih punya jadwal, jadi belum bisa dihapus. Ubah statusnya menjadi Draf bila ingin menyembunyikannya dari situs.',
+  },
+  aksi: { tone: 'bad', text: 'Aksi tidak dikenal. Tidak ada yang diubah.' },
+};
+/** Kilas balik halaman Paket Trip: kunci tetap dari redirect dipetakan ke teks (nilai query tidak dipantulkan). */
+export function tripFlash(result: string | null, error: string | null): Flash | null {
+  if (error && Object.hasOwn(TRIP_ERRORS, error)) return TRIP_ERRORS[error]!;
+  if (result && Object.hasOwn(TRIP_RESULTS, result)) return TRIP_RESULTS[result]!;
+  return null;
+}
+
+const STAFF_RESULTS: Record<string, Flash> = {
+  dinonaktifkan: {
+    tone: 'ok',
+    text: 'Pengguna dinonaktifkan dan langsung keluar dari semua perangkat. Riwayat perubahannya tetap tersimpan.',
+  },
+  diaktifkan: {
+    tone: 'ok',
+    text: 'Pengguna diaktifkan lagi. Ia bisa masuk dengan kata sandi dan 2FA yang sama.',
+  },
+  reset2fa: {
+    tone: 'ok',
+    text: '2FA direset. Pengguna itu keluar dari semua perangkat dan wajib mengaktifkan autentikator baru saat masuk berikutnya.',
+  },
+  'akses-ditolak': { tone: 'ok', text: 'Permintaan akses ditolak. Pemohon tidak diberi tahu.' },
+  dibatalkan: {
+    tone: 'ok',
+    text: 'Undangan dibatalkan. Tautan yang sudah dikirim tidak berlaku lagi.',
+  },
+};
+const STAFF_ERRORS: Record<string, Flash> = {
+  'tidak-ditemukan': { tone: 'bad', text: 'Pengguna tidak ditemukan.' },
+  status: {
+    tone: 'bad',
+    text: 'Status pengguna sudah berubah. Muat ulang halaman untuk melihat keadaan terbaru.',
+  },
+  diri: { tone: 'bad', text: 'Anda tidak bisa menonaktifkan akun Anda sendiri.' },
+  owner: { tone: 'bad', text: 'Akun Owner tidak bisa diubah dari halaman ini.' },
+  aksi: { tone: 'bad', text: 'Aksi tidak dikenal. Tidak ada yang diubah.' },
+};
+/** Kilas balik halaman Pengguna dan Peran: kunci tetap dipetakan ke teks (nilai query tidak dipantulkan). */
+export function staffFlash(result: string | null, error: string | null): Flash | null {
+  if (error && Object.hasOwn(STAFF_ERRORS, error)) return STAFF_ERRORS[error]!;
+  if (result && Object.hasOwn(STAFF_RESULTS, result)) return STAFF_RESULTS[result]!;
   return null;
 }

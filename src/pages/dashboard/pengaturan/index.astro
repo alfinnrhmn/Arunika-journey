@@ -61,7 +61,8 @@ if (Astro.request.method === 'POST') {
     errors.dpPercent ||
     errors.holdMinutes ||
     errors.maxParticipants ||
-    errors.draftHours
+    errors.draftHours ||
+    errors.balanceDueDays
   );
   const inPayment = !!(errors.manualAccounts || errors.accountRows);
   if (tab === 'booking' && !inBooking && inPayment) tab = 'pembayaran';
@@ -74,6 +75,7 @@ const f: RawSettingsForm = raw ?? {
   holdMinutes: String(current.holdMinutes),
   maxParticipants: String(current.maxParticipants),
   draftHours: String(current.draftHours),
+  balanceDueDays: String(current.balanceDueDays),
   accounts: current.manualAccounts.map((a) => ({
     bank: a.bank,
     number: a.number,
@@ -110,6 +112,7 @@ add('#dp_percent', errors.dpPercent && `DP default: ${errors.dpPercent}`);
 add('#hold_minutes', errors.holdMinutes && `Lama kursi dikunci: ${errors.holdMinutes}`);
 add('#max_participants', errors.maxParticipants && `Maksimal peserta: ${errors.maxParticipants}`);
 add('#draft_hours', errors.draftHours && `Lama draf booking: ${errors.draftHours}`);
+add('#balance_due_days', errors.balanceDueDays && `Batas pelunasan: ${errors.balanceDueDays}`);
 add('#bank-0', errors.manualAccounts && `Rekening: ${errors.manualAccounts}`);
 for (const [i, msg] of Object.entries(errors.accountRows ?? {})) {
   add(`#bank-${i}`, `Rekening ${Number(i) + 1}: ${msg}`);
@@ -236,6 +239,31 @@ const onBooking = tab === 'booking';
                 )}
               </div>
               <div class="d-fd">
+                <label for="balance_due_days">Batas pelunasan (hari sebelum berangkat)</label>
+                <input
+                  class="d-in s-num"
+                  id="balance_due_days"
+                  name="balance_due_days"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  required
+                  value={f.balanceDueDays}
+                  autofocus={focusId === 'balance_due_days'}
+                  aria-invalid={errors.balanceDueDays ? 'true' : undefined}
+                  aria-describedby={`help-balance${errors.balanceDueDays ? ' err-balance' : ''}`}
+                />
+                <p class="d-help" id="help-balance">
+                  Sisa pembayaran jatuh tempo sekian hari sebelum tanggal berangkat. Antara 0 dan 90
+                  hari. Berlaku untuk booking yang DP-nya disetujui setelah ini.
+                </p>
+                {errors.balanceDueDays && (
+                  <p class="s-err" id="err-balance">
+                    {errors.balanceDueDays}
+                  </p>
+                )}
+              </div>
+              <div class="d-fd">
                 <label for="max_participants">Maksimal peserta per booking</label>
                 <input
                   class="d-in s-num"
@@ -334,6 +362,7 @@ const onBooking = tab === 'booking';
       <>
         <input type="hidden" name="hold_minutes" value={f.holdMinutes} />
         <input type="hidden" name="draft_hours" value={f.draftHours} />
+        <input type="hidden" name="balance_due_days" value={f.balanceDueDays} />
         <input type="hidden" name="max_participants" value={f.maxParticipants} />
         <input type="hidden" name="dp_percent" value={f.dpPercent} />
         <section class="d-pn" aria-labelledby="h-rek">

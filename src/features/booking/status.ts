@@ -5,9 +5,13 @@ import {
   bookings,
   destinations,
   payments,
+  proposals,
+  quoteRequests,
   tripSchedules,
   trips,
 } from '../../server/db/schema';
+import { addDaysIso } from '../quotes/proposal-schemas';
+import { paidAndRest } from './balance';
 import { hashToken, newToken } from './draft';
 import { normalizePhone } from './schemas';
 
@@ -18,8 +22,22 @@ import { normalizePhone } from './schemas';
 export interface BookingView {
   id: string;
   code: string;
+  /** Open Trip (terikat jadwal dan kuota) atau Private Trip (dari proposal, tanpa jadwal dan kuota). */
+  type: 'open' | 'private';
   status: (typeof bookings.$inferSelect)['status'];
   balanceStatus: (typeof bookings.$inferSelect)['balanceStatus'];
+  /** Batas pelunasan (YYYY-MM-DD); kosong bila belum ada sisa tagihan atau tanggal berangkat belum diketahui. */
+  balanceDueDate: string | null;
+  /** Jumlah yang sudah dibayar (pembayaran lunas) dan sisa tagihan, dihitung server. */
+  paidAmount: number;
+  restAmount: number;
+  /** Tagihan pelunasan terbaru (bukti sedang diperiksa, ditolak, atau lunas); kosong bila belum pernah diunggah. */
+  balancePayment: {
+    id: string;
+    status: (typeof payments.$inferSelect)['status'];
+    amount: number;
+    hasProof: boolean;
+  } | null;
   contactName: string;
   contactEmail: string;
   adults: number;
@@ -30,7 +48,9 @@ export interface BookingView {
   dpPercent: number;
   dpAmount: number;
   holdExpiresAt: Date | null;
+  /** Private Trip: judul "Private Trip <tujuan>" dan `slug` kosong (tidak ada halaman trip). */
   trip: { title: string; slug: string; meetingPoint: string | null; destination: string | null };
+  /** Private Trip: tanggal dari permintaan pelanggan (kosong bila belum ditentukan) dan `id` kosong. */
   schedule: { id: string; departureDate: string; returnDate: string };
   participants: {
     fullName: string;
@@ -55,15 +75,26 @@ async function viewOf(db: Executor, bookingId: string): Promise<BookingView | nu
       destination: destinations.name,
       departureDate: tripSchedules.departureDate,
       returnDate: tripSchedules.returnDate,
+      reqDestination: quoteRequests.destination,
+      reqStart: quoteRequests.startDate,
+      reqDays: quoteRequests.durationDays,
     })
     .from(bookings)
-    .innerJoin(tripSchedules, eq(tripSchedules.id, bookings.scheduleId))
-    .innerJoin(trips, eq(trips.id, tripSchedules.tripId))
+    // Open Trip punya jadwal dan trip; Private Trip tidak, dan datanya datang dari permintaan lewat proposal.
+    .leftJoin(tripSchedules, eq(tripSchedules.id, bookings.scheduleId))
+    .leftJoin(trips, eq(trips.id, tripSchedules.tripId))
     .leftJoin(destinations, eq(destinations.id, trips.destinationId))
+    .leftJoin(proposals, eq(proposals.id, bookings.proposalId))
+    .leftJoin(quoteRequests, eq(quoteRequests.id, proposals.quoteRequestId))
     .where(eq(bookings.id, bookingId));
   if (!row) return null;
+  const isPrivate = row.b.type === 'private';
+  // Open Trip tanpa jadwal atau trip adalah data rusak (skema melarangnya); jangan render setengah jalan.
+  if (!isPrivate && (!row.tripTitle || !row.tripSlug || !row.departureDate || !row.returnDate)) {
+    return null;
+  }
 
-  const [people, [payment]] = await Promise.all([
+  const [people, [payment], [balancePayment], paid] = await Promise.all([
     db
       .select({
         fullName: bookingParticipants.fullName,
@@ -79,14 +110,33 @@ async function viewOf(db: Executor, bookingId: string): Promise<BookingView | nu
       .where(and(eq(payments.bookingId, bookingId), eq(payments.kind, 'dp')))
       .orderBy(desc(payments.createdAt))
       .limit(1),
+    db
+      .select()
+      .from(payments)
+      .where(and(eq(payments.bookingId, bookingId), eq(payments.kind, 'balance')))
+      .orderBy(desc(payments.createdAt))
+      .limit(1),
+    paidAndRest(db, bookingId, row.b.totalAmount),
   ]);
 
   const b = row.b;
   return {
     id: b.id,
     code: b.code,
+    type: isPrivate ? 'private' : 'open',
     status: b.status,
     balanceStatus: b.balanceStatus,
+    balanceDueDate: b.balanceDueDate,
+    paidAmount: paid.paid,
+    restAmount: paid.rest,
+    balancePayment: balancePayment
+      ? {
+          id: balancePayment.id,
+          status: balancePayment.status,
+          amount: balancePayment.amount,
+          hasProof: !!balancePayment.proofMediaId,
+        }
+      : null,
     contactName: b.contactName,
     contactEmail: b.contactEmail,
     adults: b.adults,
@@ -97,13 +147,28 @@ async function viewOf(db: Executor, bookingId: string): Promise<BookingView | nu
     dpPercent: b.dpPercent,
     dpAmount: b.dpAmount,
     holdExpiresAt: b.holdExpiresAt,
-    trip: {
-      title: row.tripTitle,
-      slug: row.tripSlug,
-      meetingPoint: row.meetingPoint,
-      destination: row.destination,
-    },
-    schedule: { id: b.scheduleId!, departureDate: row.departureDate, returnDate: row.returnDate },
+    trip: isPrivate
+      ? {
+          title: `Private Trip${row.reqDestination ? ` ${row.reqDestination}` : ''}`,
+          slug: '',
+          meetingPoint: null,
+          destination: row.reqDestination,
+        }
+      : {
+          title: row.tripTitle!,
+          slug: row.tripSlug!,
+          meetingPoint: row.meetingPoint,
+          destination: row.destination,
+        },
+    schedule: isPrivate
+      ? {
+          id: '',
+          departureDate: row.reqStart ?? '',
+          returnDate: row.reqStart
+            ? addDaysIso(row.reqStart, Math.max(0, (row.reqDays ?? 1) - 1))
+            : '',
+        }
+      : { id: b.scheduleId!, departureDate: row.departureDate!, returnDate: row.returnDate! },
     participants: people,
     payment: payment
       ? {

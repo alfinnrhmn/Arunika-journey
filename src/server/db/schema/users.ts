@@ -120,3 +120,35 @@ export const twoFactors = pgTable(
   // Satu baris 2FA per pengguna. Tanpa indeks pada `secret`: isinya terenkripsi sehingga tidak pernah dicari.
   (t) => [uniqueIndex('two_factors_user_unique').on(t.userId)],
 );
+
+export const accessRequestStatus = pgEnum('access_request_status', [
+  'pending',
+  'approved',
+  'rejected',
+]);
+
+/**
+ * Permintaan akses dari layar Masuk ("Minta undangan ke Owner"). Publik bisa mengisinya tanpa akun, jadi isinya
+ * dianggap tidak tepercaya: hanya nama, email, dan catatan singkat; tidak memberi akses apa pun. Owner menyetujui
+ * (menjadi undangan Admin Operasional) atau menolak dari halaman Pengguna. Satu permintaan menunggu per email.
+ */
+export const accessRequests = pgTable(
+  'access_requests',
+  {
+    id: pk(),
+    name: text('name').notNull(),
+    email: text('email').notNull(),
+    note: text('note'),
+    status: accessRequestStatus('status').notNull().default('pending'),
+    decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'set null' }),
+    decidedAt: tstz('decided_at'),
+    ...timestamps(),
+  },
+  (t) => [
+    check('access_requests_email_lowercase', sql`${t.email} = lower(${t.email})`),
+    uniqueIndex('access_requests_pending_email_unique')
+      .on(t.email)
+      .where(sql`${t.status} = 'pending'`),
+    index('access_requests_status_idx').on(t.status, t.createdAt),
+  ],
+);

@@ -1,0 +1,96 @@
+---
+// Tambah paket (frame Doop "Dashboard 7"): Open Trip atau Private Trip. GET menampilkan form; POST divalidasi dan
+// disimpan di server (features/trips/admin.ts). Gagal validasi atau slug kembar: halaman yang sama tampil lagi dengan
+// isian pengguna dan galat per kolom (422). Berhasil: 303 ke halaman Ubah paket (jadwal ditambahkan dari sana).
+// Izin `paket.konten` dicek di server.
+import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-jadwal.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import TripForm from '../../../components/dashboard/TripForm.astro';
+import {
+  createTrip,
+  isTripError,
+  listDestinationChoices,
+  parseTripForm,
+} from '../../../features/trips/admin';
+import { BLANK_TRIP_FORM, readTripForm } from '../../../features/trips/form';
+import { guard } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'paket.konten');
+if ('response' in g) return g.response;
+
+const db = getDb();
+const destinations = await listDestinationChoices(db);
+let values = BLANK_TRIP_FORM;
+let issues: Record<string, string> = {};
+let notice: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  values = readTripForm(form);
+  // Jenis hanya dua nilai yang dikenal; selain itu Open Trip.
+  const type = values.jenis === 'private' ? 'private' : 'open';
+  const parsed = parseTripForm(values, type);
+  if (!parsed.ok) {
+    issues = parsed.issues;
+    Astro.response.status = 422;
+    notice = 'Paket belum tersimpan. Perbaiki isian yang ditandai merah.';
+  } else {
+    try {
+      const trip = await createTrip(db, { ...parsed.value, type, actorId: g.staff.id });
+      return Astro.redirect(`/dashboard/paket/${trip.id}?hasil=dibuat`, 303);
+    } catch (e) {
+      if (!isTripError(e)) throw e;
+      Astro.response.status = 422;
+      if (e.code === 'slug_taken')
+        issues = { slug: 'Alamat halaman sudah dipakai paket lain. Ganti slug-nya.' };
+      else if (e.code === 'invalid_input')
+        issues = (e.detail.issues as Record<string, string>) ?? {};
+      else throw e;
+      notice = 'Paket belum tersimpan. Perbaiki isian yang ditandai merah.';
+    }
+  }
+}
+---
+
+<Dashboard title="Tambah paket" crumb={['Katalog', 'Paket Trip', 'Tambah']} active="paket">
+  <a class="r-back" href="/dashboard/paket">
+    <Icon name="arrow" size={14} /> Kembali ke Paket Trip
+  </a>
+  <div class="d-ph">
+    <div>
+      <h1>Tambah paket</h1>
+      <p>
+        Buat paket Open Trip atau Private Trip. Jadwal dan kuota ditambahkan setelah paket disimpan.
+      </p>
+    </div>
+  </div>
+
+  {notice && (
+    <div class="d-flash" data-tone="bad" role="alert">
+      <Icon name="alert" size={16} />
+      <span>{notice}</span>
+    </div>
+  )}
+
+  <TripForm
+    action="/dashboard/paket/baru"
+    mode="baru"
+    type={values.jenis === 'private' ? 'private' : 'open'}
+    values={values}
+    issues={issues}
+    destinations={destinations}
+    submit="Simpan paket"
+  />
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>

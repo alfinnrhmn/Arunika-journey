@@ -11,6 +11,8 @@ interface Props {
   kind: 'needs_attention' | 'cancelled' | 'refunded';
 }
 const { view, kind } = Astro.props;
+/** Private Trip: tanpa jadwal dan kuota, jadi teks tidak boleh menyebut kursi atau kuota. */
+const priv = view.type === 'private';
 
 const body = {
   needs_attention: {
@@ -72,8 +74,12 @@ const body = {
       <span>Cek status booking</span>
     </a>
   ) : (
-    <a class="bs-btn" data-tone="primary" href={`/trips/${view.trip.slug}`}>
-      <span>Lihat trip ini</span>
+    <a
+      class="bs-btn"
+      data-tone="primary"
+      href={priv ? '/private-trip' : `/trips/${view.trip.slug}`}
+    >
+      <span>{priv ? 'Lihat Private Trip' : 'Lihat trip ini'}</span>
     </a>
   )}
   {whatsappHref && (

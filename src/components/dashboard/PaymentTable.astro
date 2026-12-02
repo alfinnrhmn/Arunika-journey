@@ -63,7 +63,8 @@ const href = (id: string) => `/dashboard/pembayaran?tab=${tab}&pilih=${id}`;
           <td>
             {r.tripTitle}
             <span class="sub">
-              {dateWithDay(r.departureDate)} · {r.seatCount} peserta
+              {r.departureDate ? dateWithDay(r.departureDate) : 'Tanggal belum ditentukan'} ·{' '}
+              {r.seatCount} peserta
             </span>
           </td>
           <td class="num">

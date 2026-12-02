@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -62,6 +63,10 @@ export const bookings = pgTable(
     type: tripType('type').notNull(),
     status: bookingStatus('status').notNull().default('draft'),
     balanceStatus: balanceStatus('balance_status'),
+    /** Batas pelunasan (tanggal kalender WIB). Dihitung saat DP disetujui; kosong bila tanggal berangkat belum diketahui (Private Trip) atau tidak ada sisa tagihan. */
+    balanceDueDate: date('balance_due_date', { mode: 'string' }),
+    /** Kapan pengingat pelunasan dikirim (sekali per booking). */
+    balanceRemindedAt: tstz('balance_reminded_at'),
     contactName: text('contact_name').notNull(),
     contactEmail: text('contact_email').notNull(),
     contactPhone: text('contact_phone').notNull(),
@@ -108,6 +113,10 @@ export const bookings = pgTable(
     ),
     check('bookings_dp_percent', sql`${t.dpPercent} between 0 and 100`),
     index('bookings_status_hold_idx').on(t.status, t.holdExpiresAt),
+    // Penyapu pelunasan (jatuh tempo, pengingat, selesai) memindai booking yang sedang punya sisa tagihan.
+    index('bookings_balance_due_idx')
+      .on(t.balanceDueDate)
+      .where(sql`${t.balanceStatus} in ('due', 'overdue')`),
     index('bookings_schedule_idx').on(t.scheduleId),
     index('bookings_contact_email_idx').on(sql`lower(${t.contactEmail})`),
   ],

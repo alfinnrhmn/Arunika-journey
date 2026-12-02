@@ -16,6 +16,8 @@ export type ProposalKind = 'review' | 'revision' | 'approved' | 'expired' | 'clo
 
 export function proposalKind(view: ProposalView, now: Date = new Date()): ProposalKind {
   const { request, proposal } = view;
+  // Sudah jadi booking: halaman menawarkan jalan ke pembayaran DP, bukan lagi "menunggu tautan" (status proposalnya tetap approved).
+  if (request.status === 'converted') return 'closed';
   if (proposal.status === 'approved' || request.status === 'approved') return 'approved';
   // Masa berlaku lewat tetapi housekeeping belum menandai permintaan: tetap tampil kedaluwarsa dan tanpa tombol.
   if (request.status === 'proposal_sent' && proposal.validUntil <= now) return 'expired';

@@ -71,6 +71,20 @@
       "when": 1796004633442,
       "tag": "0009_zippy_nebula",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796182064501,
+      "tag": "0010_colorful_gravity",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796184129510,
+      "tag": "0011_tranquil_banshee",
+      "breakpoints": true
     }
   ]
 }

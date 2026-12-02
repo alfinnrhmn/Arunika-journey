@@ -5,20 +5,32 @@
 import SectionHead from './SectionHead.astro';
 import DetailRow from './DetailRow.astro';
 import TextStep from './TextStep.astro';
+import AccountList from './AccountList.astro';
+import ProofForm from './ProofForm.astro';
 import { formatDateShort, formatRupiah } from '../../../lib/format';
 import type { BookingView } from '../../../features/booking/status';
 import { whatsappHref } from '../../trips/detail/words';
+import type { ManualAccount } from '../../../features/booking/settings';
 import { KIND_LABEL, partyText } from './lib';
 
 interface Props {
   view: BookingView;
+  /** Rekening tujuan untuk pelunasan (dari Pengaturan); hanya dibaca bila masih ada sisa tagihan. */
+  accounts?: ManualAccount[];
+  /** Teks galat unggah bukti pelunasan yang sudah dipetakan. */
+  error?: string | null;
 }
-const { view } = Astro.props;
+const { view, accounts = [], error = null } = Astro.props;
 
 const dpPaid = view.payment?.status === 'paid' ? view.payment.amount : view.dpAmount;
-const rest = view.totalAmount - dpPaid;
+// Sisa tagihan dihitung server dari semua pembayaran yang lunas.
+const rest = view.restAmount;
+const bp = view.balancePayment;
+const dueText = view.balanceDueDate ? formatDateShort(view.balanceDueDate) : null;
 const meeting = view.trip.meetingPoint?.trim() || '[ditentukan klien]';
-const balanceOwed = view.balanceStatus === 'due' || view.balanceStatus === 'overdue';
+const balanceOwed =
+  view.status === 'confirmed' && (view.balanceStatus === 'due' || view.balanceStatus === 'overdue');
+const overdue = view.balanceStatus === 'overdue';
 ---
 
 <div class="bs-codecard">
@@ -41,7 +53,7 @@ const balanceOwed = view.balanceStatus === 'due' || view.balanceStatus === 'over
     <DetailRow label="Peserta" value={partyText(view.adults, view.children)} />
     <DetailRow label="Pemesan" value={`${view.contactName} · ${view.contactEmail}`} />
   </div>
-  {view.participants.length > 0 && (
+  {view.participants.length > 0 && view.type !== 'private' && (
     <ol class="bs-people" aria-label="Daftar peserta">
       {view.participants.map((p) => (
         <li>
@@ -63,26 +75,108 @@ const balanceOwed = view.balanceStatus === 'due' || view.balanceStatus === 'over
     {view.balanceStatus === 'due' && (
       <DetailRow
         label="Sisa pelunasan"
-        value={`${formatRupiah(rest)} · jatuh tempo [ditentukan klien]`}
+        value={`${formatRupiah(rest)} · ${dueText ? `jatuh tempo ${dueText}` : 'batas akan diinformasikan tim'}`}
       />
     )}
     {view.balanceStatus === 'overdue' && (
-      <DetailRow label="Sisa pelunasan" value={`${formatRupiah(rest)} · melewati jatuh tempo`} />
+      <DetailRow
+        label="Sisa pelunasan"
+        value={`${formatRupiah(rest)} · melewati jatuh tempo${dueText ? ` (${dueText})` : ''}`}
+      />
     )}
     <DetailRow label="Metode" value="Transfer bank" />
   </div>
   <p class="bs-fine">Harga sudah termasuk PPN</p>
 </div>
 
+{balanceOwed && (
+  <div id="bayar-pelunasan">
+    <SectionHead num="03" title="Bayar pelunasan" />
+    <div class="bs-figs">
+      <div class="bs-fig">
+        <div class="k">Jumlah pelunasan</div>
+        <div class="big">{formatRupiah(rest)}</div>
+        <div class="s">Sisa dari total {formatRupiah(view.totalAmount)} setelah DP.</div>
+      </div>
+      <div class="bs-fig" data-state={overdue ? 'lapsed' : 'live'}>
+        <div class="k">Batas pelunasan</div>
+        <div class="big">{dueText ?? 'Segera'}</div>
+        <div class="s">
+          {overdue
+            ? 'Batas sudah lewat. Mohon segera lunasi atau hubungi kami.'
+            : dueText
+              ? 'Transfer dan unggah bukti sebelum tanggal ini.'
+              : 'Tim kami akan menginformasikan batas pelunasan.'}
+        </div>
+      </div>
+    </div>
+    {bp?.status === 'needs_verification' ? (
+      <>
+        <p class="bs-fine" role="status">
+          Bukti pelunasan Anda sudah kami terima dan sedang diverifikasi. Anda akan mendapat email
+          setelah pelunasan dikonfirmasi. Salah unggah? Kirim bukti yang baru di bawah.
+        </p>
+        <div class="bs-formwrap">
+          <ProofForm
+            code={view.code}
+            error={error}
+            stage="pelunasan"
+            idPrefix="pelunasan"
+            label="Ganti bukti pelunasan"
+            submit="Kirim bukti baru"
+          />
+        </div>
+      </>
+    ) : (
+      <>
+        <AccountList accounts={accounts} />
+        <div class="bs-steps">
+          <div class="st">
+            <b>1</b>
+            <div>Transfer ke rekening di atas, tepat {formatRupiah(rest)}.</div>
+          </div>
+          <div class="st">
+            <b>2</b>
+            <div>
+              Simpan bukti transfer (tangkapan layar, foto, atau PDF), lalu unggah di bawah. Tim
+              kami memverifikasi dan mengabari lewat email.
+            </div>
+          </div>
+        </div>
+        {bp?.status === 'rejected' && !error && (
+          <p class="bs-fine" role="status">
+            Bukti pelunasan sebelumnya belum dapat diterima. Silakan unggah bukti yang baru; booking
+            Anda tetap berlaku.
+          </p>
+        )}
+        <div class="bs-formwrap">
+          <ProofForm
+            code={view.code}
+            error={error}
+            stage="pelunasan"
+            idPrefix="pelunasan"
+            label="Pilih berkas bukti pelunasan"
+            submit="Kirim bukti pelunasan"
+          />
+        </div>
+      </>
+    )}
+  </div>
+)}
+
 <div>
-  <SectionHead num="03" title="Langkah berikutnya" />
+  <SectionHead num={balanceOwed ? '04' : '03'} title="Langkah berikutnya" />
   <div class="bs-nexts">
     <div>
       {balanceOwed ? (
         <TextStep
           num="01"
           title="Lunasi pembayaran"
-          desc="Sisa pembayaran dilunasi sebelum batas waktu di ketentuan."
+          desc={
+            dueText
+              ? `Lunasi sisa pembayaran paling lambat ${dueText}.`
+              : 'Lunasi sisa pembayaran; tim akan menginformasikan batasnya.'
+          }
         />
       ) : (
         <TextStep

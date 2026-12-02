@@ -1,11 +1,22 @@
 import { eq } from 'drizzle-orm';
-import { formatRupiah } from '../../lib/format';
+import { formatRupiah, todayInJakarta } from '../../lib/format';
 import { writeAudit } from '../../server/audit';
 import type { getDb } from '../../server/db';
-import { bookings, payments, tripSchedules, trips } from '../../server/db/schema';
+import type { Executor } from '../../server/db/codes';
+import {
+  bookings,
+  payments,
+  proposals,
+  quoteRequests,
+  tripSchedules,
+  trips,
+} from '../../server/db/schema';
 import { queueEmail } from '../../server/outbox';
 import { holdSeats, releaseSeats } from '../schedules/quota';
+import { computeBalanceDueDate, departureOf } from './balance';
 import { BookingError } from './errors';
+import { PRIVATE_DP_RETRY_HOURS } from './private-policy';
+import { getBookingSettings } from './settings';
 
 type Db = ReturnType<typeof getDb>;
 
@@ -46,6 +57,10 @@ export async function approvePayment(
       .for('update');
     if (!booking) throw new BookingError('booking_not_found', 'Booking tidak ditemukan');
 
+    if (payment.kind === 'balance') {
+      return approveBalance(tx, payment, booking, input.actorId, now);
+    }
+
     let next: 'confirmed' | 'needs_attention';
     if (booking.status === 'pending_payment') {
       next = 'confirmed';
@@ -65,11 +80,21 @@ export async function approvePayment(
       .update(payments)
       .set({ status: 'paid', paidAt: now, verifiedBy: input.actorId, verifiedAt: now })
       .where(eq(payments.id, payment.id));
+    // Sisa tagihan: status `due` dan batas pelunasan dari tanggal berangkat (lihat balance.ts).
+    const owes = next === 'confirmed' && booking.totalAmount > payment.amount;
+    const balanceDueDate = owes
+      ? computeBalanceDueDate({
+          departure: await departureOf(tx, booking),
+          dueDays: (await getBookingSettings(tx)).balanceDueDays,
+          today: todayInJakarta(now),
+        })
+      : null;
     const [updated] = await tx
       .update(bookings)
       .set({
         status: next,
-        balanceStatus: next === 'confirmed' && booking.totalAmount > payment.amount ? 'due' : null,
+        balanceStatus: owes ? 'due' : null,
+        balanceDueDate,
       })
       .where(eq(bookings.id, booking.id))
       .returning();
@@ -84,21 +109,42 @@ export async function approvePayment(
     });
 
     if (next === 'confirmed') {
-      const [info] = await tx
-        .select({ title: trips.title, departure: tripSchedules.departureDate })
-        .from(tripSchedules)
-        .innerJoin(trips, eq(trips.id, tripSchedules.tripId))
-        .where(eq(tripSchedules.id, booking.scheduleId!));
+      // Open Trip: judul dan tanggal dari jadwal. Private Trip: tidak ada jadwal; tujuan dan tanggal dari permintaan.
+      let paket = '';
+      let tanggal = '';
+      if (booking.scheduleId) {
+        const [info] = await tx
+          .select({ title: trips.title, departure: tripSchedules.departureDate })
+          .from(tripSchedules)
+          .innerJoin(trips, eq(trips.id, tripSchedules.tripId))
+          .where(eq(tripSchedules.id, booking.scheduleId));
+        paket = info?.title ?? '';
+        tanggal = info?.departure ?? '';
+      } else if (booking.proposalId) {
+        const [req] = await tx
+          .select({ destination: quoteRequests.destination, startDate: quoteRequests.startDate })
+          .from(proposals)
+          .innerJoin(quoteRequests, eq(quoteRequests.id, proposals.quoteRequestId))
+          .where(eq(proposals.id, booking.proposalId));
+        paket = `Private Trip ${req?.destination ?? ''}`.trim();
+        tanggal = req?.startDate ?? '';
+      }
       await queueEmail(tx, {
         template: 'booking_confirmed',
         to: booking.contactEmail,
         payload: {
           kode_booking: booking.code,
           nama: booking.contactName,
-          paket: info?.title ?? '',
-          tanggal: info?.departure ?? '',
+          paket,
+          tanggal,
           total: formatRupiah(booking.totalAmount),
           dp: formatRupiah(payment.amount),
+          ...(owes
+            ? {
+                sisa: formatRupiah(booking.totalAmount - payment.amount),
+                jatuh_tempo: balanceDueDate ?? '',
+              }
+            : {}),
         },
       });
     }
@@ -108,7 +154,8 @@ export async function approvePayment(
 
 /**
  * Menolak bukti transfer dengan alasan (wajib). Sesuai PRD 7.2, penolakan melepas hold: booking menjadi
- * `expired` dan kursi kembali ke jadwal; pelanggan memulai ulang dari langkah 1 (BK-10). Booking yang bukan
+ * `expired` dan kursi kembali ke jadwal; pelanggan memulai ulang dari langkah 1 (BK-10). Pengecualian Private
+ * Trip: booking tetap `pending_payment` dengan tagihan DP baru (tidak ada kursi yang dilepas). Booking yang bukan
  * `pending_payment` (mis. `needs_attention`) hanya ditandai pembayarannya ditolak dan tidak diubah statusnya.
  */
 export async function rejectPayment(
@@ -143,8 +190,48 @@ export async function rejectPayment(
       .set({ status: 'rejected', verifiedBy: input.actorId, verifiedAt: now })
       .where(eq(payments.id, payment.id));
 
+    if (payment.kind === 'balance') {
+      // Pelunasan ditolak: booking tetap Confirmed dan sisa tagihan tetap; pelanggan bisa mengunggah bukti baru
+      // (tagihan pelunasan baru dibuat saat unggahan berikutnya). Tidak ada kursi yang dilepas.
+      await writeAudit(tx, {
+        actorId: input.actorId,
+        action: 'payment.rejected',
+        entity: 'payment',
+        entityId: payment.id,
+        before: { status: 'needs_verification', bookingStatus: booking.status },
+        after: { status: 'rejected', kind: 'balance', code: booking.code, reason },
+      });
+      await queueEmail(tx, {
+        template: 'payment_rejected',
+        to: booking.contactEmail,
+        payload: {
+          kode_booking: booking.code,
+          nama: booking.contactName,
+          alasan: reason,
+          tahap: 'pelunasan',
+        },
+      });
+      return { bookingStatus: booking.status };
+    }
+
     let bookingStatus = booking.status;
-    if (booking.status === 'pending_payment') {
+    if (booking.status === 'pending_payment' && booking.type === 'private') {
+      // Private Trip: tidak ada kursi yang dilepas, dan permintaannya sudah "jadi booking". Booking tetap menunggu
+      // pembayaran: dibuat tagihan DP baru dan batas bayar diperpanjang (tidak pernah dipersingkat) agar pelanggan
+      // sempat mengunggah ulang. Tanpa ini penolakan satu bukti mematikan booking dan membuntukan permintaan.
+      await tx.insert(payments).values({
+        bookingId: booking.id,
+        kind: 'dp',
+        provider: 'manual',
+        amount: payment.amount,
+      });
+      const retryUntil = new Date(now.getTime() + PRIVATE_DP_RETRY_HOURS * 3_600_000);
+      const holdExpiresAt =
+        booking.holdExpiresAt && booking.holdExpiresAt > retryUntil
+          ? booking.holdExpiresAt
+          : retryUntil;
+      await tx.update(bookings).set({ holdExpiresAt }).where(eq(bookings.id, booking.id));
+    } else if (booking.status === 'pending_payment') {
       await tx.update(bookings).set({ status: 'expired' }).where(eq(bookings.id, booking.id));
       if (booking.scheduleId) await releaseSeats(tx, booking.scheduleId, booking.seatCount);
       bookingStatus = 'expired';
@@ -165,4 +252,63 @@ export async function rejectPayment(
     });
     return { bookingStatus };
   });
+}
+
+/**
+ * Menyetujui bukti pelunasan: pembayaran `paid` dan `balance_status = paid`. Booking tetap `confirmed` (menjadi
+ * `completed` oleh penyapu setelah perjalanan berakhir). Hanya booking yang memang punya sisa tagihan.
+ */
+async function approveBalance(
+  tx: Executor,
+  payment: typeof payments.$inferSelect,
+  booking: typeof bookings.$inferSelect,
+  actorId: string,
+  now: Date,
+) {
+  if (
+    booking.status !== 'confirmed' ||
+    (booking.balanceStatus !== 'due' && booking.balanceStatus !== 'overdue')
+  ) {
+    throw new BookingError(
+      'invalid_state',
+      'Booking ini tidak punya sisa tagihan yang menunggu pelunasan',
+      {
+        status: booking.status,
+      },
+    );
+  }
+  await tx
+    .update(payments)
+    .set({ status: 'paid', paidAt: now, verifiedBy: actorId, verifiedAt: now })
+    .where(eq(payments.id, payment.id));
+  const [updated] = await tx
+    .update(bookings)
+    .set({ balanceStatus: 'paid' })
+    .where(eq(bookings.id, booking.id))
+    .returning();
+  await writeAudit(tx, {
+    actorId,
+    action: 'payment.approved',
+    entity: 'payment',
+    entityId: payment.id,
+    before: { status: 'needs_verification', balanceStatus: booking.balanceStatus },
+    after: {
+      status: 'paid',
+      kind: 'balance',
+      balanceStatus: 'paid',
+      code: booking.code,
+      amount: payment.amount,
+    },
+  });
+  await queueEmail(tx, {
+    template: 'balance_paid',
+    to: booking.contactEmail,
+    payload: {
+      kode_booking: booking.code,
+      nama: booking.contactName,
+      jumlah: formatRupiah(payment.amount),
+      total: formatRupiah(booking.totalAmount),
+    },
+  });
+  return { booking: updated!, status: 'confirmed' as const };
 }

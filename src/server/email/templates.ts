@@ -1,0 +1,320 @@
+import { formatDateShort } from '../../lib/format';
+
+/**
+ * Isi email transaksional. Murni (tanpa I/O) supaya mudah diuji: `renderEmail(template, payload, siteUrl)`
+ * mengembalikan subjek, teks, dan HTML, atau null bila template tidak dikenal.
+ *
+ * Aturan:
+ *  - Semua nilai dari payload di-escape di HTML; teks polos tidak punya markup.
+ *  - Tautan di payload HARUS berupa jalur relatif situs sendiri ("/pesanan/..."); selain itu dibuang, jadi payload
+ *    yang salah tidak bisa mengarahkan pelanggan ke situs lain. Tautan bertoken hanya ada di payload sampai email
+ *    terkirim (lihat sender.ts yang menghapusnya).
+ *  - Tidak menjanjikan hal yang belum ditentukan klien (nomor WhatsApp, jadwal pelunasan, kebijakan batal).
+ */
+export interface RenderedEmail {
+  subject: string;
+  text: string;
+  html: string;
+}
+
+type Payload = Record<string, unknown>;
+
+const str = (v: unknown): string =>
+  typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '';
+
+const escapeHtml = (s: string): string =>
+  s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+/** "Sen, 23 Nov 2026 pukul 14.20 WIB" dari ISO; nilai yang bukan tanggal dikembalikan kosong. */
+export function wibText(iso: unknown): string {
+  const d = new Date(str(iso));
+  if (Number.isNaN(d.getTime())) return '';
+  const shifted = new Date(d.getTime() + 7 * 3_600_000);
+  const p = (n: number) => String(n).padStart(2, '0');
+  const day = `${shifted.getUTCFullYear()}-${p(shifted.getUTCMonth() + 1)}-${p(shifted.getUTCDate())}`;
+  return `${formatDateShort(day)} pukul ${p(shifted.getUTCHours())}.${p(shifted.getUTCMinutes())} WIB`;
+}
+
+/** Jalur relatif ("/x") menjadi URL penuh; selain itu (host lain, "//x", skema) dibuang. */
+export function siteLink(siteUrl: string, path: unknown): string {
+  const p = str(path);
+  if (!p.startsWith('/') || p.startsWith('//') || p.includes('\\') || /[\s\u0000-\u001f]/.test(p)) {
+    return '';
+  }
+  return `${siteUrl.replace(/\/+$/, '')}${p}`;
+}
+
+interface Block {
+  greeting: string;
+  paragraphs: string[];
+  /** Pasangan label-nilai (ditampilkan sebagai daftar). */
+  facts?: [string, string][];
+  action?: { label: string; url: string };
+  closing?: string;
+}
+
+function compose(subject: string, b: Block): RenderedEmail {
+  const facts = (b.facts ?? []).filter(([, v]) => v);
+  const text = [
+    b.greeting,
+    '',
+    ...b.paragraphs.flatMap((p) => [p, '']),
+    ...(facts.length ? [...facts.map(([k, v]) => `${k}: ${v}`), ''] : []),
+    ...(b.action ? [`${b.action.label}: ${b.action.url}`, ''] : []),
+    b.closing ?? 'Salam hangat,',
+    'Tim Arunika Journey',
+  ].join('\n');
+
+  const e = escapeHtml;
+  const html = `<!doctype html>
+<html lang="id"><body style="margin:0;background:#f6f4f0;font-family:Arial,Helvetica,sans-serif;color:#2a2522">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px;padding:32px">
+<tr><td style="font-size:22px;padding-bottom:20px">Arunika Journey</td></tr>
+<tr><td style="font-size:15px;line-height:24px">
+<p style="margin:0 0 16px">${e(b.greeting)}</p>
+${b.paragraphs.map((p) => `<p style="margin:0 0 16px">${e(p)}</p>`).join('\n')}
+${
+  facts.length
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;width:100%;border-top:1px solid #e6e1da">${facts
+        .map(
+          ([k, v]) =>
+            `<tr><td style="padding:8px 0;border-bottom:1px solid #e6e1da;color:#6b625b;font-size:14px">${e(k)}</td><td align="right" style="padding:8px 0;border-bottom:1px solid #e6e1da;font-size:14px">${e(v)}</td></tr>`,
+        )
+        .join('')}</table>`
+    : ''
+}
+${
+  b.action
+    ? `<p style="margin:0 0 20px"><a href="${e(b.action.url)}" style="display:inline-block;background:#2a2522;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:999px;font-size:14px">${e(b.action.label)}</a></p>`
+    : ''
+}
+<p style="margin:0">${e(b.closing ?? 'Salam hangat,')}<br>Tim Arunika Journey</p>
+</td></tr></table>
+</td></tr></table>
+</body></html>`;
+  return { subject, text, html };
+}
+
+const hello = (name: unknown) => `Halo ${str(name).trim() || 'Pelanggan'},`;
+
+type Renderer = (p: Payload, siteUrl: string) => RenderedEmail;
+
+const RENDERERS: Record<string, Renderer> = {
+  quote_request_received: (p, site) =>
+    compose('Permintaan Private Trip Anda sudah kami terima', {
+      greeting: hello(p.name),
+      paragraphs: [
+        'Terima kasih. Permintaan Private Trip Anda sudah kami terima dan akan ditinjau tim kami. Kami menyusun proposal berisi itinerary, fasilitas, dan harga final, lalu mengirimkannya ke email ini.',
+        'Simpan nomor permintaan di bawah. Dengan nomor dan email ini Anda bisa memeriksa perkembangannya kapan saja di halaman Cek Status.',
+      ],
+      facts: [['Nomor permintaan', str(p.code)]],
+      action: {
+        label: 'Cek status permintaan',
+        url: siteLink(site, `/cek-status?tab=private&kode=${encodeURIComponent(str(p.code))}`),
+      },
+    }),
+
+  proposal_sent: (p, site) =>
+    compose(`Proposal Private Trip ${str(p.code)} siap Anda tinjau`, {
+      greeting: hello(p.name),
+      paragraphs: [
+        'Proposal perjalanan Anda sudah siap. Di dalamnya ada itinerary, fasilitas, dan harga final. Anda bisa menyetujuinya atau meminta revisi langsung dari halaman proposal.',
+        'Tautan di bawah khusus untuk Anda. Jangan diteruskan ke orang lain.',
+      ],
+      facts: [
+        ['Nomor permintaan', str(p.code)],
+        ['Berlaku sampai', wibText(p.validUntil)],
+      ],
+      action: { label: 'Buka proposal', url: siteLink(site, p.link) },
+    }),
+
+  private_booking_created: (p, site) =>
+    compose(`Booking ${str(p.kode_booking)} dibuat: selesaikan pembayaran DP`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Terima kasih sudah menyetujui proposal. Kami sudah membuat booking dan tagihan DP untuk perjalanan Anda. Transfer DP lalu unggah bukti transfer di halaman pesanan sebelum batas waktu.',
+        'Tautan di bawah khusus untuk Anda. Jangan diteruskan ke orang lain.',
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ['Total', str(p.total)],
+        ['DP yang dibayar', str(p.dp)],
+        ['Batas pembayaran DP', wibText(p.batas)],
+      ],
+      action: { label: 'Buka halaman pembayaran', url: siteLink(site, p.link) },
+    }),
+
+  staff_invite: (p, site) =>
+    compose('Undangan ke dashboard Arunika Journey', {
+      greeting: hello(p.nama),
+      paragraphs: [
+        `${str(p.pengundang).trim() || 'Owner'} mengundang Anda ke dashboard Arunika Journey sebagai Admin Operasional.`,
+        ...(str(p.pesan).trim() ? [str(p.pesan).trim()] : []),
+        `Buka tautan di bawah untuk membuat kata sandi. Tautan berlaku ${str(p.hari) || '7'} hari dan hanya bisa dipakai satu kali. Setelah masuk pertama, Anda diminta mengaktifkan verifikasi dua langkah.`,
+        'Tautan ini khusus untuk Anda. Jangan diteruskan ke orang lain. Abaikan email ini bila Anda tidak mengenal pengirimnya.',
+      ],
+      action: { label: 'Aktifkan akun', url: siteLink(site, p.link) },
+    }),
+
+  staff_password_reset: (p, site) =>
+    compose('Atur ulang kata sandi dashboard Arunika Journey', {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Kami menerima permintaan untuk mengatur ulang kata sandi akun dashboard Anda.',
+        `Buka tautan di bawah untuk membuat kata sandi baru. Tautan berlaku ${str(p.menit) || '60'} menit dan hanya bisa dipakai satu kali. Setelah kata sandi diganti, semua perangkat yang sedang masuk akan keluar, dan Anda tetap memakai verifikasi dua langkah saat masuk.`,
+        'Abaikan email ini bila Anda tidak memintanya; kata sandi Anda tidak berubah.',
+      ],
+      action: { label: 'Atur ulang kata sandi', url: siteLink(site, p.link) },
+    }),
+
+  staff_access_requested: (p, site) =>
+    compose('Permintaan akses dashboard baru', {
+      greeting: hello(p.nama),
+      paragraphs: [
+        `${str(p.pemohon).trim() || 'Seseorang'} meminta undangan ke dashboard Arunika Journey lewat layar Masuk.`,
+        ...(str(p.catatan).trim() ? [`Catatan pemohon: ${str(p.catatan).trim()}`] : []),
+        'Tinjau permintaan ini di halaman Pengguna dan Peran. Setujui hanya bila Anda mengenal orangnya; menolak tidak memberi tahu pemohon.',
+      ],
+      action: { label: 'Buka Pengguna dan Peran', url: siteLink(site, p.link) },
+    }),
+
+  private_booking_link: (p, site) =>
+    compose(`Tautan pembayaran DP booking ${str(p.kode_booking)}`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Atas permintaan Anda, berikut tautan baru ke halaman pembayaran DP. Tautan sebelumnya tidak berlaku lagi. Transfer DP lalu unggah bukti transfer sebelum batas waktu.',
+        'Tautan di bawah khusus untuk Anda. Jangan diteruskan ke orang lain.',
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ['Total', str(p.total)],
+        ['DP yang dibayar', str(p.dp)],
+        ['Batas pembayaran DP', wibText(p.batas)],
+      ],
+      action: { label: 'Buka halaman pembayaran', url: siteLink(site, p.link) },
+    }),
+
+  booking_pending_payment: (p, site) =>
+    compose(`Booking ${str(p.kode_booking)}: menunggu pembayaran DP`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Booking Anda sudah tercatat. Selesaikan pembayaran DP dan unggah bukti transfer sebelum batas waktu agar kuota Anda tetap aman.',
+        'Bila halaman pesanan tertutup, buka Cek Status dengan kode booking dan email ini.',
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ['Paket', str(p.paket)],
+        ['Tanggal berangkat', str(p.tanggal) ? formatDateShort(str(p.tanggal)) : ''],
+        ['Total', str(p.total)],
+        ['DP yang dibayar', str(p.dp)],
+        ['Batas pembayaran DP', wibText(p.batas_bayar)],
+      ],
+      action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
+    }),
+
+  booking_confirmed: (p, site) =>
+    compose(`Booking ${str(p.kode_booking)} dikonfirmasi`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'DP Anda sudah kami terima dan diverifikasi. Reservasi Anda dikonfirmasi. Terima kasih sudah memilih Arunika Journey.',
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ['Paket', str(p.paket)],
+        ['Tanggal berangkat', str(p.tanggal) ? formatDateShort(str(p.tanggal)) : ''],
+        ['Total', str(p.total)],
+        ['DP diterima', str(p.dp)],
+        ['Sisa pelunasan', str(p.sisa)],
+        ['Batas pelunasan', str(p.jatuh_tempo) ? formatDateShort(str(p.jatuh_tempo)) : ''],
+      ],
+      action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
+    }),
+
+  balance_paid: (p, site) =>
+    compose(`Pelunasan booking ${str(p.kode_booking)} diterima`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Pelunasan Anda sudah kami terima dan diverifikasi. Pembayaran booking ini sekarang lunas. Terima kasih.',
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ['Pelunasan diterima', str(p.jumlah)],
+        ['Total booking', str(p.total)],
+      ],
+      action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
+    }),
+
+  balance_reminder: (p, site) =>
+    compose(`Pengingat pelunasan booking ${str(p.kode_booking)}`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Sisa pembayaran booking Anda akan jatuh tempo sebentar lagi. Buka halaman status booking untuk melihat rekening tujuan dan mengunggah bukti transfer.',
+        'Abaikan email ini bila Anda sudah melunasinya dan buktinya sedang kami periksa.',
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ['Sisa pelunasan', str(p.sisa)],
+        ['Batas pelunasan', str(p.jatuh_tempo) ? formatDateShort(str(p.jatuh_tempo)) : ''],
+      ],
+      action: {
+        label: 'Buka status booking',
+        url: siteLink(site, `/cek-status?kode=${encodeURIComponent(str(p.kode_booking))}`),
+      },
+    }),
+
+  balance_overdue: (p, site) =>
+    compose(`Pelunasan booking ${str(p.kode_booking)} melewati batas`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Sisa pembayaran booking Anda sudah melewati batas pelunasan. Mohon segera lunasi, atau hubungi kami bila Anda memerlukan waktu tambahan agar tim dapat membantu.',
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ['Sisa pelunasan', str(p.sisa)],
+        ['Batas pelunasan', str(p.jatuh_tempo) ? formatDateShort(str(p.jatuh_tempo)) : ''],
+      ],
+      action: {
+        label: 'Buka status booking',
+        url: siteLink(site, `/cek-status?kode=${encodeURIComponent(str(p.kode_booking))}`),
+      },
+    }),
+
+  payment_rejected: (p, site) =>
+    compose(`Bukti pembayaran booking ${str(p.kode_booking)} belum dapat diterima`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        str(p.tahap) === 'pelunasan'
+          ? 'Tim kami sudah memeriksa bukti transfer pelunasan Anda dan belum dapat memastikan pembayarannya. Booking Anda tetap berlaku.'
+          : 'Tim kami sudah memeriksa bukti transfer Anda dan belum dapat memastikan pembayarannya.',
+        `Alasan: ${str(p.alasan) || 'tidak dicantumkan'}`,
+        'Buka halaman status booking untuk melihat langkah selanjutnya.',
+      ],
+      facts: [['Kode booking', str(p.kode_booking)]],
+      action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
+    }),
+};
+
+export const EMAIL_TEMPLATES = Object.keys(RENDERERS);
+
+export function renderEmail(
+  template: string,
+  payload: Payload,
+  siteUrl: string,
+): RenderedEmail | null {
+  const render = Object.hasOwn(RENDERERS, template) ? RENDERERS[template] : undefined;
+  if (!render) return null;
+  const email = render(payload, siteUrl);
+  // Tombol tanpa URL (tautan tidak lolos) tidak boleh tampil sebagai tautan kosong.
+  return email.html.includes('href=""')
+    ? {
+        ...email,
+        html: email.html.replace(/<p style="margin:0 0 20px"><a href="".*?<\/a><\/p>/, ''),
+      }
+    : email;
+}
