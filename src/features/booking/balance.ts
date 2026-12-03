@@ -10,7 +10,9 @@ import {
   payments,
   proposals,
   quoteRequests,
+  refunds,
   tripSchedules,
+  trips,
 } from '../../server/db/schema';
 import { queueEmail } from '../../server/outbox';
 import type { ObjectStorage } from '../../server/storage';
@@ -71,14 +73,64 @@ export async function departureOf(
   return null;
 }
 
-/** Sudah dibayar (pembayaran lunas) dan sisa tagihan terhadap total booking. */
+/**
+ * Judul dan tanggal berangkat untuk isi email. Open Trip: dari jadwal dan paketnya. Private Trip: tidak ada jadwal, jadi
+ * "Private Trip <tujuan>" dan tanggal mulai dari permintaannya. Kosong bila tidak diketahui.
+ */
+export async function tripLabelOf(
+  db: Executor,
+  booking: { scheduleId: string | null; proposalId: string | null },
+): Promise<{ paket: string; tanggal: string }> {
+  if (booking.scheduleId) {
+    const [info] = await db
+      .select({ title: trips.title, departure: tripSchedules.departureDate })
+      .from(tripSchedules)
+      .innerJoin(trips, eq(trips.id, tripSchedules.tripId))
+      .where(eq(tripSchedules.id, booking.scheduleId));
+    return { paket: info?.title ?? '', tanggal: info?.departure ?? '' };
+  }
+  if (booking.proposalId) {
+    const [req] = await db
+      .select({ destination: quoteRequests.destination, startDate: quoteRequests.startDate })
+      .from(proposals)
+      .innerJoin(quoteRequests, eq(quoteRequests.id, proposals.quoteRequestId))
+      .where(eq(proposals.id, booking.proposalId));
+    return {
+      paket: `Private Trip ${req?.destination ?? ''}`.trim(),
+      tanggal: req?.startDate ?? '',
+    };
+  }
+  return { paket: '', tanggal: '' };
+}
+
+/** Status pembayaran yang uangnya pernah diterima (sebagian atau seluruhnya mungkin sudah dikembalikan). */
+export const RECEIVED_PAYMENT_STATUSES = ['paid', 'partially_refunded', 'refunded'] as const;
+
+/**
+ * Uang booking: `received` = semua pembayaran yang pernah diterima, `refunded` = refund yang SUDAH ditransfer
+ * (`processed`; yang menunggu Owner atau disetujui belum mengurangi apa pun), `paid` = bersih (`received - refunded`),
+ * dan `rest` = sisa tagihan terhadap total dari angka bersih. Untuk booking aktif (belum pernah di-refund) `paid` sama
+ * dengan jumlah pembayaran lunas. Apakah sisa itu masih ditagih tergantung status booking, diputuskan pemanggil.
+ */
 export async function paidAndRest(db: Executor, bookingId: string, total: number) {
   const [row] = await db
-    .select({ paid: sql<number>`coalesce(sum(${payments.amount}), 0)::bigint` })
+    .select({ received: sql<number>`coalesce(sum(${payments.amount}), 0)::bigint` })
     .from(payments)
-    .where(and(eq(payments.bookingId, bookingId), eq(payments.status, 'paid')));
-  const paid = Number(row?.paid ?? 0);
-  return { paid, rest: Math.max(0, total - paid) };
+    .where(
+      and(
+        eq(payments.bookingId, bookingId),
+        inArray(payments.status, [...RECEIVED_PAYMENT_STATUSES]),
+      ),
+    );
+  const [back] = await db
+    .select({ refunded: sql<number>`coalesce(sum(${refunds.amount}), 0)::bigint` })
+    .from(refunds)
+    .innerJoin(payments, eq(payments.id, refunds.paymentId))
+    .where(and(eq(payments.bookingId, bookingId), eq(refunds.status, 'processed')));
+  const received = Number(row?.received ?? 0);
+  const refunded = Number(back?.refunded ?? 0);
+  const paid = Math.max(0, received - refunded);
+  return { paid, rest: Math.max(0, total - paid), received, refunded };
 }
 
 // ------------------------------------------------------------------------------------------------

@@ -12,6 +12,23 @@ type Db = ReturnType<typeof getDb>;
 /** Batas permintaan per email dalam 24 jam: cukup longgar untuk salah ketik, cukup ketat untuk membanjiri admin. */
 export const MAX_REQUESTS_PER_EMAIL_PER_DAY = 5;
 
+/** Saluran pesanan yang dicatat staf (telepon, WhatsApp, atau datang langsung); disimpan di `source` sebagai `staf-<saluran>`. */
+export const MANUAL_CHANNELS = ['telepon', 'whatsapp', 'langsung'] as const;
+export type ManualChannel = (typeof MANUAL_CHANNELS)[number];
+export const MANUAL_CHANNEL_LABEL: Record<ManualChannel, string> = {
+  telepon: 'Telepon',
+  whatsapp: 'WhatsApp',
+  langsung: 'Datang langsung',
+};
+/** Teks sumber permintaan untuk staf; nilai yang tidak dikenal tidak pernah dipantulkan. */
+export function manualSourceLabel(source: string | null): string | null {
+  const m = /^staf-(.+)$/.exec(source ?? '');
+  const channel = (MANUAL_CHANNELS as readonly string[]).includes(m?.[1] ?? '')
+    ? (m![1] as ManualChannel)
+    : null;
+  return channel ? `Dicatat staf (${MANUAL_CHANNEL_LABEL[channel]})` : null;
+}
+
 /** Membaca badan permintaan mentah (JSON dari form) menjadi input tervalidasi, atau melempar `invalid_input`. */
 export function parseRequestInput(raw: unknown, now: Date = new Date()): RequestInput {
   const parsed = requestSchema(now).safeParse(raw);
@@ -28,12 +45,20 @@ export function parseRequestInput(raw: unknown, now: Date = new Date()): Request
  * berstatus `pending_review`, audit, antrean email). Bila apa pun gagal, nomor kode ikut batal. Input HARUS hasil
  * `parseRequestInput`. Harga tidak ada di tahap ini: harga final hanya lewat proposal dari admin.
  *
+ * Dicatat staf (`meta.manual`, izin diperiksa pemanggil): permintaan dari telepon, WhatsApp, atau tatap muka. Aturannya
+ * sama (validasi, kode, audit, email penerimaan), kecuali tanpa batas per email (staf yang mengetik, bukan form publik),
+ * `source` = `staf-<saluran>`, dan pencatat otomatis menjadi PIC.
+ *
  * Galat bertipe (`QuoteError`): too_many_requests.
  */
 export async function submitQuoteRequest(
   db: Db,
   input: RequestInput,
-  meta: { ip?: string | null; now?: Date } = {},
+  meta: {
+    ip?: string | null;
+    now?: Date;
+    manual?: { actorId: string; channel: ManualChannel };
+  } = {},
 ) {
   const now = meta.now ?? new Date();
   return db.transaction(async (tx) => {
@@ -49,7 +74,7 @@ export async function submitQuoteRequest(
           gt(quoteRequests.createdAt, since),
         ),
       );
-    if ((recent?.n ?? 0) >= MAX_REQUESTS_PER_EMAIL_PER_DAY) {
+    if (!meta.manual && (recent?.n ?? 0) >= MAX_REQUESTS_PER_EMAIL_PER_DAY) {
       throw new QuoteError(
         'too_many_requests',
         'Email ini sudah mengirim beberapa permintaan hari ini',
@@ -72,7 +97,8 @@ export async function submitQuoteRequest(
         durationDays: Number(input.durasi),
         budget: input.anggaran || null,
         notes: input.cerita || null,
-        source: input.sumber || null,
+        source: meta.manual ? `staf-${meta.manual.channel}` : input.sumber || null,
+        assignedTo: meta.manual?.actorId ?? null,
       })
       .returning({
         id: quoteRequests.id,
@@ -82,11 +108,17 @@ export async function submitQuoteRequest(
       });
 
     await writeAudit(tx, {
-      action: 'quote_request.submitted',
+      actorId: meta.manual?.actorId ?? null,
+      action: meta.manual ? 'quote_request.created_manual' : 'quote_request.submitted',
       entity: 'quote_request',
       entityId: row!.id,
       // Tanpa data pribadi (nama, email, telepon, cerita): hanya kode dan ukuran permintaan.
-      after: { code, status: row!.status, participants: input.dewasa + input.anak },
+      after: {
+        code,
+        status: row!.status,
+        participants: input.dewasa + input.anak,
+        ...(meta.manual ? { channel: meta.manual.channel } : {}),
+      },
       ip: meta.ip ?? null,
     });
     await queueEmail(tx, {

@@ -15,7 +15,8 @@ import {
 /**
  * Daftar dan detail Reservasi untuk dashboard (DB-02, DB-28). Hanya baca. Izin `reservasi.kelola` diperiksa
  * pemanggil (halaman), bukan di sini. Tidak ada aksi yang mengubah data di modul ini: verifikasi pembayaran tetap
- * lewat antrean Pembayaran, dan pembatalan/pindah jadwal menunggu keputusan kebijakan refund klien.
+ * lewat antrean Pembayaran; aksi staf (batal, pindah jadwal, catat bayar, ubah data, kirim ulang email) ada di
+ * features/booking.
  */
 export type BookingStatus = (typeof bookings.$inferSelect)['status'];
 
@@ -91,6 +92,8 @@ export interface ReservationRow {
   balanceStatus: (typeof bookings.$inferSelect)['balanceStatus'];
   balanceDueDate: string | null;
   contactName: string;
+  /** `manual` = dibuat staf (telepon, WhatsApp, datang langsung); `web` = dari situs. */
+  source: (typeof bookings.$inferSelect)['source'];
   tripTitle: string | null;
   departureDate: string | null;
   seatCount: number;
@@ -109,6 +112,11 @@ export interface ReservationList {
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Pembayaran yang uangnya pernah diterima; sama dengan RECEIVED_PAYMENT_STATUSES di features/booking/balance.ts. */
+const RECEIVED = ['paid', 'partially_refunded', 'refunded'] as const;
+/** Status booking yang masih menagih sisa pembayaran. */
+const BILLING: BookingStatus[] = ['pending_payment', 'confirmed', 'needs_attention'];
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, '\\$&');
 
@@ -165,6 +173,7 @@ export async function listReservations(
       balanceStatus: bookings.balanceStatus,
       balanceDueDate: bookings.balanceDueDate,
       contactName: bookings.contactName,
+      source: bookings.source,
       tripTitle: trips.title,
       departureDate: tripSchedules.departureDate,
       seatCount: bookings.seatCount,
@@ -253,8 +262,13 @@ export interface ReservationDetail {
   }[];
   /** Riwayat peristiwa dari log audit (booking dan pembayarannya), terlama di atas. */
   events: ReservationEvent[];
-  /** Jumlah sudah dibayar (pembayaran berstatus paid) dan sisa tagihan terhadap total. */
+  /** Semua pembayaran yang pernah diterima (termasuk yang kemudian di-refund). */
+  receivedAmount: number;
+  /** Refund yang sudah ditransfer ke pelanggan (`processed`). */
+  refundedAmount: number;
+  /** Bersih diterima: `receivedAmount - refundedAmount`. */
   paidAmount: number;
+  /** Sisa yang masih ditagih; 0 untuk booking yang tidak lagi menagih (batal, kedaluwarsa, direfund, selesai). */
   remainingAmount: number;
 }
 
@@ -320,14 +334,13 @@ export async function getReservation(db: Executor, id: string): Promise<Reservat
   ]);
 
   const paymentIds = pays.map((p) => p.id);
-  const refundIds = paymentIds.length
-    ? (
-        await db
-          .select({ id: refunds.id })
-          .from(refunds)
-          .where(inArray(refunds.paymentId, paymentIds))
-      ).map((r) => r.id)
+  const refundRows = paymentIds.length
+    ? await db
+        .select({ id: refunds.id, amount: refunds.amount, status: refunds.status })
+        .from(refunds)
+        .where(inArray(refunds.paymentId, paymentIds))
     : [];
+  const refundIds = refundRows.map((r) => r.id);
   const eventScope = or(
     and(eq(auditLogs.entity, 'booking'), eq(auditLogs.entityId, id)),
     paymentIds.length
@@ -344,7 +357,15 @@ export async function getReservation(db: Executor, id: string): Promise<Reservat
     .where(eventScope)
     .orderBy(asc(auditLogs.createdAt), asc(auditLogs.id));
 
-  const paidAmount = pays.filter((p) => p.status === 'paid').reduce((a, p) => a + p.amount, 0);
+  // Angka uang sama dengan paidAndRest (features/booking/balance.ts): bersih = diterima - refund yang sudah ditransfer.
+  const receivedAmount = pays
+    .filter((p) => (RECEIVED as readonly string[]).includes(p.status))
+    .reduce((a, p) => a + p.amount, 0);
+  const refundedAmount = refundRows
+    .filter((r) => r.status === 'processed')
+    .reduce((a, r) => a + r.amount, 0);
+  const paidAmount = Math.max(0, receivedAmount - refundedAmount);
+  const billing = (BILLING as readonly string[]).includes(booking.status);
   return {
     booking,
     trip: row.trip?.id ? row.trip : null,
@@ -364,7 +385,9 @@ export async function getReservation(db: Executor, id: string): Promise<Reservat
       proofSize: p.proofSize,
     })),
     events,
+    receivedAmount,
+    refundedAmount,
     paidAmount,
-    remainingAmount: Math.max(0, booking.totalAmount - paidAmount),
+    remainingAmount: billing ? Math.max(0, booking.totalAmount - paidAmount) : 0,
   };
 }
