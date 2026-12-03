@@ -31,6 +31,9 @@ services:
       DATABASE_URL: postgres://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?isi BETTER_AUTH_SECRET}
       PUBLIC_SITE_URL: https://${SITE_HOST:?isi SITE_HOST}
+      EMAIL_TRANSPORT: ${EMAIL_TRANSPORT:-dummy}
+      EMAIL_API_KEY: ${EMAIL_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
     healthcheck:
       test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:4321/readyz']
       interval: 10s

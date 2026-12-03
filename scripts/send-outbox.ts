@@ -4,7 +4,7 @@
  *
  *   npm run outbox:send
  *
- * Butuh EMAIL_API_KEY, EMAIL_FROM, dan PUBLIC_SITE_URL di produksi. Tidak mencetak isi atau alamat email.
+ * Butuh PUBLIC_SITE_URL dan pengirim di produksi: EMAIL_API_KEY + EMAIL_FROM, atau EMAIL_TRANSPORT=dummy. Tidak mencetak isi atau alamat email.
  */
 import { closeDb, getDb } from '../src/server/db';
 import { emailRuntime, processOutbox } from '../src/server/email';
@@ -13,7 +13,7 @@ try {
   const runtime = emailRuntime();
   if (!runtime) {
     console.error(
-      'Pengirim email belum dikonfigurasi (EMAIL_API_KEY, EMAIL_FROM, PUBLIC_SITE_URL).',
+      'Pengirim email belum dikonfigurasi (EMAIL_API_KEY + EMAIL_FROM atau EMAIL_TRANSPORT=dummy, dan PUBLIC_SITE_URL).',
     );
     process.exitCode = 1;
   } else {
