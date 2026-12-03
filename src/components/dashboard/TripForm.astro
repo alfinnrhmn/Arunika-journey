@@ -2,10 +2,13 @@
 // Form Paket Trip (Tambah dan Ubah): jenis (hanya saat tambah), informasi dasar, harga dan kuota, itinerary (satu
 // baris per kegiatan), fasilitas, dan status. Nilai berupa teks yang dikembalikan apa adanya saat galat; galat per
 // kolom dari domain (features/trips/admin.ts) tampil di bawah kolomnya. Baris itinerary kosong cadangan selalu ada,
-// jadi menambah kegiatan cukup dengan mengisinya lalu menyimpan (tanpa JavaScript). Foto, kategori, dan biaya
-// tambahan dari frame belum ada.
+// jadi menambah kegiatan cukup dengan mengisinya lalu menyimpan (tanpa JavaScript). Tiap baris bisa diberi foto
+// kegiatan serta nama dan foto penginapan dari Pustaka Media (pratinjau diperbarui dengan JavaScript bila ada).
+// Kategori dan biaya tambahan dari frame belum ada.
 import { LIMITS } from '../../features/trips/admin';
 import type { TripFormValues } from '../../features/trips/form';
+import type { MediaChoice } from '../../features/media';
+import { mediaUrl } from '../../lib/photo';
 
 interface Props {
   action: string;
@@ -20,6 +23,8 @@ interface Props {
   destinations: { id: string; name: string; status: string }[];
   submit: string;
   slugWarning?: boolean;
+  /** Pilihan foto dari Pustaka Media untuk itinerary dan penginapan. */
+  photos?: MediaChoice[];
 }
 const {
   action,
@@ -31,10 +36,24 @@ const {
   destinations,
   submit,
   slugWarning = false,
+  photos = [],
 } = Astro.props;
+const photoById = new Map(photos.map((m) => [m.id, m]));
+const photoLabel = (m: MediaChoice) =>
+  m.alt || m.key.replace(/^.*\//, '').replace(/\.[a-z0-9]+$/, '');
+const thumbOf = (id: string | undefined) => {
+  const m = id ? photoById.get(id) : undefined;
+  return m ? mediaUrl(m.thumbKey ?? m.key) : null;
+};
+// Kolom foto per baris: pilihan "tanpa foto", foto Pustaka Media, dan foto tersimpan yang tidak ada di daftar
+// (agar menyimpan tidak diam-diam menghapusnya).
+const mediaFields = [
+  { key: 'foto', name: 'r_foto', label: 'Foto kegiatan' },
+  { key: 'inapFoto', name: 'r_inap_foto', label: 'Foto penginapan' },
+] as const;
 const e = (k: string) => issues[k];
 // Baris cadangan: tiga baris kosong di bawah yang terisi, minimal empat baris, maksimal sesuai batas.
-const filled = values.rows.filter((r) => r.judul || r.isi || r.jam || r.tempat);
+const filled = values.rows.filter((r) => r.judul || r.isi || r.jam || r.tempat || r.inap);
 const rows = [
   ...filled,
   ...Array.from({ length: Math.max(3, 4 - filled.length) }, () => ({
@@ -43,6 +62,9 @@ const rows = [
     tempat: '',
     judul: '',
     isi: '',
+    foto: '',
+    inap: '',
+    inapFoto: '',
   })),
 ].slice(0, LIMITS.activities);
 ---
@@ -348,6 +370,67 @@ const rows = [
             >{r.isi}</textarea>
             {e(`baris-${i + 1}-isi`) && <span class="j-err">{e(`baris-${i + 1}-isi`)}</span>}
           </div>
+          <div class="t-media">
+            {mediaFields.map((f) => {
+              const value = r[f.key] ?? '';
+              const thumb = thumbOf(value);
+              const err = e(`baris-${i + 1}-${f.key}`);
+              return (
+                <>
+                  {f.key === 'inapFoto' && (
+                    <div class="d-fd">
+                      <label for={`r-inap-${i}`}>Menginap di</label>
+                      <input
+                        class="d-in"
+                        id={`r-inap-${i}`}
+                        name="r_inap"
+                        type="text"
+                        maxlength={LIMITS.lodging}
+                        placeholder="Kosongkan bila tidak menginap"
+                        value={r.inap ?? ''}
+                        aria-invalid={e(`baris-${i + 1}-inap`) ? 'true' : undefined}
+                      />
+                      {e(`baris-${i + 1}-inap`) && (
+                        <span class="j-err">{e(`baris-${i + 1}-inap`)}</span>
+                      )}
+                    </div>
+                  )}
+                  <div class="d-fd t-pick">
+                    <label for={`r-${f.key}-${i}`}>{f.label}</label>
+                    <div class="t-pick-row">
+                      <span class="t-thumb" aria-hidden="true">
+                        <img src={thumb ?? undefined} alt="" hidden={!thumb} loading="lazy" />
+                      </span>
+                      <select
+                        class="d-in"
+                        id={`r-${f.key}-${i}`}
+                        name={f.name}
+                        data-thumb-pick
+                        aria-invalid={err ? 'true' : undefined}
+                      >
+                        <option value="">Tanpa foto</option>
+                        {value && !photoById.has(value) && (
+                          <option value={value} selected>
+                            Foto tersimpan
+                          </option>
+                        )}
+                        {photos.map((m) => (
+                          <option
+                            value={m.id}
+                            selected={m.id === value}
+                            data-src={mediaUrl(m.thumbKey ?? m.key)}
+                          >
+                            {photoLabel(m)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {err && <span class="j-err">{err}</span>}
+                  </div>
+                </>
+              );
+            })}
+          </div>
         </fieldset>
       ))}
     </div>
@@ -430,3 +513,16 @@ const rows = [
     </a>
   </div>
 </form>
+
+<script>
+  // Pratinjau foto di samping pilihan foto itinerary/penginapan.
+  for (const select of document.querySelectorAll<HTMLSelectElement>('select[data-thumb-pick]')) {
+    select.addEventListener('change', () => {
+      const img = select.parentElement?.querySelector<HTMLImageElement>('.t-thumb img');
+      if (!img) return;
+      const src = select.selectedOptions[0]?.dataset.src;
+      if (src) img.src = src;
+      img.hidden = !src;
+    });
+  }
+</script>

@@ -18,7 +18,20 @@ export interface TripFormValues {
   status: string;
   termasuk: string;
   tidakTermasuk: string;
-  rows: { hari: string; jam: string; tempat: string; judul: string; isi: string }[];
+  rows: TripFormRow[];
+}
+
+export interface TripFormRow {
+  hari: string;
+  jam: string;
+  tempat: string;
+  judul: string;
+  isi: string;
+  /** Id foto kegiatan dari Pustaka Media ('' = tanpa foto). Tidak ada = form lama: foto tidak diubah. */
+  foto?: string;
+  /** Nama penginapan dan fotonya. */
+  inap?: string;
+  inapFoto?: string;
 }
 
 const FIELD_MAX = 1200;
@@ -38,6 +51,11 @@ export function readTripForm(form: FormData | null): TripFormValues {
   const tempat = col('r_tempat');
   const judul = col('r_judul');
   const isi = col('r_isi');
+  // Kolom foto dan penginapan hanya dibaca bila form mengirimnya (form tanpa kolom ini tidak menghapus foto).
+  const withMedia = form?.has('r_foto') ?? false;
+  const foto = col('r_foto');
+  const inap = col('r_inap');
+  const inapFoto = col('r_inap_foto');
   const n = Math.max(hari.length, jam.length, tempat.length, judul.length, isi.length);
   return {
     jenis: text(form, 'jenis', 10),
@@ -59,6 +77,9 @@ export function readTripForm(form: FormData | null): TripFormValues {
       tempat: tempat[i] ?? '',
       judul: judul[i] ?? '',
       isi: isi[i] ?? '',
+      ...(withMedia
+        ? { foto: foto[i] ?? '', inap: inap[i] ?? '', inapFoto: inapFoto[i] ?? '' }
+        : {}),
     })),
   };
 }
@@ -105,6 +126,9 @@ export function tripToFormValues(
       tempat: d.place ?? '',
       judul: d.title,
       isi: d.body ?? '',
+      foto: d.mediaId ?? '',
+      inap: d.lodging?.name ?? '',
+      inapFoto: d.lodging?.mediaId ?? '',
     })),
   };
 }

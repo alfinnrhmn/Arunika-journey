@@ -2,7 +2,7 @@
 // Itinerary: judul dari durasi lalu satu <details> per entri (baris pertama terbuka). Foto entri dipakai
 // skrip trip-detail.js (atribut data-img) untuk tip foto yang mengikuti kursor.
 import HFIcon from '../../hf/HFIcon.astro';
-import { mediaUrl, photoImg } from '../../../lib/photo';
+import { photoImg, photoThumbUrl } from '../../../lib/photo';
 import type { TripDetail } from '../../../features/trips/queries';
 import { itineraryHeading } from './words';
 
@@ -30,7 +30,7 @@ const paragraphs = (text: string | null) => (text ?? '').split(/\n{2,}/).filter(
     <details
       class="td-row td-iti-row"
       open={i === 0}
-      data-img={e.photo ? mediaUrl(e.photo.key) : undefined}
+      data-img={e.photo ? photoThumbUrl(e.photo) : undefined}
     >
       <summary>
         <div class="td-pills">

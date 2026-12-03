@@ -133,9 +133,8 @@ const schedules = found?.schedules ?? [];
 const waitlist = t?.type === 'open' ? await listWaitlist(db, t.id) : null;
 // Galeri foto paket (foto pertama = sampul kartu dan hero halaman trip) dan pilihan dari Pustaka Media.
 const photos = t ? await tripPhotos(db, t.id) : [];
-const choices = t
-  ? (await mediaChoices(db)).filter((m) => !photos.some((p) => p.mediaId === m.id))
-  : [];
+const allPhotos = t ? await mediaChoices(db) : [];
+const choices = allPhotos.filter((m) => !photos.some((p) => p.mediaId === m.id));
 const wlDate = (d: Date) =>
   new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(d);
 const STATUS_TONE = {
@@ -200,6 +199,7 @@ const STATUS_TONE = {
             destinations={destinations}
             submit="Simpan perubahan"
             slugWarning={t.status === 'published'}
+            photos={allPhotos}
           />
         </div>
 
