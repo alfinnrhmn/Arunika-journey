@@ -502,6 +502,7 @@ const TRIP_RESULTS: Record<string, Flash> = {
   },
   tersimpan: { tone: 'ok', text: 'Perubahan paket tersimpan.' },
   dihapus: { tone: 'ok', text: 'Paket dihapus.' },
+  foto: { tone: 'ok', text: 'Foto paket diperbarui. Foto pertama menjadi sampul di situs.' },
   'wl-dihapus': {
     tone: 'ok',
     text: 'Pendaftar dihapus dari daftar Beri tahu saya. Ia tidak akan menerima pemberitahuan untuk paket ini.',
@@ -514,6 +515,8 @@ const TRIP_ERRORS: Record<string, Flash> = {
     text: 'Paket masih punya jadwal, jadi belum bisa dihapus. Ubah statusnya menjadi Draf bila ingin menyembunyikannya dari situs.',
   },
   aksi: { tone: 'bad', text: 'Aksi tidak dikenal. Tidak ada yang diubah.' },
+  foto: { tone: 'bad', text: 'Foto tidak ditemukan atau sudah dilepas. Tidak ada yang diubah.' },
+  'foto-ada': { tone: 'bad', text: 'Foto itu sudah ada di galeri paket ini.' },
   'wl-tidak-ada': {
     tone: 'bad',
     text: 'Pendaftar itu sudah tidak ada di daftar. Tidak ada yang diubah.',

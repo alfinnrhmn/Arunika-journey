@@ -1,0 +1,432 @@
+---
+// Pustaka Media: unggah foto situs (JPG/PNG/WebP, maks 5 MB), cari, ubah teks alt dan keterangan, hapus yang tidak
+// dipakai. Berkas disimpan di wadah media (disk lokal atau Cloudflare R2, lihat server/storage.ts); foto dipasang ke
+// paket dari halaman Ubah Paket. Satu halaman menangani GET dan POST (field `aksi`) dan kembali lewat redirect 303
+// dengan kunci tetap, jadi teks dari masukan tidak pernah dipantulkan. Bukti bayar tidak pernah tampil di sini.
+// Izin `konten.kelola` dicek di server.
+import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-jadwal.css';
+import '../../../styles/pages/dashboard-media.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Badge from '../../../components/dashboard/Badge.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import { stamp, type Flash } from '../../../components/dashboard/lib';
+import {
+  ALT_MAX,
+  CAPTION_MAX,
+  deleteMedia,
+  getMedia,
+  isMediaError,
+  listMedia,
+  MEDIA_MAX_BYTES,
+  mediaUsedBy,
+  updateMediaText,
+  uploadMedia,
+} from '../../../features/media';
+import { mediaUrl } from '../../../lib/photo';
+import { guard, isUuid } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+import { mediaStorage, StorageError } from '../../../server/storage';
+
+const g = guard(Astro.locals, 'konten.kelola');
+if ('response' in g) return g.response;
+
+const db = getDb();
+const self = '/dashboard/media';
+const params = Astro.url.searchParams;
+
+if (Astro.request.method === 'POST') {
+  const back = (key: string, id?: string) =>
+    Astro.redirect(`${self}?${key}${id ? `&pilih=${id}` : ''}`, 303);
+  // Tolak sebelum membaca isi agar unggahan raksasa tidak ditampung di memori.
+  const declared = Number(Astro.request.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > MEDIA_MAX_BYTES + 256 * 1024) {
+    return back('galat=ukuran');
+  }
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  const aksi = String(form?.get('aksi') ?? '').slice(0, 12);
+  const id = String(form?.get('id') ?? '');
+  const text = (k: string, max: number) => String(form?.get(k) ?? '').slice(0, max + 50);
+  try {
+    if (aksi === 'unggah') {
+      const file = form?.get('berkas');
+      if (!(file instanceof File) || file.size === 0) return back('galat=berkas');
+      if (file.size > MEDIA_MAX_BYTES) return back('galat=ukuran');
+      const item = await uploadMedia(db, mediaStorage(), {
+        data: Buffer.from(await file.arrayBuffer()),
+        alt: text('alt', ALT_MAX),
+        actorId: g.staff.id,
+      });
+      return back('hasil=diunggah', item.id);
+    }
+    if (!isUuid(id)) return back('galat=tidak-ditemukan');
+    if (aksi === 'ubah') {
+      const r = await updateMediaText(db, {
+        id,
+        alt: text('alt', ALT_MAX),
+        caption: text('keterangan', CAPTION_MAX),
+        actorId: g.staff.id,
+      });
+      return back(r.changed ? 'hasil=tersimpan' : 'hasil=tak-berubah', id);
+    }
+    if (aksi === 'hapus') {
+      await deleteMedia(db, mediaStorage(), { id, actorId: g.staff.id });
+      return back('hasil=dihapus');
+    }
+    return back('galat=aksi');
+  } catch (e) {
+    if (e instanceof StorageError) {
+      console.error('[media] penyimpanan:', e.message);
+      return back('galat=penyimpanan');
+    }
+    if (!isMediaError(e)) throw e;
+    const KEY: Record<string, string> = {
+      file_invalid: 'berkas',
+      file_too_large: 'ukuran',
+      not_found: 'tidak-ditemukan',
+      in_use: 'dipakai',
+      builtin: 'bawaan',
+      text_invalid: 'teks',
+    };
+    return back(`galat=${KEY[e.code] ?? 'aksi'}`, isUuid(id) ? id : undefined);
+  }
+}
+
+const RESULTS: Record<string, Flash> = {
+  diunggah: { tone: 'ok', text: 'Foto diunggah. Pasang ke paket lewat halaman Ubah Paket.' },
+  tersimpan: { tone: 'ok', text: 'Teks foto tersimpan.' },
+  'tak-berubah': { tone: 'ok', text: 'Tidak ada perubahan.' },
+  dihapus: { tone: 'ok', text: 'Foto dihapus dari pustaka dan penyimpanan.' },
+};
+const ERRORS: Record<string, Flash> = {
+  berkas: {
+    tone: 'bad',
+    text: 'Berkas harus foto JPG, PNG, atau WebP yang utuh (sisi terpanjang maksimal 12.000 piksel).',
+  },
+  ukuran: { tone: 'bad', text: 'Ukuran foto maksimal 5 MB. Kecilkan dulu, lalu unggah lagi.' },
+  'tidak-ditemukan': { tone: 'bad', text: 'Foto tidak ditemukan atau sudah dihapus.' },
+  dipakai: {
+    tone: 'bad',
+    text: 'Foto masih dipakai di paket atau destinasi. Lepas dulu dari sana, lalu hapus.',
+  },
+  bawaan: { tone: 'bad', text: 'Foto bawaan situs tidak bisa dihapus dari sini.' },
+  teks: {
+    tone: 'bad',
+    text: `Teks alt maksimal ${ALT_MAX} karakter dan keterangan maksimal ${CAPTION_MAX} karakter.`,
+  },
+  penyimpanan: {
+    tone: 'bad',
+    text: 'Penyimpanan berkas tidak bisa dijangkau. Coba lagi beberapa saat lagi; tidak ada yang diubah.',
+  },
+  aksi: { tone: 'bad', text: 'Aksi tidak dikenal. Tidak ada yang diubah.' },
+};
+const err = params.get('galat');
+const ok = params.get('hasil');
+const flash =
+  err && Object.hasOwn(ERRORS, err)
+    ? ERRORS[err]!
+    : ok && Object.hasOwn(RESULTS, ok)
+      ? RESULTS[ok]!
+      : null;
+
+const q = (params.get('q') ?? '').trim().slice(0, 80);
+const pageRaw = Number(params.get('hal') ?? '1');
+const { items, total, page, pages } = await listMedia(db, {
+  q,
+  page: Number.isInteger(pageRaw) && pageRaw > 0 ? pageRaw : 1,
+});
+const pickRaw = params.get('pilih') ?? '';
+const picked = isUuid(pickRaw) ? await getMedia(db, pickRaw) : null;
+const usedBy = picked ? await mediaUsedBy(db, picked.id) : null;
+
+function listUrl(over: { hal?: number; pilih?: string | null } = {}) {
+  const p = new URLSearchParams();
+  if (q) p.set('q', q);
+  const h = over.hal ?? page;
+  if (h > 1) p.set('hal', String(h));
+  const pick = over.pilih === undefined ? (picked?.id ?? null) : over.pilih;
+  if (pick) p.set('pilih', pick);
+  const s = p.toString();
+  return `${self}${s ? `?${s}` : ''}`;
+}
+const fileName = (key: string) => key.split('/').pop() ?? key;
+const sizeText = (n: number) =>
+  n >= 1024 * 1024
+    ? `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB`
+    : `${Math.ceil(n / 1024)} KB`;
+---
+
+<Dashboard title="Pustaka Media" crumb={['Konten (CMS)', 'Pustaka Media']} active="media">
+  <div class="d-ph">
+    <div>
+      <h1>Pustaka Media</h1>
+      <p>{total} foto situs. Foto dipasang ke paket dari halaman Ubah Paket.</p>
+    </div>
+  </div>
+
+  {flash && (
+    <div class="d-flash" data-tone={flash.tone} role={flash.tone === 'bad' ? 'alert' : 'status'}>
+      <Icon name={flash.tone === 'bad' ? 'alert' : 'check'} size={16} />
+      <span>{flash.text}</span>
+    </div>
+  )}
+
+  <section class="d-pn" aria-labelledby="h-unggah">
+    <header>
+      <h2 id="h-unggah">Unggah foto</h2>
+      <span class="d-help">JPG, PNG, atau WebP; maksimal 5 MB</span>
+    </header>
+    <form class="m-upload" method="post" action={self} enctype="multipart/form-data" data-once>
+      <input type="hidden" name="aksi" value="unggah" />
+      <div class="d-fd">
+        <label for="m-berkas">Berkas foto</label>
+        <input
+          class="d-in"
+          id="m-berkas"
+          name="berkas"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          required
+        />
+      </div>
+      <div class="d-fd">
+        <label for="m-alt">
+          Teks alt (deskripsi singkat untuk pembaca layar dan mesin pencari)
+        </label>
+        <input
+          class="d-in"
+          id="m-alt"
+          name="alt"
+          type="text"
+          maxlength={ALT_MAX}
+          placeholder="Contoh: Matahari terbit di Gunung Bromo"
+        />
+      </div>
+      <button class="d-bt" data-tone="primary" type="submit">
+        Unggah
+      </button>
+      <p class="d-help">
+        Saran: WebP atau JPG lebar sekitar 2.000 piksel, di bawah 1 MB, agar halaman tetap ringan.
+      </p>
+    </form>
+  </section>
+
+  <form class="j-filters" method="get" action={self}>
+    <div class="fl">
+      <div class="r-search">
+        <Icon name="search" size={16} />
+        <label class="d-sr" for="cari">
+          Cari foto
+        </label>
+        <input
+          class="r-in"
+          id="cari"
+          name="q"
+          type="search"
+          placeholder="Cari teks alt, keterangan, atau nama berkas"
+          maxlength="80"
+          value={q}
+        />
+      </div>
+      <button class="d-bt" type="submit">
+        Terapkan
+      </button>
+      {q && (
+        <a class="d-bt" data-tone="ghost" href={self}>
+          Hapus filter
+        </a>
+      )}
+    </div>
+  </form>
+
+  <div class="d-cols" data-solo={picked ? undefined : ''}>
+    <section class="d-pn" aria-labelledby="h-daftar">
+      <header>
+        <h2 id="h-daftar">Foto</h2>
+        <span class="d-help">Urut: terbaru</span>
+      </header>
+      {items.length === 0 ? (
+        <div class="d-empty">
+          <b>{q ? 'Tidak ada foto yang cocok' : 'Belum ada foto'}</b>
+          {q ? 'Coba kata kunci lain.' : 'Unggah foto pertama lewat formulir di atas.'}
+        </div>
+      ) : (
+        <>
+          <ul class="m-grid">
+            {items.map((m) => (
+              <li>
+                <a
+                  class="m-card"
+                  href={listUrl({ pilih: m.id })}
+                  aria-current={m.id === picked?.id ? 'true' : undefined}
+                >
+                  <img src={mediaUrl(m.key)} alt={m.alt ?? ''} loading="lazy" decoding="async" />
+                  <span class="m-cap">
+                    <b>{m.alt ?? fileName(m.key)}</b>
+                    <small>
+                      {m.usage > 0 ? `Dipakai ${m.usage}` : 'Belum dipakai'}
+                      {m.builtin && ' · Bawaan'}
+                      {!m.alt && ' · Tanpa alt'}
+                    </small>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          {pages > 1 && (
+            <div class="r-pager">
+              <span>
+                Halaman {page} dari {pages}
+              </span>
+              <nav class="btns" aria-label="Halaman">
+                {page > 1 ? (
+                  <a class="d-bt" href={listUrl({ hal: page - 1, pilih: null })} rel="prev">
+                    Sebelumnya
+                  </a>
+                ) : (
+                  <span class="d-bt" aria-disabled="true">
+                    Sebelumnya
+                  </span>
+                )}
+                {page < pages ? (
+                  <a class="d-bt" href={listUrl({ hal: page + 1, pilih: null })} rel="next">
+                    Berikutnya
+                  </a>
+                ) : (
+                  <span class="d-bt" aria-disabled="true">
+                    Berikutnya
+                  </span>
+                )}
+              </nav>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+
+    {picked && usedBy && (
+      <aside class="d-pn" aria-labelledby="h-detail">
+        <header>
+          <h2 id="h-detail">Detail foto</h2>
+          <a class="ac" href={listUrl({ pilih: null })}>
+            Tutup
+          </a>
+        </header>
+        <div class="m-detail">
+          <img src={mediaUrl(picked.key)} alt={picked.alt ?? ''} />
+          <dl class="m-facts">
+            <div>
+              <dt>Berkas</dt>
+              <dd>{fileName(picked.key)}</dd>
+            </div>
+            <div>
+              <dt>Ukuran</dt>
+              <dd>
+                {sizeText(picked.size)}
+                {picked.width && picked.height && ` · ${picked.width} x ${picked.height} px`}
+              </dd>
+            </div>
+            <div>
+              <dt>Diunggah</dt>
+              <dd>{stamp(picked.createdAt, true)} WIB</dd>
+            </div>
+            <div>
+              <dt>Dipakai</dt>
+              <dd>
+                {picked.usage === 0 ? (
+                  'Belum dipakai'
+                ) : (
+                  <ul class="m-used">
+                    {usedBy.gallery.map((t) => (
+                      <li>
+                        <a class="ac" href={`/dashboard/paket/${t.id}#h-foto`}>
+                          {t.title}
+                        </a>{' '}
+                        (galeri)
+                      </li>
+                    ))}
+                    {usedBy.days.map((t) => (
+                      <li>
+                        <a class="ac" href={`/dashboard/paket/${t.id}`}>
+                          {t.title}
+                        </a>{' '}
+                        (itinerary hari {t.day})
+                      </li>
+                    ))}
+                    {usedBy.destinations.map((d) => (
+                      <li>{d.name} (destinasi)</li>
+                    ))}
+                  </ul>
+                )}
+              </dd>
+            </div>
+            {picked.builtin && (
+              <div>
+                <dt>Jenis</dt>
+                <dd>
+                  <Badge tone="neutral" label="Foto bawaan situs" />
+                </dd>
+              </div>
+            )}
+          </dl>
+
+          <form method="post" action={self} data-once class="m-edit">
+            <input type="hidden" name="aksi" value="ubah" />
+            <input type="hidden" name="id" value={picked.id} />
+            <div class="d-fd">
+              <label for="m-ubah-alt">Teks alt</label>
+              <input
+                class="d-in"
+                id="m-ubah-alt"
+                name="alt"
+                type="text"
+                maxlength={ALT_MAX}
+                value={picked.alt ?? ''}
+              />
+            </div>
+            <div class="d-fd">
+              <label for="m-ubah-ket">Keterangan (opsional)</label>
+              <textarea
+                class="d-ta"
+                id="m-ubah-ket"
+                name="keterangan"
+                rows="2"
+                maxlength={CAPTION_MAX}
+              >{picked.caption ?? ''}</textarea>
+            </div>
+            <button class="d-bt" data-tone="primary" type="submit">
+              Simpan teks
+            </button>
+          </form>
+
+          {!picked.builtin &&
+            (picked.usage > 0 ? (
+              <p class="d-help">Foto yang masih dipakai tidak bisa dihapus.</p>
+            ) : (
+              <form
+                method="post"
+                action={self}
+                data-once
+                data-confirm="Hapus foto ini dari pustaka dan penyimpanan? Tindakan ini tidak bisa dibatalkan."
+              >
+                <input type="hidden" name="aksi" value="hapus" />
+                <input type="hidden" name="id" value={picked.id} />
+                <button class="d-bt" data-tone="danger" type="submit">
+                  Hapus foto
+                </button>
+              </form>
+            ))}
+        </div>
+      </aside>
+    )}
+  </div>
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>

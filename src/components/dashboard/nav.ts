@@ -111,7 +111,13 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
       { key: 'dokumentasi', label: 'Dokumentasi', icon: 'camera', ability: 'konten.kelola' },
       { key: 'testimoni', label: 'Testimoni', icon: 'user', ability: 'konten.kelola' },
       { key: 'legal', label: 'Dokumen Legal', icon: 'filecheck', ability: 'legal.draf' },
-      { key: 'media', label: 'Pustaka Media', icon: 'images', ability: 'konten.kelola' },
+      {
+        key: 'media',
+        label: 'Pustaka Media',
+        icon: 'images',
+        href: '/dashboard/media',
+        ability: 'konten.kelola',
+      },
     ],
   },
   {
