@@ -9,6 +9,7 @@ import FlowFooter from './FlowFooter.astro';
 import FlowStepper from './FlowStepper.astro';
 import FlowSummary, { type SummaryMode } from './FlowSummary.astro';
 import type { PriceResult } from '../../../features/pricing/pricing';
+import type { PhotoRef } from '../../../features/media/thumb';
 
 interface Props {
   title: string;
@@ -25,7 +26,7 @@ interface Props {
   summary?: {
     title: string;
     meta: string;
-    cover: string | null;
+    cover: PhotoRef | null;
     dateLabel: string | null;
     partyText: string;
     price: PriceResult | null;

@@ -268,6 +268,25 @@ describe('Pustaka Media', () => {
     expect(store.files.has(item.thumbKey!)).toBe(false);
   });
 
+  it('versi besar 1600 px hanya untuk foto lebar; ikut terhapus bersama foto', async () => {
+    const s = await staff();
+    const store = memoryStorage();
+    const wide = await sharp({
+      create: { width: 2400, height: 1600, channels: 3, background: '#2f4b6c' },
+    })
+      .jpeg()
+      .toBuffer();
+    const item = await uploadMedia(db(), store, { data: wide, actorId: s.id });
+    const [row] = await db().select().from(media).where(eq(media.id, item.id));
+    const large = row!.variants!.large!;
+    expect(large).toEqual({ key: item.key.replace(/\.jpg$/, '-1600.webp'), width: 1600 });
+    expect(store.files.has(large.key)).toBe(true);
+    expect(row!.variants!.thumb!.width).toBe(480);
+
+    await deleteMedia(db(), store, { id: item.id, actorId: s.id });
+    expect([...store.files.keys()].filter((k) => k.startsWith(item.key.slice(0, -4)))).toEqual([]);
+  });
+
   it('backfill: foto bawaan dan unggahan lama mendapat thumbnail sekali; yang tidak terbaca dilewati', async () => {
     const store = memoryStorage();
     const tag = uid();
@@ -290,9 +309,21 @@ describe('Pustaka Media', () => {
     expect(got!.thumbKey).toBe(`media/thumb/foto-uji-${tag}-480.webp`);
     expect(store.files.has(got!.thumbKey!)).toBe(true);
     expect((await getMedia(db(), missing!.id))!.thumbKey).toBeNull();
-    // Kedua kali: yang sudah punya tidak dibuat ulang.
+    expect(first.failed).toContain(missing!.id);
+    // Kedua kali: yang sudah punya tidak dibuat ulang; yang gagal bisa dilewati lewat `skip`.
     const before = store.files.size;
-    await backfillThumbnails(db(), store, read);
+    const reads: string[] = [];
+    await backfillThumbnails(
+      db(),
+      store,
+      async (key) => {
+        reads.push(key);
+        return read(key);
+      },
+      { skip: first.failed },
+    );
     expect(store.files.size).toBe(before);
+    expect(reads).not.toContain(builtin!.storageKey);
+    expect(reads).not.toContain(missing!.storageKey);
   });
 });
