@@ -2,13 +2,21 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { closeDb, getDb } from '../../src/server/db';
 import { uuidv7 } from '../../src/server/db/id';
-import { auditLogs, outbox, scheduleWaitlist, tripSchedules } from '../../src/server/db/schema';
+import {
+  auditLogs,
+  outbox,
+  scheduleWaitlist,
+  tripSchedules,
+  users,
+} from '../../src/server/db/schema';
 import { todayInJakarta } from '../../src/lib/format';
 import { addDaysIso } from '../../src/features/quotes/proposal-schemas';
 import {
   joinWaitlist,
+  listWaitlist,
   MAX_ACTIVE_PER_EMAIL,
   notifyWaitlist,
+  removeWaitlistEntry,
   waitingCounts,
   WaitlistError,
 } from '../../src/features/waitlist';
@@ -188,5 +196,51 @@ describe('waitlist Beri tahu saya', () => {
     await db().update(tripSchedules).set({ seatsTaken: 0 }).where(eq(tripSchedules.id, s.id));
     await notifyWaitlist(db());
     expect(await mailsTo([email])).toHaveLength(2);
+  });
+
+  it('staf: daftar (menunggu dulu) dan hapus pendaftar hanya pada paketnya, audit tanpa email', async () => {
+    const [staff] = await db()
+      .insert(users)
+      .values({
+        email: `wl-staf-${uid()}@uji.example`,
+        name: 'Staf',
+        role: 'admin_ops',
+        status: 'active',
+      })
+      .returning();
+    const trip = await openTrip();
+    const other = await openTrip();
+    const a = `wl-a-${uid()}@uji.example`;
+    const b = `wl-b-${uid()}@uji.example`;
+    await joinWaitlist(db(), { slug: trip.slug, email: a, consent: true });
+    await db()
+      .update(scheduleWaitlist)
+      .set({ notifiedAt: new Date() })
+      .where(eq(scheduleWaitlist.email, a));
+    await joinWaitlist(db(), { slug: trip.slug, email: b, consent: true });
+
+    const list = await listWaitlist(db(), trip.id);
+    expect(list.items.map((w) => w.email)).toEqual([b, a]);
+    expect(list).toMatchObject({ total: 2, waiting: 1 });
+
+    const target = list.items[0]!;
+    // Id milik paket lain tidak tersentuh.
+    expect(
+      await removeWaitlistEntry(db(), { tripId: other.id, entryId: target.id, actorId: staff!.id }),
+    ).toBe(false);
+    expect(
+      await removeWaitlistEntry(db(), { tripId: trip.id, entryId: target.id, actorId: staff!.id }),
+    ).toBe(true);
+    expect(
+      await removeWaitlistEntry(db(), { tripId: trip.id, entryId: target.id, actorId: staff!.id }),
+    ).toBe(false);
+    expect((await listWaitlist(db(), trip.id)).items.map((w) => w.email)).toEqual([a]);
+
+    const [log] = await db()
+      .select()
+      .from(auditLogs)
+      .where(and(eq(auditLogs.entityId, trip.id), eq(auditLogs.action, 'waitlist.removed')));
+    expect(log!.actorId).toBe(staff!.id);
+    expect(JSON.stringify(log!.diff)).not.toContain('@');
   });
 });
