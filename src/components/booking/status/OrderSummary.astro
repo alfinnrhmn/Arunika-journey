@@ -4,7 +4,7 @@
 import HFIcon from '../../hf/HFIcon.astro';
 import HFPriceSummary from '../../hf/HFPriceSummary.astro';
 import { formatDateShort, formatDuration } from '../../../lib/format';
-import { mediaUrl } from '../../../lib/photo';
+import { photoThumbUrl } from '../../../lib/photo';
 import type { BookingView } from '../../../features/booking/status';
 import { partyText, type TripSummary } from './lib';
 
@@ -36,7 +36,7 @@ const price = {
         {trip?.coverPhoto ? (
           <img
             class="cover"
-            src={mediaUrl(trip.coverPhoto)}
+            src={photoThumbUrl(trip.coverPhoto)}
             alt={view.trip.title}
             width="92"
             height="92"

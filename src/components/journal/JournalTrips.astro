@@ -3,8 +3,7 @@
 import type { TripCard } from '../../features/trips/queries';
 import { formatDateShort, formatDuration, formatRupiah } from '../../lib/format';
 import { seatLabel } from '../../features/schedules/seats';
-import { mediaUrl } from '../../lib/photo';
-import { photoSize } from '../trips/photo-size';
+import { photoImg } from '../../lib/photo';
 import HFItinCard from '../hf/HFItinCard.astro';
 
 interface Props {
@@ -40,9 +39,8 @@ const { trips } = Astro.props;
               {t.photo && (
                 <img
                   class="cover"
-                  src={mediaUrl(t.photo)}
                   alt={t.title}
-                  {...photoSize(t.photo)}
+                  {...photoImg(t.photo, '(max-width: 767px) 100vw, 40vw')}
                   loading="lazy"
                   decoding="async"
                 />

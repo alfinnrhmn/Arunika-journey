@@ -10,7 +10,8 @@
 //   replace     state tanggal tidak tersedia: bagian di bawah dengan rincian harga
 import FlowPrice from './FlowPrice.astro';
 import HFIcon from '../../hf/HFIcon.astro';
-import { mediaUrl } from '../../../lib/photo';
+import { photoImg } from '../../../lib/photo';
+import type { PhotoRef } from '../../../features/media/thumb';
 import { formatRupiah } from '../../../lib/format';
 import type { PriceResult } from '../../../features/pricing/pricing';
 
@@ -19,7 +20,7 @@ export type SummaryMode = 'inline' | 'card' | 'card-toggle' | 'quota' | 'replace
 interface Props {
   title: string;
   meta: string;
-  cover: string | null;
+  cover: PhotoRef | null;
   dateLabel: string | null;
   partyText: string;
   price: PriceResult | null;
@@ -65,9 +66,7 @@ const dateParty = [dateLabel, partyText].filter(Boolean).join(' · ');
       {cover && (
         <img
           class="cover"
-          src={mediaUrl(cover)}
-          width="600"
-          height="400"
+          {...photoImg(cover, '(max-width: 767px) 100vw, 400px')}
           loading="lazy"
           decoding="async"
           alt=""

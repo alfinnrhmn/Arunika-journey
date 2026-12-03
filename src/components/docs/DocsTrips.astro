@@ -2,11 +2,10 @@
 // Open Trip terdekat dari data sungguhan (bukan salinan rancangan): harga, tanggal, dan kuota dari server.
 import HFItinCard from '../hf/HFItinCard.astro';
 import HFArrowButton from '../hf/HFArrowButton.astro';
-import { mediaUrl } from '../../lib/photo';
+import { photoImg } from '../../lib/photo';
 import { formatDateShort, formatDuration, formatRupiah } from '../../lib/format';
 import { seatLabel } from '../../features/schedules/seats';
 import type { TripCard } from '../../features/trips/queries';
-import { photoSize } from '../trips/photo-size';
 import { docsTrips as t } from '../../content/documentation';
 
 interface Props {
@@ -46,9 +45,8 @@ const { items } = Astro.props;
               {card.photo && (
                 <img
                   class="cover"
-                  src={mediaUrl(card.photo)}
                   alt={card.title}
-                  {...photoSize(card.photo)}
+                  {...photoImg(card.photo, '(max-width: 767px) 100vw, 40vw')}
                   loading="lazy"
                   decoding="async"
                 />

@@ -1,0 +1,21 @@
+# Konfigurasi pemindai rahasia (job "Pindai rahasia" di CI). Aturan bawaan gitleaks tetap berlaku; di bawah ini
+# hanya pengecualian SEMPIT untuk nilai yang memang bukan rahasia. Setiap pengecualian wajib dibatasi berkas DAN
+# nilainya (condition = "AND"), jangan mengecualikan seluruh folder.
+title = "Arunika Journey"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Vektor uji resmi AWS SigV4: kunci contoh yang dipublikasikan di dokumentasi AWS, bukan kunci asli"
+condition = "AND"
+paths = ['''^tests/unit/storage\.test\.ts$''']
+regexTarget = "match"
+regexes = ['''AKIDEXAMPLE''', '''wJalrXUtnFEMI/K7MDENG\+bPxRfiCYEXAMPLEKEY''']
+
+[[allowlists]]
+description = "Sandi dummy tes integrasi (hanya untuk database uji sekali pakai)"
+condition = "AND"
+paths = ['''^tests/integration/''']
+regexTarget = "secret"
+regexes = ['''^(sandi|salah|tebak)-[a-z0-9-]+$''']

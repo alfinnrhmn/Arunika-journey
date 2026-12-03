@@ -27,6 +27,9 @@ export function siteMediaReader(storage: ObjectStorage = mediaStorage()) {
 
 let running: Promise<void> | null = null;
 let lastRun = 0;
+// Foto yang gagal diolah di proses ini tidak dicoba ulang setiap menit (agar tidak menghalangi foto lain);
+// dicoba lagi setelah proses dimulai ulang.
+const failed = new Set<string>();
 
 /**
  * Melengkapi thumbnail yang belum ada di latar belakang (paling sering sekali per `intervalMs` per proses, sedikit demi
@@ -40,7 +43,11 @@ export function ensureThumbnailsSoon(intervalMs = 60_000, batch = 30): void {
   running = (async () => {
     try {
       const storage = mediaStorage();
-      await backfillThumbnails(getDb(), storage, siteMediaReader(storage), batch);
+      const r = await backfillThumbnails(getDb(), storage, siteMediaReader(storage), {
+        limit: batch,
+        skip: [...failed],
+      });
+      for (const id of r.failed) failed.add(id);
     } catch (e) {
       console.error('[media] pelengkapan thumbnail gagal:', e instanceof Error ? e.message : e);
     } finally {

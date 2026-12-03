@@ -12,13 +12,22 @@ import {
   isDestinationError,
   parseDestinationForm,
 } from '../../../features/destinations/admin';
+import { mediaChoices } from '../../../features/media';
 import { guard } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
 
 const g = guard(Astro.locals, 'paket.konten');
 if ('response' in g) return g.response;
 
-const blank = { nama: '', slug: '', wilayah: '', ringkasan: '', highlight: '', status: 'draf' };
+const blank = {
+  nama: '',
+  slug: '',
+  wilayah: '',
+  ringkasan: '',
+  highlight: '',
+  foto: '',
+  status: 'draf',
+};
 let values = blank;
 let issues: Record<string, string> = {};
 let notice: string | null = null;
@@ -46,13 +55,18 @@ if (Astro.request.method === 'POST') {
       await createDestination(getDb(), { ...parsed.value, actorId: g.staff.id });
       return Astro.redirect('/dashboard/destinasi?hasil=dibuat', 303);
     } catch (e) {
-      if (!isDestinationError(e) || e.code !== 'slug_taken') throw e;
-      issues = { slug: 'Slug sudah dipakai destinasi lain. Ganti slug-nya.' };
+      if (!isDestinationError(e) || (e.code !== 'slug_taken' && e.code !== 'invalid_input'))
+        throw e;
+      issues =
+        e.code === 'slug_taken'
+          ? { slug: 'Slug sudah dipakai destinasi lain. Ganti slug-nya.' }
+          : ((e.detail.issues as Record<string, string>) ?? {});
       Astro.response.status = 422;
       notice = 'Destinasi belum tersimpan. Perbaiki isian yang ditandai merah.';
     }
   }
 }
+const photos = await mediaChoices(getDb());
 ---
 
 <Dashboard title="Tambah destinasi" crumb={['Katalog', 'Destinasi', 'Tambah']} active="destinasi">
@@ -78,6 +92,7 @@ if (Astro.request.method === 'POST') {
     values={values}
     issues={issues}
     submit="Simpan destinasi"
+    photos={photos}
   />
 </Dashboard>
 

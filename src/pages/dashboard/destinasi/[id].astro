@@ -16,6 +16,7 @@ import {
   parseDestinationForm,
   updateDestination,
 } from '../../../features/destinations/admin';
+import { mediaChoices } from '../../../features/media';
 import { guard, isUuid } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
 
@@ -48,7 +49,10 @@ if (Astro.request.method === 'POST' && isUuid(id)) {
       return Astro.redirect('/dashboard/destinasi?hasil=dihapus', 303);
     } else if (aksi === 'simpan') {
       const raw = Object.fromEntries(
-        ['nama', 'slug', 'wilayah', 'ringkasan', 'highlight', 'status'].map((k) => [k, field(k)]),
+        ['nama', 'slug', 'wilayah', 'ringkasan', 'highlight', 'foto', 'status'].map((k) => [
+          k,
+          field(k),
+        ]),
       );
       submitted = raw;
       const parsed = parseDestinationForm(raw);
@@ -71,8 +75,11 @@ if (Astro.request.method === 'POST' && isUuid(id)) {
     if (e.code === 'not_found')
       return Astro.redirect('/dashboard/destinasi?galat=tidak-ditemukan', 303);
     if (e.code === 'in_use') return Astro.redirect(`${self}?galat=dipakai`, 303);
-    if (e.code === 'slug_taken') {
-      issues = { slug: 'Slug sudah dipakai destinasi lain. Ganti slug-nya.' };
+    if (e.code === 'slug_taken' || e.code === 'invalid_input') {
+      issues =
+        e.code === 'slug_taken'
+          ? { slug: 'Slug sudah dipakai destinasi lain. Ganti slug-nya.' }
+          : ((e.detail.issues as Record<string, string>) ?? {});
       Astro.response.status = 422;
       notice = {
         tone: 'bad',
@@ -94,9 +101,11 @@ const values = {
   wilayah: submitted?.wilayah ?? d?.region ?? '',
   ringkasan: submitted?.ringkasan ?? d?.summary ?? '',
   highlight: submitted?.highlight ?? (d?.highlights ?? []).join('\n'),
+  foto: submitted?.foto ?? d?.heroMediaId ?? '',
   status: submitted?.status ?? (d?.status === 'published' ? 'terbit' : 'draf'),
 };
 const linked = found?.trips ?? [];
+const photos = d ? await mediaChoices(db) : [];
 ---
 
 <Dashboard
@@ -147,6 +156,7 @@ const linked = found?.trips ?? [];
             submit="Simpan perubahan"
             aksi="simpan"
             slugWarning={d.status === 'published'}
+            photos={photos}
           />
         </div>
 

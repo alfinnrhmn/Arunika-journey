@@ -3,6 +3,7 @@ import { writeAudit } from '../../server/audit';
 import type { getDb } from '../../server/db';
 import type { Executor } from '../../server/db/codes';
 import { destinations, trips } from '../../server/db/schema';
+import { siteMediaIds } from '../media';
 
 /**
  * Pengelolaan Destinasi untuk dashboard (izin `paket.konten`, diperiksa pemanggil). Destinasi dipakai paket trip,
@@ -12,7 +13,8 @@ import { destinations, trips } from '../../server/db/schema';
  *  - `slug` unik di seluruh tabel (termasuk yang sudah dihapus lunak); dibuat dari nama bila dikosongkan.
  *  - Terbit butuh nama, slug, wilayah, dan ringkasan terisi (halaman publik menampilkannya); draf longgar.
  *  - Hapus = hapus lunak (`deleted_at`), ditolak selama masih ada paket (belum dihapus) yang memakai destinasi ini.
- *  - Foto utama dan SEO di frame desain belum ada (Pustaka Media dan kolom SEO destinasi belum ada).
+ *  - Foto utama (`hero_media_id`) dipilih dari Pustaka Media (foto situs yang belum dihapus). Situs memakainya untuk
+ *    panorama destinasi di Dokumentasi dan sebagai foto cadangan paket yang belum punya galeri. SEO destinasi belum ada.
  */
 type Db = ReturnType<typeof getDb>;
 
@@ -49,6 +51,8 @@ export type DestinationInput = {
   summary: string | null;
   highlights: string[];
   status: 'draft' | 'published';
+  /** Foto utama dari Pustaka Media; `null` mengosongkan, `undefined` (form tanpa kolom foto) mempertahankan. */
+  heroMediaId?: string | null;
 };
 
 /** "Labuan Bajo" -> "labuan-bajo"; aksen dihapus, selain huruf dan angka menjadi tanda hubung. */
@@ -65,7 +69,10 @@ export function slugify(name: string): string {
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max + 1) : '');
 
-/** Form berisi nama, slug, wilayah, ringkasan, highlight (satu per baris), dan status (`terbit` atau `draf`). */
+/**
+ * Form berisi nama, slug, wilayah, ringkasan, highlight (satu per baris), foto (id media atau kosong), dan status
+ * (`terbit` atau `draf`). Keberadaan foto di Pustaka Media diperiksa saat menyimpan.
+ */
 export function parseDestinationForm(
   raw: Record<string, unknown>,
 ): { ok: true; value: DestinationInput } | { ok: false; issues: Record<string, string> } {
@@ -99,6 +106,14 @@ export function parseDestinationForm(
     issues.highlight = `Tiap highlight maksimal ${LIMITS.highlight} karakter`;
   }
 
+  let heroMediaId: string | null | undefined;
+  if (typeof raw.foto === 'string') {
+    const v = raw.foto.trim();
+    if (!v) heroMediaId = null;
+    else if (UUID.test(v)) heroMediaId = v.toLowerCase();
+    else issues.foto = 'Pilih foto dari daftar';
+  }
+
   const status = raw.status === 'terbit' ? 'published' : 'draft';
   if (status === 'published') {
     if (!region) issues.wilayah ??= 'Wilayah wajib diisi untuk menerbitkan';
@@ -107,7 +122,15 @@ export function parseDestinationForm(
   if (Object.keys(issues).length > 0) return { ok: false, issues };
   return {
     ok: true,
-    value: { name, slug, region: region || null, summary: summary || null, highlights, status },
+    value: {
+      name,
+      slug,
+      region: region || null,
+      summary: summary || null,
+      highlights,
+      status,
+      ...(heroMediaId !== undefined && { heroMediaId }),
+    },
   };
 }
 
@@ -117,7 +140,19 @@ const snapshot = (d: typeof destinations.$inferSelect) => ({
   region: d.region,
   status: d.status,
   highlights: d.highlights.length,
+  heroMediaId: d.heroMediaId,
 });
+
+/** Foto utama harus foto situs yang masih ada; bukti bayar dan foto terhapus ditolak di kolom `foto`. */
+async function requireHeroMedia(tx: Executor, heroMediaId: string | null | undefined) {
+  if (!heroMediaId) return;
+  const ok = await siteMediaIds(tx, [heroMediaId]);
+  if (!ok.has(heroMediaId)) {
+    throw new DestinationError('invalid_input', 'Foto tidak ditemukan', {
+      issues: { foto: 'Foto tidak ditemukan di Pustaka Media; pilih lagi' },
+    });
+  }
+}
 
 export async function createDestination(db: Db, input: DestinationInput & { actorId: string }) {
   return db.transaction(async (tx) => {
@@ -126,6 +161,7 @@ export async function createDestination(db: Db, input: DestinationInput & { acto
       .from(destinations)
       .where(eq(destinations.slug, input.slug));
     if (dup) throw new DestinationError('slug_taken', 'Slug sudah dipakai destinasi lain');
+    await requireHeroMedia(tx, input.heroMediaId);
     const [row] = await tx
       .insert(destinations)
       .values({
@@ -135,6 +171,7 @@ export async function createDestination(db: Db, input: DestinationInput & { acto
         summary: input.summary,
         highlights: input.highlights,
         status: input.status,
+        heroMediaId: input.heroMediaId ?? null,
       })
       .returning();
     await writeAudit(tx, {
@@ -165,6 +202,7 @@ export async function updateDestination(
       .from(destinations)
       .where(and(eq(destinations.slug, input.slug), ne(destinations.id, input.id)));
     if (dup) throw new DestinationError('slug_taken', 'Slug sudah dipakai destinasi lain');
+    await requireHeroMedia(tx, input.heroMediaId);
     const [after] = await tx
       .update(destinations)
       .set({
@@ -174,6 +212,7 @@ export async function updateDestination(
         summary: input.summary,
         highlights: input.highlights,
         status: input.status,
+        ...(input.heroMediaId !== undefined && { heroMediaId: input.heroMediaId }),
       })
       .where(eq(destinations.id, input.id))
       .returning();
