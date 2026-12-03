@@ -195,3 +195,41 @@ jobs:
       - name: Bersihkan
         if: always()
         run: docker compose --profile app down -v
+
+  # Repo ini publik: kunci, token, atau sandi yang ter-commit (termasuk di commit lama) langsung terbaca orang lain.
+  # Selalu jalan di setiap push dan PR, memindai SELURUH riwayat Git dengan aturan bawaan gitleaks ditambah
+  # pengecualian sempit di .gitleaks.toml. Biner diunduh langsung dari rilis resmi dengan versi dan SHA-256
+  # dikunci (tanpa action pihak ketiga). Nilai rahasia tidak pernah dicetak (--redact): yang dilaporkan hanya
+  # berkas, baris, aturan, dan commit.
+  secrets:
+    name: Pindai rahasia (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Pasang gitleaks (versi dan checksum dikunci)
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" version
+
+      - name: Pindai seluruh riwayat Git
+        run: |
+          if "$RUNNER_TEMP/gitleaks" git . --config .gitleaks.toml --redact --no-banner --exit-code 1 \
+            --report-format json --report-path "$RUNNER_TEMP/gitleaks.json"; then
+            echo "Tidak ada rahasia ditemukan."
+            exit 0
+          fi
+          # Tiap temuan menjadi anotasi (berkas, baris, aturan, commit); nilainya tidak ikut.
+          jq -r '.[] | "::error file=\(.File),line=\(.StartLine),title=Kemungkinan rahasia (\(.RuleID))::Commit \(.Commit[0:7]). Bila asli: cabut/ganti kuncinya dulu (sudah publik), baru hapus dari kode. Bila bukan rahasia: tambahkan pengecualian sempit di .gitleaks.toml."' \
+            "$RUNNER_TEMP/gitleaks.json" || true
+          exit 1
