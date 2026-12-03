@@ -10,6 +10,7 @@ import {
   payments,
   proposals,
   quoteRequests,
+  refunds,
   tripSchedules,
   trips,
 } from '../../server/db/schema';
@@ -102,14 +103,34 @@ export async function tripLabelOf(
   return { paket: '', tanggal: '' };
 }
 
-/** Sudah dibayar (pembayaran lunas) dan sisa tagihan terhadap total booking. */
+/** Status pembayaran yang uangnya pernah diterima (sebagian atau seluruhnya mungkin sudah dikembalikan). */
+export const RECEIVED_PAYMENT_STATUSES = ['paid', 'partially_refunded', 'refunded'] as const;
+
+/**
+ * Uang booking: `received` = semua pembayaran yang pernah diterima, `refunded` = refund yang SUDAH ditransfer
+ * (`processed`; yang menunggu Owner atau disetujui belum mengurangi apa pun), `paid` = bersih (`received - refunded`),
+ * dan `rest` = sisa tagihan terhadap total dari angka bersih. Untuk booking aktif (belum pernah di-refund) `paid` sama
+ * dengan jumlah pembayaran lunas. Apakah sisa itu masih ditagih tergantung status booking, diputuskan pemanggil.
+ */
 export async function paidAndRest(db: Executor, bookingId: string, total: number) {
   const [row] = await db
-    .select({ paid: sql<number>`coalesce(sum(${payments.amount}), 0)::bigint` })
+    .select({ received: sql<number>`coalesce(sum(${payments.amount}), 0)::bigint` })
     .from(payments)
-    .where(and(eq(payments.bookingId, bookingId), eq(payments.status, 'paid')));
-  const paid = Number(row?.paid ?? 0);
-  return { paid, rest: Math.max(0, total - paid) };
+    .where(
+      and(
+        eq(payments.bookingId, bookingId),
+        inArray(payments.status, [...RECEIVED_PAYMENT_STATUSES]),
+      ),
+    );
+  const [back] = await db
+    .select({ refunded: sql<number>`coalesce(sum(${refunds.amount}), 0)::bigint` })
+    .from(refunds)
+    .innerJoin(payments, eq(payments.id, refunds.paymentId))
+    .where(and(eq(payments.bookingId, bookingId), eq(refunds.status, 'processed')));
+  const received = Number(row?.received ?? 0);
+  const refunded = Number(back?.refunded ?? 0);
+  const paid = Math.max(0, received - refunded);
+  return { paid, rest: Math.max(0, total - paid), received, refunded };
 }
 
 // ------------------------------------------------------------------------------------------------

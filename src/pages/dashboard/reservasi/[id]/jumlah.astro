@@ -1,0 +1,320 @@
+---
+// Ubah jumlah peserta oleh staf, dua langkah: isi jumlah dan alasan, lihat pratinjau angka dari server (harga, DP, refund,
+// biaya pembatalan, kursi), lalu konfirmasi. Semua aturan dan angka milik features/booking/party.ts; pratinjau tidak
+// menulis apa pun dan angka di halaman tidak pernah dikirim balik (simpan menghitung ulang di dalam transaksi). Sukses
+// 303 ke detail; galat 422 dirender ulang dengan isian tetap. Izin `reservasi.kelola` dicek di server.
+import '../../../../styles/pages/dashboard-reservasi.css';
+import '../../../../styles/pages/dashboard-jadwal.css';
+import Dashboard from '../../../../layouts/Dashboard.astro';
+import Icon from '../../../../components/dashboard/Icon.astro';
+import {
+  attempt,
+  changePartySize,
+  partyChangeable,
+  partyText,
+  previewPartyChange,
+  REASON_MAX,
+  REASON_MIN,
+  type PartyPlan,
+} from '../../../../features/booking';
+import { getReservation } from '../../../../features/reservations/queries';
+import { formatRupiah } from '../../../../lib/format';
+import { guard, isUuid } from '../../../../server/auth/guard';
+import { getDb } from '../../../../server/db';
+
+const g = guard(Astro.locals, 'reservasi.kelola');
+if ('response' in g) return g.response;
+
+const id = Astro.params.id ?? '';
+const db = getDb();
+const now = new Date();
+const detail = isUuid(id) ? await getReservation(db, id) : null;
+const b = detail?.booking;
+if (!b) Astro.response.status = 404;
+const changeable = !!b && partyChangeable(b, now);
+
+let values = { dewasa: String(b?.adults ?? 1), anak: String(b?.children ?? 0), alasan: '' };
+let notice: string | null = null;
+let preview: { plan: PartyPlan; paid: number; percent: number | null; seatsLeft: number } | null =
+  null;
+
+const ERRORS: Record<string, string> = {
+  quota_insufficient: 'Kursi di jadwal ini tidak cukup untuk tambahan peserta.',
+  schedule_unavailable:
+    'Jadwal ini sudah tidak menerima pemesanan (penuh, ditutup, atau lewat batas pesan). Peserta hanya bisa dikurangi.',
+  cancel_blocked:
+    'Ada bukti pembayaran yang menunggu verifikasi. Putuskan dulu di antrean Pembayaran.',
+  hold_expired: 'Masa tahan kursi booking ini sudah berakhir.',
+  reason_required: 'Alasan wajib diisi (3 sampai 500 karakter).',
+  invalid_state:
+    'Jumlah peserta tidak bisa diubah: status reservasi sudah berubah atau hari berangkat sudah tiba.',
+  schedule_not_found: 'Jadwal reservasi ini tidak ditemukan.',
+};
+
+if (b && changeable && Astro.request.method === 'POST') {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  const text = (k: string, max: number) => {
+    const v = form?.get(k);
+    return typeof v === 'string' ? v.trim().slice(0, max) : '';
+  };
+  values = { dewasa: text('dewasa', 3), anak: text('anak', 3), alasan: text('alasan', 600) };
+  const num = (s: string) => (/^\d{1,3}$/.test(s) ? Number(s) : Number.NaN);
+  const party = { adults: num(values.dewasa), children: num(values.anak) };
+  const step = text('langkah', 20);
+
+  if (!Number.isInteger(party.adults) || !Number.isInteger(party.children)) {
+    notice = 'Jumlah dewasa dan anak harus bilangan bulat.';
+  } else if (party.adults === b.adults && party.children === b.children) {
+    notice = 'Jumlah peserta sama dengan sekarang. Tidak ada yang diubah.';
+  } else if (values.alasan.length < REASON_MIN || values.alasan.length > REASON_MAX) {
+    notice = ERRORS.reason_required!;
+  } else if (step === 'simpan') {
+    const result = await attempt(() =>
+      changePartySize(db, {
+        bookingId: b.id,
+        actorId: g.staff.id,
+        adults: party.adults,
+        children: party.children,
+        reason: values.alasan,
+      }),
+    );
+    if (result.ok) {
+      return Astro.redirect(
+        `/dashboard/reservasi/${b.id}?hasil=${result.value.changed ? 'peserta-diubah' : 'tak-berubah'}`,
+        303,
+      );
+    }
+    const e = result.error;
+    notice =
+      e.code === 'party_invalid'
+        ? Object.values((e.detail.issues as Record<string, string>) ?? {})[0] ||
+          'Jumlah peserta tidak valid.'
+        : (ERRORS[e.code] ?? 'Perubahan tidak disimpan.');
+  } else {
+    const result = await attempt(() =>
+      previewPartyChange(db, { bookingId: b.id, adults: party.adults, children: party.children }),
+    );
+    if (result.ok) {
+      preview = result.value;
+    } else {
+      const e = result.error;
+      notice =
+        e.code === 'party_invalid'
+          ? Object.values((e.detail.issues as Record<string, string>) ?? {})[0] ||
+            'Jumlah peserta tidak valid.'
+          : (ERRORS[e.code] ?? 'Pratinjau tidak bisa dibuat.');
+    }
+  }
+  if (notice) Astro.response.status = 422;
+}
+
+const selfPath = b ? `/dashboard/reservasi/${b.id}` : '/dashboard/reservasi';
+const pending = b?.status === 'pending_payment';
+---
+
+<Dashboard
+  title="Ubah jumlah peserta"
+  crumb={['Reservasi', b?.code ?? 'Tidak ditemukan', 'Jumlah peserta']}
+  active="reservasi"
+>
+  <a class="r-back" href={selfPath}>
+    <Icon name="arrow" size={14} /> Kembali ke detail reservasi
+  </a>
+
+  {!b ? (
+    <section class="d-pn">
+      <div class="d-empty">
+        <b>Reservasi tidak ditemukan</b>
+        Tautan salah atau reservasi sudah dihapus.
+      </div>
+    </section>
+  ) : !changeable ? (
+    <section class="d-pn">
+      <div class="d-empty">
+        <b>Jumlah peserta reservasi ini tidak bisa diubah</b>
+        Hanya Open Trip yang menunggu bayar (masa tahan masih berlaku) atau Confirmed, tanpa
+        pengajuan pembatalan dari pelanggan.
+      </div>
+    </section>
+  ) : (
+    <>
+      <div class="d-ph">
+        <div>
+          <h1>Ubah jumlah peserta {b.code}</h1>
+          <p>
+            Sekarang {partyText(b.adults, b.children)}, total {formatRupiah(b.totalAmount)}. Harga
+            per orang tetap seperti saat memesan.
+          </p>
+        </div>
+      </div>
+
+      {notice && (
+        <div class="d-flash" data-tone="bad" role="alert">
+          <Icon name="alert" size={16} />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      <form class="j-form" method="post" action={`${selfPath}/jumlah`} data-once>
+        <input type="hidden" name="langkah" value="pratinjau" />
+        <section class="d-pn" aria-labelledby="h-jumlah">
+          <header>
+            <h2 id="h-jumlah">Jumlah baru</h2>
+          </header>
+          <div class="j-sec">
+            <div class="d-fd">
+              <label for="dewasa">Dewasa</label>
+              <input
+                class="d-in"
+                id="dewasa"
+                name="dewasa"
+                type="number"
+                min="1"
+                max="50"
+                required
+                value={values.dewasa}
+              />
+            </div>
+            <div class="d-fd">
+              <label for="anak">Anak</label>
+              <input
+                class="d-in"
+                id="anak"
+                name="anak"
+                type="number"
+                min="0"
+                max="50"
+                required
+                value={values.anak}
+              />
+            </div>
+            <div class="d-fd wide">
+              <label for="alasan">Alasan (catatan internal)</label>
+              <textarea
+                class="d-ta"
+                id="alasan"
+                name="alasan"
+                rows="2"
+                required
+                minlength={REASON_MIN}
+                maxlength={REASON_MAX}
+              >{values.alasan}</textarea>
+            </div>
+          </div>
+          <p class="d-note">
+            Menambah peserta mengambil kursi di jadwal yang sama selama jadwal masih bisa dipesan.
+            Mengurangi peserta melepas kursi. Bila uang yang sudah masuk melebihi total baru,
+            kelebihannya diperlakukan sebagai pembatalan sebagian: sebagian dikembalikan sesuai
+            kebijakan batal (menunggu persetujuan Owner) dan sisanya menjadi biaya pembatalan.
+          </p>
+        </section>
+        <p>
+          <button class="d-bt" type="submit">
+            Lihat perubahan
+          </button>{' '}
+          <a class="d-bt" href={selfPath}>
+            Batal
+          </a>
+        </p>
+      </form>
+
+      {preview && (
+        <section class="d-pn" aria-labelledby="h-pratinjau">
+          <header>
+            <h2 id="h-pratinjau">Pratinjau perubahan</h2>
+            <span class="d-help">Belum disimpan</span>
+          </header>
+          <dl class="r-lines">
+            <div class="d-rw">
+              <dt>Peserta</dt>
+              <dd>
+                {partyText(b.adults, b.children)} menjadi{' '}
+                {partyText(preview.plan.adults, preview.plan.children)}
+              </dd>
+            </div>
+            <div class="d-rw">
+              <dt>Kursi di jadwal</dt>
+              <dd>
+                {preview.plan.seatDelta > 0
+                  ? `Ditambah ${preview.plan.seatDelta} (sisa jadwal ${preview.seatsLeft})`
+                  : `Dilepas ${-preview.plan.seatDelta}`}
+              </dd>
+            </div>
+            {preview.plan.lines.map((l) => (
+              <div class="d-rw">
+                <dt>
+                  {l.label} × {l.qty} @ {formatRupiah(l.unitPrice)}
+                </dt>
+                <dd>{formatRupiah(l.amount)}</dd>
+              </div>
+            ))}
+            <div class="d-rw total">
+              <dt>Total baru</dt>
+              <dd>
+                {formatRupiah(preview.plan.total)}
+                <small>Semula {formatRupiah(b.totalAmount)}</small>
+              </dd>
+            </div>
+            {pending ? (
+              <div class="d-rw">
+                <dt>DP baru ({b.dpPercent}%)</dt>
+                <dd>
+                  {formatRupiah(preview.plan.dpAmount)}
+                  <small>Semula {formatRupiah(b.dpAmount)}; batas bayar tetap</small>
+                </dd>
+              </div>
+            ) : (
+              <div class="d-rw">
+                <dt>Sudah dibayar</dt>
+                <dd>{formatRupiah(preview.paid)}</dd>
+              </div>
+            )}
+            {preview.plan.refund > 0 && (
+              <div class="d-rw">
+                <dt>Refund diajukan ({preview.percent ?? 0}% dari kelebihan)</dt>
+                <dd>
+                  {formatRupiah(preview.plan.refund)}
+                  <small>Menunggu persetujuan Owner</small>
+                </dd>
+              </div>
+            )}
+            {preview.plan.fee > 0 && (
+              <div class="d-rw">
+                <dt>Biaya pembatalan</dt>
+                <dd>{formatRupiah(preview.plan.fee)}</dd>
+              </div>
+            )}
+            {!pending && (
+              <div class="d-rw remain">
+                <dt>Sisa pembayaran</dt>
+                <dd>{formatRupiah(preview.plan.rest)}</dd>
+              </div>
+            )}
+          </dl>
+          <form class="r-acts" method="post" action={`${selfPath}/jumlah`} data-once>
+            <input type="hidden" name="langkah" value="simpan" />
+            <input type="hidden" name="dewasa" value={String(preview.plan.adults)} />
+            <input type="hidden" name="anak" value={String(preview.plan.children)} />
+            <input type="hidden" name="alasan" value={values.alasan} />
+            <button class="d-bt" data-tone="primary" type="submit">
+              Simpan perubahan
+            </button>
+            <p class="d-help">
+              Angka dihitung ulang saat disimpan. Pemesan menerima email. Peserta di urutan terakhir
+              dihapus bila jumlahnya berkurang; periksa nama lewat Ubah data pemesan dan peserta.
+            </p>
+          </form>
+        </section>
+      )}
+    </>
+  )}
+</Dashboard>
+
+<script>
+  import '../../../../scripts/dashboard';
+</script>

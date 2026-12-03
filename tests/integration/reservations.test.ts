@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { closeDb, getDb } from '../../src/server/db';
 import { uuidv7 } from '../../src/server/db/id';
-import { bookingParticipants, payments } from '../../src/server/db/schema';
+import { bookingParticipants, payments, refunds } from '../../src/server/db/schema';
+import { paidAndRest } from '../../src/features/booking';
 import { writeAudit } from '../../src/server/audit';
 import { createStaffUser } from '../../src/server/auth/users';
 import {
@@ -279,5 +280,89 @@ describe('detail reservasi', () => {
     expect(d!.trip).toBeNull();
     expect(d!.schedule).toBeNull();
     expect(d!.remainingAmount).toBe(s.priv.totalAmount);
+  });
+
+  it('uang: refund yang sudah ditransfer mengurangi bersih diterima; booking batal tidak menagih sisa', async () => {
+    const t = tag();
+    const s = await seed(t);
+    const owner = await createStaffUser(db(), {
+      email: `own-${t}@uji.example`,
+      name: 'Owner Uji',
+      role: 'owner',
+      password: 'sandi-uji-yang-cukup-panjang',
+    });
+    // Dibatalkan setelah DP 750.000; refund 500.000 sudah ditransfer, 100.000 lagi baru disetujui (belum ditransfer).
+    const refunded = await makeBooking(s.march.id, {
+      contactName: `Refund ${t}`,
+      status: 'refunded',
+      totalAmount: 2_500_000,
+    });
+    const [pay] = await db()
+      .insert(payments)
+      .values({
+        bookingId: refunded.id,
+        kind: 'dp',
+        provider: 'manual',
+        amount: 750_000,
+        status: 'partially_refunded',
+      })
+      .returning();
+    await db()
+      .insert(refunds)
+      .values([
+        {
+          paymentId: pay!.id,
+          amount: 500_000,
+          reason: 'uji',
+          status: 'processed',
+          approvedBy: owner.id,
+        },
+        {
+          paymentId: pay!.id,
+          amount: 100_000,
+          reason: 'uji',
+          status: 'approved',
+          approvedBy: owner.id,
+        },
+      ]);
+
+    const d = await getReservation(db(), refunded.id);
+    expect(d).toMatchObject({
+      receivedAmount: 750_000,
+      refundedAmount: 500_000,
+      paidAmount: 250_000,
+      remainingAmount: 0,
+    });
+    expect(await paidAndRest(db(), refunded.id, 2_500_000)).toEqual({
+      received: 750_000,
+      refunded: 500_000,
+      paid: 250_000,
+      rest: 2_250_000,
+    });
+
+    // Dibatalkan, refund masih menunggu Owner: belum ada yang berkurang, tetapi sisa tidak ditagih lagi.
+    const cancelled = await makeBooking(s.march.id, {
+      status: 'cancelled',
+      totalAmount: 2_500_000,
+    });
+    await db().insert(payments).values({
+      bookingId: cancelled.id,
+      kind: 'dp',
+      provider: 'manual',
+      amount: 750_000,
+      status: 'paid',
+    });
+    expect(await getReservation(db(), cancelled.id)).toMatchObject({
+      receivedAmount: 750_000,
+      refundedAmount: 0,
+      paidAmount: 750_000,
+      remainingAmount: 0,
+    });
+
+    // Booking aktif tanpa refund: angka tidak berubah dari sebelumnya.
+    expect(await getReservation(db(), s.confirmed.id)).toMatchObject({
+      refundedAmount: 0,
+      remainingAmount: s.confirmed.totalAmount,
+    });
   });
 });

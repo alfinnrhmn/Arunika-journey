@@ -267,6 +267,34 @@ const RENDERERS: Record<string, Renderer> = {
       action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
     }),
 
+  booking_party_changed: (p, site) =>
+    compose(`Jumlah peserta booking ${str(p.kode_booking)} diubah`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Tim kami mengubah jumlah peserta booking Anda. Harga per orang tetap sama seperti saat Anda memesan.',
+        ...(str(p.refund)
+          ? [
+              `Karena jumlah peserta berkurang, pengembalian dana sebesar ${str(p.refund)} sedang kami tinjau. Kami akan mengabari Anda lewat email setelah ada keputusan.`,
+            ]
+          : []),
+        'Bila perubahan ini tidak sesuai, hubungi kami secepatnya.',
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ['Paket', str(p.paket)],
+        ['Tanggal berangkat', str(p.tanggal) ? formatDateShort(str(p.tanggal)) : ''],
+        ['Peserta semula', str(p.peserta_lama)],
+        ['Peserta sekarang', str(p.peserta_baru)],
+        ['Total baru', str(p.total)],
+        ['DP yang dibayar', str(p.dp)],
+        ['Batas pembayaran DP', wibText(p.batas_bayar)],
+        ['Sudah dibayar', str(p.dibayar)],
+        ['Sisa pelunasan', str(p.sisa)],
+        ['Batas pelunasan', str(p.jatuh_tempo) ? formatDateShort(str(p.jatuh_tempo)) : ''],
+      ],
+      action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
+    }),
+
   booking_cancelled: (p, site) =>
     compose(`Booking ${str(p.kode_booking)} dibatalkan`, {
       greeting: hello(p.nama),
