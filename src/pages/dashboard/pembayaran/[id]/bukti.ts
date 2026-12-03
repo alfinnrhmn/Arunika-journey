@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { getProofFile } from '../../../../features/payments';
 import { getDb } from '../../../../server/db';
 import { guard, isUuid } from '../../../../server/auth/guard';
-import { localStorage } from '../../../../server/storage';
+import { privateStorage } from '../../../../server/storage';
 
 /**
  * Menyajikan berkas bukti transfer HANYA kepada staf berizin `pembayaran.verifikasi`. Berkas tidak berada di
@@ -30,7 +30,7 @@ export const GET: APIRoute = async ({ params, locals }) => {
 
   let data: Buffer;
   try {
-    data = await localStorage().get(proof.key);
+    data = await privateStorage().get(proof.key);
   } catch {
     return new Response('Berkas tidak tersedia', { status: 404 });
   }

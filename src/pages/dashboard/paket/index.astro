@@ -10,6 +10,7 @@ import Badge from '../../../components/dashboard/Badge.astro';
 import Icon from '../../../components/dashboard/Icon.astro';
 import { tripFlash } from '../../../components/dashboard/lib';
 import { listTrips, parseTripTab, TRIP_TABS, TRIP_TAB_LABEL } from '../../../features/trips/admin';
+import { waitingCounts } from '../../../features/waitlist';
 import { formatDuration, formatRupiah } from '../../../lib/format';
 import { guard } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
@@ -22,6 +23,8 @@ const tab = parseTripTab(params.get('tab'));
 const q = (params.get('q') ?? '').trim().slice(0, 80);
 const flash = tripFlash(params.get('hasil'), params.get('galat'));
 const { items, counts, published } = await listTrips(getDb(), { tab, q });
+// Pendaftar "Beri tahu saya" yang belum diberi tahu (angka saja; email tidak ditampilkan).
+const waiting = await waitingCounts(getDb());
 
 function listUrl(over: { tab?: string } = {}) {
   const p = new URLSearchParams();
@@ -160,7 +163,12 @@ const anyFilter = !!q || tab !== 'semua';
               </td>
               <td class="num">
                 {t.type === 'open' ? (
-                  t.activeSchedules
+                  <>
+                    {t.activeSchedules}
+                    {(waiting.get(t.id) ?? 0) > 0 && (
+                      <span class="sub">{waiting.get(t.id)} menunggu jadwal</span>
+                    )}
+                  </>
                 ) : (
                   <span class="d-help">Tanpa jadwal tetap</span>
                 )}

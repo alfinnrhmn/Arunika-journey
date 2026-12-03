@@ -44,7 +44,7 @@ import {
   startWork,
   submitQuoteRequest,
 } from '../src/features/quotes';
-import { localStorage } from '../src/server/storage';
+import { privateStorage } from '../src/server/storage';
 
 const DOMAIN = 'demo.arunika.test';
 const LIKE = `%@${DOMAIN}`;
@@ -68,7 +68,7 @@ if (
 }
 
 const db = getDb();
-const storage = localStorage();
+const storage = privateStorage();
 
 // ------------------------------------------------------------------------------------------------
 // Hapus

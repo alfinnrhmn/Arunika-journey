@@ -22,6 +22,7 @@ import {
   paidAndRest,
   previewPartyChange,
 } from '../../src/features/booking';
+import { approveRefunds, refundCap } from '../../src/features/refunds';
 import { makeBooking, makeSchedule, makeTrip } from './factories';
 
 const db = () => getDb();
@@ -263,6 +264,49 @@ describe('ubah jumlah peserta oleh staf', () => {
       paid: 3_000_000,
       rest: 0,
     });
+  });
+
+  it('Owner tidak bisa menyetujui refund pengurangan peserta melebihi kelebihan bayar', async () => {
+    const s = await staff();
+    const { booking } = await setup({ adults: 4, paid: [1_200_000, 2_800_000] });
+    await changePartySize(db(), {
+      bookingId: booking.id,
+      actorId: s.id,
+      adults: 2,
+      children: 0,
+      reason: 'Dua orang batal ikut',
+    });
+    const b = await reload(booking.id);
+    // Dibayar 4.000.000, total baru 3.000.000: paling banyak 1.000.000 yang boleh kembali.
+    expect(await refundCap(db(), b)).toBe(1_000_000);
+    const err = await approveRefunds(db(), {
+      bookingId: booking.id,
+      actorId: s.id,
+      amount: 1_000_001,
+    }).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(BookingError);
+    expect((err as BookingError).code).toBe('refund_invalid');
+    expect((await refundsOf(booking.id)).every((r) => r.status === 'pending_approval')).toBe(true);
+
+    // Menurunkan nominal tetap boleh; booking tetap lunas tanpa sisa tagihan.
+    const ok = await approveRefunds(db(), {
+      bookingId: booking.id,
+      actorId: s.id,
+      amount: 800_000,
+    });
+    expect(ok.amount).toBe(800_000);
+    const rs = await refundsOf(booking.id);
+    for (const r of rs) {
+      await db().update(refunds).set({ status: 'processed' }).where(eq(refunds.id, r.id));
+    }
+    expect(await paidAndRest(db(), booking.id, b.totalAmount)).toMatchObject({
+      paid: 3_200_000,
+      rest: 0,
+    });
+    expect((await reload(booking.id)).status).toBe('confirmed');
   });
 
   it('Confirmed mengurangi tanpa melebihi yang dibayar: tanpa refund dan biaya; anak terakhir dihapus, jenis diatur ulang', async () => {

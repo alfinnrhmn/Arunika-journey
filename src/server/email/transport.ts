@@ -6,6 +6,10 @@
  * pengirim harus sudah diverifikasi di penyedia). Penyedia bawaan: Resend (tingkat gratis ada; tanpa dependensi,
  * hanya `fetch`). Tanpa kunci: di produksi tidak ada pengirim (antrean menunggu, tidak dianggap terkirim); di
  * pengembangan memakai transport log yang TIDAK mencetak isi atau tautan, hanya template dan domain penerima.
+ *
+ * `EMAIL_TRANSPORT=dummy` (keputusan pemilik 2026-12-03, selama belum ada penyedia): di lingkungan apa pun, termasuk
+ * produksi, antrean diproses dan ditandai terkirim TANPA mengirim apa pun. Nilai ini menang atas kunci. Untuk mengirim
+ * sungguhan: `EMAIL_TRANSPORT=resend` (atau kosong) dengan `EMAIL_API_KEY` dan `EMAIL_FROM`.
  */
 export interface OutgoingEmail {
   from: string;
@@ -61,14 +65,25 @@ export function resendTransport(apiKey: string, fetchImpl: typeof fetch = fetch)
 }
 
 /** Pengembangan: tidak mengirim apa pun dan tidak mencetak isi (bisa memuat tautan bertoken). */
-export function logTransport(log: (line: string) => void = console.log): EmailTransport {
+export function logTransport(
+  log: (line: string) => void = console.log,
+  name: 'log' | 'dummy' = 'log',
+): EmailTransport {
+  const tag = name === 'dummy' ? 'dummy' : 'dev';
   return {
-    name: 'log',
+    name,
     async send(email) {
-      log(`[email] (dev, tidak dikirim) "${email.subject}" ke *@${email.to.split('@')[1] ?? '?'}`);
+      log(
+        `[email] (${tag}, tidak dikirim) "${email.subject}" ke *@${email.to.split('@')[1] ?? '?'}`,
+      );
     },
   };
 }
+
+/** Pengirim dummy: sama dengan transport log, dipilih eksplisit lewat `EMAIL_TRANSPORT=dummy` (boleh di produksi). */
+export const dummyTransport = (log?: (line: string) => void) => logTransport(log, 'dummy');
+
+const DUMMY_FROM = 'Arunika Journey <noreply@arunikajourney.example>';
 
 /** Pemilihan dari lingkungan; null = tidak ada pengirim (produksi tanpa kunci). */
 export function transportFromEnv(
@@ -76,6 +91,9 @@ export function transportFromEnv(
 ): { transport: EmailTransport; from: string } | null {
   const key = env.EMAIL_API_KEY?.trim();
   const from = env.EMAIL_FROM?.trim();
+  if (env.EMAIL_TRANSPORT?.trim().toLowerCase() === 'dummy') {
+    return { transport: dummyTransport(), from: from || DUMMY_FROM };
+  }
   if (key && from) return { transport: resendTransport(key), from };
   if (env.NODE_ENV === 'production') return null;
   return { transport: logTransport(), from: from || 'Arunika Journey <noreply@localhost>' };
