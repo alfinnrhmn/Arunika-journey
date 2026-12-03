@@ -15,7 +15,8 @@ import {
 /**
  * Daftar dan detail Reservasi untuk dashboard (DB-02, DB-28). Hanya baca. Izin `reservasi.kelola` diperiksa
  * pemanggil (halaman), bukan di sini. Tidak ada aksi yang mengubah data di modul ini: verifikasi pembayaran tetap
- * lewat antrean Pembayaran, dan pembatalan/pindah jadwal menunggu keputusan kebijakan refund klien.
+ * lewat antrean Pembayaran; aksi staf (batal, pindah jadwal, catat bayar, ubah data, kirim ulang email) ada di
+ * features/booking.
  */
 export type BookingStatus = (typeof bookings.$inferSelect)['status'];
 
@@ -91,6 +92,8 @@ export interface ReservationRow {
   balanceStatus: (typeof bookings.$inferSelect)['balanceStatus'];
   balanceDueDate: string | null;
   contactName: string;
+  /** `manual` = dibuat staf (telepon, WhatsApp, datang langsung); `web` = dari situs. */
+  source: (typeof bookings.$inferSelect)['source'];
   tripTitle: string | null;
   departureDate: string | null;
   seatCount: number;
@@ -165,6 +168,7 @@ export async function listReservations(
       balanceStatus: bookings.balanceStatus,
       balanceDueDate: bookings.balanceDueDate,
       contactName: bookings.contactName,
+      source: bookings.source,
       tripTitle: trips.title,
       departureDate: tripSchedules.departureDate,
       seatCount: bookings.seatCount,

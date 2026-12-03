@@ -154,6 +154,20 @@ describe('daftar reservasi', () => {
     expect(r.items[0]).toMatchObject({ id: s.priv.id, tripTitle: null, departureDate: null });
   });
 
+  it('membawa sumber reservasi (web atau manual) untuk penanda di daftar', async () => {
+    const t = tag();
+    const s = await seed(t);
+    const manual = await makeBooking(s.march.id, {
+      contactName: `Telepon ${t}`,
+      status: 'confirmed',
+      source: 'manual',
+    });
+    const all = await listReservations(db(), { q: t });
+    const sourceOf = (id: string) => all.items.find((i) => i.id === id)?.source;
+    expect(sourceOf(manual.id)).toBe('manual');
+    expect(sourceOf(s.confirmed.id)).toBe('web');
+  });
+
   it('pilihan trip untuk filter hanya berisi trip yang punya booking', async () => {
     const t = tag();
     const s = await seed(t);
