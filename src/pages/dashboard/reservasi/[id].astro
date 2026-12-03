@@ -3,7 +3,8 @@
 // features/reservations; halaman tidak menghitung ulang. Satu-satunya aksi nyata adalah tautan ke antrean
 // verifikasi Pembayaran (verifikasi tetap di halaman itu). Aksi: batalkan reservasi (refund menunggu Owner) dan tolak
 // pengajuan pembatalan pelanggan; keduanya form ke endpoint di folder [id]/ dan kembali lewat redirect dengan kunci tetap.
-// Aksi pindah jadwal (form ke [id]/pindah). Kirim ulang konfirmasi dan catatan internal belum ada. Izin `reservasi.kelola` dicek di server.
+// Aksi pindah jadwal (form ke [id]/pindah) dan kirim ulang email konfirmasi/tagihan (form ke [id]/kirim-ulang; jenisnya
+// diputuskan server dari status). Catatan internal belum ada. Izin `reservasi.kelola` dicek di server.
 import '../../../styles/pages/dashboard-reservasi.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Badge from '../../../components/dashboard/Badge.astro';
@@ -31,6 +32,7 @@ import {
   cancellationQuote,
   listMovableSchedules,
   STAFF_EDITABLE_STATUSES,
+  resendKindOf,
   REASON_MAX,
 } from '../../../features/booking';
 import { refundsOfBooking } from '../../../features/refunds';
@@ -76,6 +78,7 @@ const movable =
 const targets = movable && b ? await listMovableSchedules(db, b, now) : [];
 const editable = !!b && (STAFF_EDITABLE_STATUSES as readonly string[]).includes(b.status);
 const selfPath = b ? `/dashboard/reservasi/${b.id}` : '';
+const resendKind = b ? resendKindOf(b, now) : null;
 const holding = !!b && ['pending_payment', 'confirmed', 'completed'].includes(b.status);
 
 let paymentSummary = '';
@@ -136,7 +139,7 @@ if (detail && b) {
           <Icon name="alert" size={16} />
           <span>
             Kuota habis setelah hold berakhir. Batalkan reservasi ini dengan refund penuh (bawaan,
-            menunggu Owner), atau hubungi pelanggan untuk jadwal lain; pindah jadwal belum ada.
+            menunggu Owner), atau pindahkan ke jadwal lain dari paket yang sama.
           </span>
         </div>
       )}
@@ -369,6 +372,24 @@ if (detail && b) {
                   Hubungi via WhatsApp
                 </a>
               </div>
+            )}
+            {resendKind && (
+              <form class="r-acts" method="post" action={`${selfPath}/kirim-ulang`} data-once>
+                <button class="d-bt" type="submit">
+                  {resendKind === 'konfirmasi'
+                    ? 'Kirim ulang email konfirmasi'
+                    : 'Kirim ulang email tagihan DP'}
+                </button>
+                <p class="d-help">
+                  Dikirim ke {b.contactEmail}
+                  {resendKind === 'konfirmasi'
+                    ? ' dengan angka pembayaran terbaru.'
+                    : b.type === 'private'
+                      ? ' dengan tautan pembayaran baru; tautan lama tidak berlaku lagi.'
+                      : ' dengan batas bayar yang sama.'}{' '}
+                  Email yang sudah terkirim sebelumnya tidak ditarik.
+                </p>
+              </form>
             )}
           </section>
 

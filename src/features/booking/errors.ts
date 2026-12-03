@@ -35,7 +35,9 @@ export type BookingErrorCode =
   /** Nominal atau metode pembayaran yang dicatat staf tidak valid. */
   | 'payment_invalid'
   /** Pindah jadwal tidak sah (jadwal sama, paket berbeda, atau bukan Open Trip). */
-  | 'move_invalid';
+  | 'move_invalid'
+  /** Email yang sama untuk booking ini baru saja diantrekan; tunggu beberapa menit sebelum mengirim ulang. */
+  | 'resend_too_soon';
 
 export class BookingError extends Error {
   readonly code: BookingErrorCode;
