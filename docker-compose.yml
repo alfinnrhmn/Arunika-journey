@@ -34,6 +34,8 @@ services:
       DATABASE_URL: postgres://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Isi BETTER_AUTH_SECRET di .env}
       PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:4321}
+      # Sama dengan compose rilis: tanpa penyedia email, antrean ditandai terkirim tanpa mengirim.
+      EMAIL_TRANSPORT: ${EMAIL_TRANSPORT:-dummy}
     ports:
       - '127.0.0.1:4321:4321'
     volumes:
