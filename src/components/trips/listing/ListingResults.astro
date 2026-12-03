@@ -1,10 +1,9 @@
 ---
-import { mediaUrl } from '../../../lib/photo';
+import { photoImg } from '../../../lib/photo';
 import { formatDateShort, formatDuration, formatRupiah } from '../../../lib/format';
 import { seatLabel } from '../../../features/schedules/seats';
 import type { TripCard } from '../../../features/trips/queries';
 import HFTripTile from '../../hf/HFTripTile.astro';
-import { photoSize } from '../photo-size';
 import ListingSidebar from './ListingSidebar.astro';
 
 interface Props {
@@ -70,9 +69,8 @@ const { items, total = items.length } = Astro.props;
           {card.photo && (
             <img
               class="cover"
-              src={mediaUrl(card.photo)}
               alt={card.title}
-              {...photoSize(card.photo)}
+              {...photoImg(card.photo, '(max-width: 767px) 100vw, 40vw')}
               loading={i === 0 ? undefined : 'lazy'}
               fetchpriority={i === 0 ? 'high' : undefined}
               decoding="async"

@@ -136,7 +136,17 @@ describe('listOpenTrips', () => {
       .insert(media)
       .values([
         { storageKey: `k-${uid()}.jpg`, mime: 'image/jpeg', size: 1 },
-        { storageKey: `k-${uid()}.jpg`, mime: 'image/jpeg', size: 1 },
+        {
+          storageKey: `k-${uid()}.jpg`,
+          mime: 'image/jpeg',
+          size: 1,
+          width: 3000,
+          height: 2000,
+          variants: {
+            thumb: { key: 'media/x-480.webp', width: 480 },
+            large: { key: 'media/x-1600.webp', width: 1600 },
+          },
+        },
       ])
       .returning();
     const t = await publishedTrip(p, { destinationId: dest!.id, badge: 'Terlaris' });
@@ -150,7 +160,50 @@ describe('listOpenTrips', () => {
     const card = items.find((i) => i.slug === t.slug)!;
     expect(card.where).toBe('Jawa Timur');
     expect(card.badge).toBe('Terlaris');
-    expect(card.photo).toBe(m2!.storageKey);
+    // Kartu memakai versi besar (bukan asli 3000 px) dan menyertakan versi kecil untuk srcset.
+    expect(card.photo).toEqual({
+      key: 'media/x-1600.webp',
+      width: 1600,
+      height: 1067,
+      thumb: 'media/x-480.webp',
+    });
+  });
+
+  it('paket tanpa galeri memakai foto utama destinasi (kartu dan sampul detail); galeri tetap didahulukan', async () => {
+    const p = `dhero-${uid()}`;
+    const [hero, own] = await getDb()
+      .insert(media)
+      .values([
+        {
+          storageKey: `media/h-${uid()}.jpg`,
+          mime: 'image/jpeg',
+          size: 1,
+          width: 1200,
+          height: 800,
+        },
+        { storageKey: `media/o-${uid()}.jpg`, mime: 'image/jpeg', size: 1 },
+      ])
+      .returning();
+    const [dest] = await getDb()
+      .insert(destinations)
+      .values({ slug: `d-${uid()}`, name: 'Dieng', status: 'published', heroMediaId: hero!.id })
+      .returning();
+    const bare = await publishedTrip(p, { destinationId: dest!.id });
+    const withGallery = await publishedTrip(p, { destinationId: dest!.id });
+    await getDb()
+      .insert(tripMedia)
+      .values({ tripId: withGallery.id, mediaId: own!.id, position: 0, isHero: true });
+
+    const { items } = await listOpenTrips(getDb(), { limit: 1000, today: TODAY });
+    const heroRef = { key: hero!.storageKey, width: 1200, height: 800, thumb: null };
+    expect(items.find((i) => i.slug === bare.slug)!.photo).toEqual(heroRef);
+    expect(items.find((i) => i.slug === withGallery.slug)!.photo?.key).toBe(own!.storageKey);
+    expect((await getTripDetail(getDb(), bare.slug, { today: TODAY }))!.coverPhoto).toEqual(
+      heroRef,
+    );
+    expect(
+      (await getTripDetail(getDb(), withGallery.slug, { today: TODAY }))!.coverPhoto?.key,
+    ).toBe(own!.storageKey);
   });
 
   it('paginasi: potongan dan total konsisten', async () => {
@@ -242,9 +295,9 @@ describe('getTripDetail', () => {
     expect(d.itinerary.map((e) => e.title)).toEqual(['Dijemput', 'Matahari terbit']);
     expect(d.itinerary[0]!.lodging).toEqual({
       name: 'Cemara Hill Lodge',
-      photo: lodge!.storageKey,
+      photo: expect.objectContaining({ key: lodge!.storageKey }),
     });
-    expect(d.itinerary[0]!.photo).toBe(stop1!.storageKey);
+    expect(d.itinerary[0]!.photo?.key).toBe(stop1!.storageKey);
     expect(d.itinerary[1]!.lodging).toBeNull();
     expect(d.includes).toEqual(['Jip', 'Tiket']);
     expect(d.excludes).toEqual(['Sewa kuda']);
@@ -252,6 +305,6 @@ describe('getTripDetail', () => {
     expect(d.schedules.map((s) => s.departureDate)).toEqual(['2026-12-12', '2027-01-09']);
     expect(d.maxParticipants).toBe(16);
     expect(d.difficulty).toBe('ringan sampai sedang');
-    expect(d.coverPhoto).toBe(cover!.storageKey);
+    expect(d.coverPhoto?.key).toBe(cover!.storageKey);
   });
 });

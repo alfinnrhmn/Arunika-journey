@@ -1,5 +1,6 @@
 import { formatDateShort } from '../../../lib/format';
 import type { BookingError } from '../../../features/booking/errors';
+import type { PhotoRef } from '../../../features/media/thumb';
 
 /**
  * Pembantu tampilan halaman pesanan dan Cek Status. Tidak berisi aturan bisnis: status, nominal, dan batas
@@ -85,7 +86,7 @@ export const STATUS_BADGE = {
 
 /** Bagian dari getTripDetail yang dipakai ringkasan (foto sampul, wilayah, durasi). */
 export interface TripSummary {
-  coverPhoto: string | null;
+  coverPhoto: PhotoRef | null;
   where: string | null;
   durationDays: number;
   nights: number;

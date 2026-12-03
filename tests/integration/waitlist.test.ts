@@ -142,7 +142,7 @@ describe('waitlist Beri tahu saya', () => {
     await rejects(joinWaitlist(db(), { slug: extra.slug, email, consent: true }), 'too_many');
   });
 
-  it('penyapu: memberi tahu sekali, urut daftar, hanya saat ada jadwal yang benar-benar bisa dipesan', async () => {
+  it('penyapu: memberi tahu sekali, hanya saat ada jadwal yang benar-benar bisa dipesan', async () => {
     const trip = await openTrip();
     const a = `wl-a-${uid()}@uji.example`;
     const b = `wl-b-${uid()}@uji.example`;
@@ -158,14 +158,15 @@ describe('waitlist Beri tahu saya', () => {
     await notifyWaitlist(db());
     expect(await mailsTo([a, b])).toHaveLength(0);
 
-    // Jadwal yang benar-benar bisa dipesan: keduanya diberi tahu, urut waktu daftar.
+    // Jadwal yang benar-benar bisa dipesan: keduanya diberi tahu (masing-masing sekali).
     await schedule(trip.id, {
       departureDate: addDaysIso(cut.departureDate, 7),
       returnDate: addDaysIso(cut.departureDate, 8),
     });
     await notifyWaitlist(db());
     const mails = await mailsTo([a, b]);
-    expect(mails.map((m) => m.toAddress)).toEqual([a, b]);
+    // Kedua email dibuat dalam satu transaksi (created_at sama), jadi urutan baris outbox tidak bisa dijadikan patokan.
+    expect(mails.map((m) => m.toAddress).sort()).toEqual([a, b].sort());
     expect(mails[0]!.payload).toMatchObject({
       paket: trip.title,
       link: `/trips/${trip.slug}#pesan`,

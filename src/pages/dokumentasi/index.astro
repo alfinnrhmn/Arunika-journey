@@ -12,6 +12,7 @@ import DocsTrips from '../../components/docs/DocsTrips.astro';
 import DocsTestimonials from '../../components/docs/DocsTestimonials.astro';
 import DocsCta from '../../components/docs/DocsCta.astro';
 import { destinations, docsHero } from '../../content/documentation';
+import { destinationPhotos, type DestinationPhoto } from '../../features/destinations/queries';
 import { foto } from '../../lib/photo';
 
 // Filter disaring di server dari query string (?jenis=open|private&format=foto|video): berfungsi tanpa JS.
@@ -33,6 +34,17 @@ try {
 } catch {
   trips = [];
 }
+
+// Foto utama destinasi dari dashboard (slug sama). Bila gagal dimuat, panorama bawaan dipakai.
+let photos = new Map<string, DestinationPhoto>();
+try {
+  photos = await destinationPhotos(
+    getDb(),
+    destinations.map((d) => d.slug),
+  );
+} catch {
+  photos = new Map();
+}
 ---
 
 <Public
@@ -47,7 +59,13 @@ try {
     <DocsHero />
     <DocsFilterBar jenis={jenis} format={format} shown={shown} />
     {destinations.map((d, i) => (
-      <DocsDestination dest={d} index={i} total={destinations.length} items={filtered[i]} />
+      <DocsDestination
+        dest={d}
+        index={i}
+        total={destinations.length}
+        items={filtered[i]}
+        photo={photos.get(d.slug)}
+      />
     ))}
     <DocsFacts />
     <DocsTrips items={trips} />

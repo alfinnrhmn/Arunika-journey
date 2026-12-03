@@ -7,7 +7,7 @@ Server Linux + Docker Compose: PostgreSQL 17, aplikasi Astro (Node), dan Caddy (
 - Ubuntu 22.04/24.04, 2 vCPU, 4 GB RAM, 40 GB SSD; Docker Engine + Compose v2; `git`, `curl`, `openssl`.
 - Satu nama host (`SITE_HOST`), port 80/443 terbuka. Di Cloudflare set SSL ke **Full (strict)**.
 - HTTPS: `TLS_MODE=<email>` untuk Let's Encrypt (DNS publik mengarah ke server), atau `TLS_MODE=internal` untuk uji.
-- Thumbnail foto: dibuat otomatis saat unggah (sharp); foto bawaan dan unggahan lama dilengkapi sedikit demi sedikit di latar belakang saat Pustaka Media dibuka.
+- Versi foto: saat unggah sharp membuat versi kecil WebP 480 px (dashboard, kartu paket, srcset) dan, untuk foto lebih lebar dari 1600 px atau di atas 600 KB, versi 1600 px yang dipakai situs publik sebagai pengganti aslinya. Foto bawaan dan unggahan lama dilengkapi sedikit demi sedikit di latar belakang saat Pustaka Media dibuka.
 - Berkas (bukti bayar, Pustaka Media): bawaan `STORAGE_DRIVER=local` di volume Docker `uploads` (ikut `backup.sh`). Untuk server tanpa disk tetap: `STORAGE_DRIVER=r2` dengan variabel `R2_*` (lihat `.env.release.example`).
 - Email: bawaan `EMAIL_TRANSPORT=dummy` (antrean ditandai terkirim, tidak ada email yang dikirim). Untuk mengirim sungguhan: `EMAIL_TRANSPORT=resend`, `EMAIL_API_KEY`, dan `EMAIL_FROM` dengan domain terverifikasi, lalu jalankan ulang stack.
 
@@ -21,6 +21,32 @@ deploy/scripts/install.sh
 ```
 
 `install.sh` menolak rahasia kosong, berisi nilai contoh, atau terlalu pendek; lalu membangun image, menjalankan stack (migrasi berjalan saat aplikasi start), dan menjalankan smoke test.
+
+Lalu buat akun Owner pertama (sandi diketik dua kali, tidak tampil di layar atau log) dan aktifkan 2FA saat masuk pertama kali:
+
+```sh
+deploy/scripts/ops.sh create-user --email owner@domain-anda.id --name "Nama Lengkap" --role owner
+```
+
+## Skrip operasional
+
+Skrip dijalankan di dalam container aplikasi lewat `deploy/scripts/ops.sh <nama> [argumen]`. Image produksi tidak berisi kode sumber maupun alat pengembangan; skrip ini dibundel menjadi JavaScript (`dist/ops/`) saat image dibangun.
+
+| Nama | Kegunaan |
+|---|---|
+| `create-user --email .. --name .. --role owner|admin_ops` | Membuat akun staf (Owner pertama, atau bila UI undangan tidak bisa dipakai) |
+| `reset-link --email ..` | Tautan atur ulang sandi sekali pakai bila email tidak terkirim |
+| `reset-2fa --email ..` | Mereset 2FA staf yang kehilangan aplikasi autentikator |
+| `housekeeping` | Melepas hold kedaluwarsa, menyapu pelunasan, proposal, waitlist, lalu mengirim antrean email |
+| `send-outbox` | Mengirim antrean email saja |
+| `media-thumbs` | Melengkapi versi kecil/besar foto sekaligus (biasanya otomatis bertahap) |
+
+Housekeeping juga berjalan oportunistik saat ada pengunjung; jadwalkan lewat cron agar tetap berjalan saat sepi:
+
+```sh
+# crontab -e (pengguna yang bisa menjalankan docker)
+*/15 * * * * cd /path/ke/Arunika-journey && deploy/scripts/ops.sh housekeeping >> /var/log/arunika-housekeeping.log 2>&1
+```
 
 ## Upgrade
 
@@ -40,7 +66,7 @@ deploy/scripts/restore.sh deploy/backups/<stempel> # hanya ke database KOSONG, v
 
 - Jadwalkan `backup.sh` harian (cron) dan salin folder backup ke luar server. Backup berisi data pribadi pelanggan: simpan terenkripsi, akses terbatas.
 - Uji restore ke server kosong setiap kuartal.
-- Media (foto) akan disimpan di object storage (R2/MinIO) sehingga tidak ikut backup ini; atur versioning di storage-nya.
+- Dengan `STORAGE_DRIVER=local`, berkas unggahan (bukti bayar, Pustaka Media) ikut backup sebagai `uploads.tar.gz`. Dengan `STORAGE_DRIVER=r2` berkas ada di R2 dan tidak ikut backup ini; aktifkan versioning atau salinan di sisi R2.
 
 ## Rollback
 

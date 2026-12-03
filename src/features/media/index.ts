@@ -1,4 +1,16 @@
-import { and, asc, count, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { writeAudit } from '../../server/audit';
 import type { getDb } from '../../server/db';
 import type { Executor } from '../../server/db/codes';
@@ -6,10 +18,27 @@ import { uuidv7 } from '../../server/db/id';
 import { destinations, media, tripItineraryDays, tripMedia, trips } from '../../server/db/schema';
 import type { ObjectStorage } from '../../server/storage';
 import { sniffImage } from './image';
-import { makeThumbnail, thumbKeyFor } from './thumb';
+import {
+  LARGE_MIN_BYTES,
+  LARGE_WIDTH,
+  makeLarge,
+  makeThumbnail,
+  needsLarge,
+  THUMB_WIDTH,
+  variantKeyFor,
+} from './thumb';
 
 export { MAX_SIDE, sniffImage, type SniffedImage } from './image';
-export { makeThumbnail, THUMB_WIDTH, thumbKeyFor } from './thumb';
+export {
+  LARGE_WIDTH,
+  makeLarge,
+  makeThumbnail,
+  needsLarge,
+  photoRef,
+  THUMB_WIDTH,
+  thumbKeyFor,
+  type PhotoRef,
+} from './thumb';
 
 type Db = ReturnType<typeof getDb>;
 
@@ -153,12 +182,26 @@ export async function getMedia(db: Executor, id: string): Promise<MediaItem | nu
 
 /** Semua foto situs untuk pilihan di form paket (ringkas, terbaru dulu). */
 export async function mediaChoices(db: Executor, limit = 300) {
-  return db
-    .select({ id: media.id, key: media.storageKey, alt: media.alt })
+  const rows = await db
+    .select({ id: media.id, key: media.storageKey, alt: media.alt, variants: media.variants })
     .from(media)
     .where(siteMedia)
     .orderBy(desc(media.createdAt), desc(media.id))
     .limit(limit);
+  return rows.map(({ variants, ...r }) => ({ ...r, thumbKey: thumbOf(variants) }));
+}
+
+export type MediaChoice = Awaited<ReturnType<typeof mediaChoices>>[number];
+
+/** Id dari `ids` yang merupakan foto situs yang masih ada (bukan bukti bayar, belum dihapus). */
+export async function siteMediaIds(db: Executor, ids: string[]): Promise<Set<string>> {
+  const wanted = [...new Set(ids)];
+  if (wanted.length === 0) return new Set();
+  const rows = await db
+    .select({ id: media.id })
+    .from(media)
+    .where(and(inArray(media.id, wanted), siteMedia));
+  return new Set(rows.map((r) => r.id));
 }
 
 /** Mengunggah satu foto ke wadah media lalu mencatatnya. */
@@ -178,8 +221,13 @@ export async function uploadMedia(
   const alt = cleanText(input.alt, ALT_MAX, 'Teks alt');
   const key = `media/${now.getUTCFullYear()}/${uuidv7(now.getTime())}.${image.ext}`;
   await storage.put(key, input.data, image.mime);
-  // Versi kecil untuk daftar; bila gagal (mis. sharp tidak tersedia) foto asli yang dipakai.
-  const variants = await storeThumbnail(storage, key, input.data);
+  // Versi kecil (dan besar untuk foto berat); bila gagal (mis. sharp tidak tersedia) foto asli yang dipakai.
+  const variants = await storeVariants(storage, {
+    key,
+    data: input.data,
+    width: image.width,
+    current: null,
+  });
 
   return db.transaction(async (tx) => {
     const [row] = await tx
@@ -206,66 +254,89 @@ export async function uploadMedia(
         size: row!.size,
         width: image.width,
         height: image.height,
-        thumbnail: !!variants,
+        variants: Object.keys(variants ?? {}),
       },
     });
     return toItem({ ...row!, key, usage: 0 });
   });
 }
 
-/** Membuat dan menyimpan thumbnail; mengembalikan isian `variants` atau null. */
-async function storeThumbnail(
+/**
+ * Membuat versi yang belum ada (`thumb` selalu, `large` bila foto lebar atau berat) dan menyimpannya di wadah media.
+ * Mengembalikan isian baru untuk digabung ke `variants`, atau null bila tidak ada yang berhasil dibuat.
+ */
+async function storeVariants(
   storage: ObjectStorage,
-  key: string,
-  data: Buffer,
+  input: { key: string; data: Buffer; width: number | null; current: Variants },
 ): Promise<NonNullable<Variants> | null> {
-  const thumb = await makeThumbnail(data);
-  if (!thumb) return null;
-  const thumbKey = thumbKeyFor(key);
-  try {
-    await storage.put(thumbKey, thumb.data, 'image/webp');
-  } catch (e) {
-    console.error('[media] thumbnail gagal disimpan:', e instanceof Error ? e.message : e);
-    return null;
+  const plan = [
+    ...(input.current?.thumb ? [] : [{ name: 'thumb', width: THUMB_WIDTH, make: makeThumbnail }]),
+    ...(!input.current?.large && needsLarge(input.width, input.data.length)
+      ? [{ name: 'large', width: LARGE_WIDTH, make: makeLarge }]
+      : []),
+  ];
+  const added: NonNullable<Variants> = {};
+  for (const v of plan) {
+    const made = await v.make(input.data);
+    if (!made) continue;
+    const key = variantKeyFor(input.key, v.width);
+    try {
+      await storage.put(key, made.data, 'image/webp');
+      added[v.name] = { key, width: made.width };
+    } catch (e) {
+      console.error('[media] versi foto gagal disimpan:', e instanceof Error ? e.message : e);
+    }
   }
-  return { thumb: { key: thumbKey, width: thumb.width } };
+  return Object.keys(added).length ? added : null;
 }
 
+/** Foto situs yang masih kurang versi: tanpa `thumb`, atau berat/lebar tanpa `large`. */
+const missingVariants = sql`(
+  (${media.variants} -> 'thumb') is null
+  or ((${media.variants} -> 'large') is null
+      and (coalesce(${media.width}, 0) > ${sql.raw(String(LARGE_WIDTH))}
+           or ${media.size} > ${sql.raw(String(LARGE_MIN_BYTES))}))
+)`;
+
 /**
- * Membuat thumbnail untuk foto situs yang belum punya (unggahan lama dan foto bawaan). Isi foto dibaca lewat
- * `read` (wadah media untuk `media/...`, folder public untuk `foto/...`); foto yang tidak terbaca dilewati.
- * Idempoten: hanya baris tanpa `variants.thumb`.
+ * Melengkapi versi foto situs yang belum punya (unggahan lama dan foto bawaan). Isi foto dibaca lewat `read`
+ * (wadah media untuk `media/...`, folder public untuk `foto/...`); foto yang tidak terbaca atau gagal diolah
+ * dilewati dan id-nya dikembalikan di `failed` (pemanggil bisa melewatinya di putaran berikut lewat `skip`).
+ * Idempoten.
  */
 export async function backfillThumbnails(
   db: Db,
   storage: ObjectStorage,
   read: (key: string) => Promise<Buffer | null>,
-  limit = 500,
+  opts: { limit?: number; skip?: string[] } = {},
 ) {
+  const skip = opts.skip ?? [];
   const rows = await db
-    .select({ id: media.id, key: media.storageKey })
+    .select({ id: media.id, key: media.storageKey, width: media.width, variants: media.variants })
     .from(media)
-    .where(and(siteMedia, sql`(${media.variants} -> 'thumb') is null`))
-    .orderBy(asc(media.createdAt))
-    .limit(limit);
+    .where(and(siteMedia, missingVariants, skip.length ? notInArray(media.id, skip) : undefined))
+    .orderBy(asc(media.createdAt), asc(media.id))
+    .limit(opts.limit ?? 500);
   let made = 0;
-  let skipped = 0;
+  const failed: string[] = [];
   for (const r of rows) {
     const data = await read(r.key).catch(() => null);
-    const variants = data ? await storeThumbnail(storage, r.key, data) : null;
-    if (!variants) {
-      skipped += 1;
+    const added = data
+      ? await storeVariants(storage, { key: r.key, data, width: r.width, current: r.variants })
+      : null;
+    if (!added) {
+      failed.push(r.id);
       continue;
     }
     await db
       .update(media)
       .set({
-        variants: sql`coalesce(${media.variants}, '{}'::jsonb) || ${JSON.stringify(variants)}::jsonb`,
+        variants: sql`coalesce(${media.variants}, '{}'::jsonb) || ${JSON.stringify(added)}::jsonb`,
       })
       .where(eq(media.id, r.id));
     made += 1;
   }
-  return { made, skipped };
+  return { made, skipped: failed.length, failed };
 }
 
 /** Mengubah teks alt dan keterangan (juga untuk foto bawaan). */
@@ -330,10 +401,9 @@ export async function deleteMedia(
       entityId: row.id,
       before: { key: row.key },
     });
-    return [row.key, thumbOf(row.variants)] as const;
+    return [row.key, ...Object.values(row.variants ?? {}).map((v) => v.key)];
   });
   for (const k of keys) {
-    if (!k) continue;
     try {
       await storage.delete(k);
     } catch (e) {
