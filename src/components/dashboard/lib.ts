@@ -142,9 +142,30 @@ const CANCEL_RESULTS: Record<string, Flash> = {
     tone: 'ok',
     text: 'Pembayaran dicatat dan disetujui. Pemesan menerima email konfirmasi.',
   },
+  diubah: {
+    tone: 'ok',
+    text: 'Data pemesan dan peserta disimpan.',
+  },
+  'tak-berubah': { tone: 'ok', text: 'Tidak ada perubahan.' },
+  'peserta-diubah': {
+    tone: 'ok',
+    text: 'Jumlah peserta diubah: kursi, total, dan tagihan disesuaikan, dan pemesan diberi tahu lewat email. Bila ada refund, pengajuannya menunggu persetujuan Owner.',
+  },
+  dipindah: {
+    tone: 'ok',
+    text: 'Jadwal reservasi dipindah. Kursi lama dilepas, kursi baru ditahan, dan pemesan diberi tahu lewat email.',
+  },
   'batal-ditolak': {
     tone: 'ok',
     text: 'Pengajuan pembatalan ditolak. Reservasi tetap Confirmed dan pemesan diberi tahu lewat email.',
+  },
+  'kirim-konfirmasi': {
+    tone: 'ok',
+    text: 'Email konfirmasi dengan angka pembayaran terbaru masuk antrean kirim ke alamat email pemesan yang tersimpan sekarang.',
+  },
+  'kirim-tagihan': {
+    tone: 'ok',
+    text: 'Email tagihan DP masuk antrean kirim ke alamat email pemesan yang tersimpan sekarang.',
   },
 };
 const CANCEL_ERRORS: Record<string, Flash> = {
@@ -173,9 +194,21 @@ const CANCEL_ERRORS: Record<string, Flash> = {
     tone: 'bad',
     text: 'Pembayaran tidak dicatat: nominal atau metode tidak valid. DP harus antara DP dan total; pelunasan harus sama dengan sisa tagihan.',
   },
+  pindah: {
+    tone: 'bad',
+    text: 'Jadwal tidak dipindah: pilih jadwal lain dari paket yang sama yang masih terbuka dan cukup kursinya. Tidak ada yang diubah.',
+  },
+  kuota: {
+    tone: 'bad',
+    text: 'Kursi di jadwal tujuan sudah tidak cukup. Pilih jadwal lain. Tidak ada yang diubah.',
+  },
   antrean: {
     tone: 'bad',
     text: 'Ada bukti pembayaran yang menunggu verifikasi. Putuskan di antrean Pembayaran dulu. Tidak ada yang diubah.',
+  },
+  'kirim-jeda': {
+    tone: 'bad',
+    text: 'Email yang sama baru saja diantrekan untuk reservasi ini. Tunggu 5 menit sebelum mengirim ulang.',
   },
 };
 export function cancelFlash(result: string | null, error: string | null): Flash | null {
@@ -243,6 +276,14 @@ export function eventLabel(action: string): string {
       return 'Reservasi manual dibuat';
     case 'payment.recorded':
       return 'Pembayaran dicatat staf';
+    case 'booking.details_updated':
+      return 'Data pemesan atau peserta diubah';
+    case 'booking.moved':
+      return 'Jadwal dipindah';
+    case 'booking.party_changed':
+      return 'Jumlah peserta diubah';
+    case 'booking.email_resent':
+      return 'Email dikirim ulang ke pemesan';
     case 'booking.cancelled':
       return 'Reservasi dibatalkan';
     case 'booking.cancel_requested':
@@ -323,6 +364,10 @@ export function requestTone(status: string): BookingTone {
 }
 
 const REQUEST_RESULTS: Record<string, Flash> = {
+  dibuat: {
+    tone: 'ok',
+    text: 'Permintaan dicatat. Anda menjadi PIC dan pemesan menerima email penerimaan.',
+  },
   ambil: { tone: 'ok', text: 'Anda sekarang PIC permintaan ini.' },
   lepas: { tone: 'ok', text: 'PIC dilepas. Permintaan kembali tanpa PIC.' },
   mulai: {

@@ -24,6 +24,7 @@ import {
   getRequestDetail,
   listProposalVersions,
   REQUEST_STATUS_LABEL,
+  manualSourceLabel,
 } from '../../../features/quotes';
 import { formatRupiah } from '../../../lib/format';
 import { budgets, sources } from '../../../content/private-request';
@@ -89,7 +90,9 @@ const budget = r?.budget
   ? (budgets.find((b) => b.value === r.budget)?.label ?? 'Tidak dikenal')
   : 'Dikosongkan';
 const source = r?.source
-  ? (sources.find((s) => s.value === r.source)?.label ?? 'Tidak dikenal')
+  ? (manualSourceLabel(r.source) ??
+    sources.find((s) => s.value === r.source)?.label ??
+    'Tidak dikenal')
   : 'Tidak diisi';
 const aksiUrl = r ? `/dashboard/request/${r.id}/aksi` : '';
 ---

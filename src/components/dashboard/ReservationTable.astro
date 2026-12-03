@@ -42,7 +42,10 @@ const href = (id: string) => `/dashboard/reservasi/${id}?balik=${encodeURICompon
           <a class="rowlink" href={href(r.id)}>
             {r.code}
           </a>
-          <span class="who">{r.contactName}</span>
+          <span class="who">
+            {r.contactName}
+            {r.source === 'manual' && ' · Manual'}
+          </span>
         </th>
         <td>
           {r.tripTitle ?? 'Private Trip'}
