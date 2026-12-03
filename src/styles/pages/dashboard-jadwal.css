@@ -221,11 +221,44 @@
   color: var(--color-dash-muted);
 }
 .t-row .t-judul,
-.t-row .t-isi {
+.t-row .t-isi,
+.t-row .t-media {
   grid-column: 1 / -1;
+}
+/* Foto kegiatan, nama penginapan, dan foto penginapan satu baris itinerary. */
+.t-media {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+.t-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.t-pick-row select {
+  min-width: 0;
+  flex: 1;
+}
+.t-thumb {
+  flex: none;
+  width: 48px;
+  height: 36px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--color-dash-border);
+}
+.t-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 @media (max-width: 900px) {
   .t-row {
     grid-template-columns: 1fr 1fr;
+  }
+  .t-media {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

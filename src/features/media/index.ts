@@ -170,13 +170,16 @@ export async function getMedia(db: Executor, id: string): Promise<MediaItem | nu
 
 /** Semua foto situs untuk pilihan di form paket (ringkas, terbaru dulu). */
 export async function mediaChoices(db: Executor, limit = 300) {
-  return db
-    .select({ id: media.id, key: media.storageKey, alt: media.alt })
+  const rows = await db
+    .select({ id: media.id, key: media.storageKey, alt: media.alt, variants: media.variants })
     .from(media)
     .where(siteMedia)
     .orderBy(desc(media.createdAt), desc(media.id))
     .limit(limit);
+  return rows.map(({ variants, ...r }) => ({ ...r, thumbKey: thumbOf(variants) }));
 }
+
+export type MediaChoice = Awaited<ReturnType<typeof mediaChoices>>[number];
 
 /** Mengunggah satu foto ke wadah media lalu mencatatnya. */
 export async function uploadMedia(

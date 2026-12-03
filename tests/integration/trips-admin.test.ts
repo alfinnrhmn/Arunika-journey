@@ -497,3 +497,217 @@ describe('listTrips dan getTripForEdit', () => {
     expect(edit.includes).toEqual([]);
   });
 });
+
+describe('foto itinerary dan penginapan dari form', () => {
+  const photo = async (prefix = 'media/2026') => {
+    const [m] = await db()
+      .insert(media)
+      .values({ storageKey: `${prefix}/${uniq()}.webp`, mime: 'image/webp', size: 10 })
+      .returning();
+    return m!;
+  };
+
+  it('parseTripForm: foto, nama, dan foto penginapan; galat per baris', () => {
+    const id = uuidv7();
+    const ok = parseTripForm(
+      raw({
+        rows: [
+          {
+            hari: '1',
+            judul: 'Jemput',
+            foto: id,
+            inap: ' Cemara Lodge ',
+            inapFoto: id.toUpperCase(),
+          },
+          { hari: '1', judul: 'Makan', foto: '', inap: '', inapFoto: '' },
+          { hari: '1', judul: 'Lama' }, // form tanpa kolom foto: tidak diubah
+        ],
+      }),
+      'open',
+    );
+    expect(ok.ok && ok.value.itinerary).toEqual([
+      expect.objectContaining({
+        title: 'Jemput',
+        mediaId: id,
+        lodging: { name: 'Cemara Lodge', mediaId: id },
+      }),
+      expect.objectContaining({ title: 'Makan', mediaId: null, lodging: null }),
+      expect.not.objectContaining({ mediaId: expect.anything() }),
+    ]);
+    expect((ok.ok && ok.value.itinerary[2]!) || {}).not.toHaveProperty('lodging');
+
+    const bad = parseTripForm(
+      raw({
+        rows: [
+          { hari: '1', judul: 'A', foto: 'bukan-id', inap: '', inapFoto: '' },
+          { hari: '1', judul: 'B', foto: '', inap: '', inapFoto: id },
+          { hari: '1', judul: 'C', foto: '', inap: 'x'.repeat(121), inapFoto: '' },
+        ],
+      }),
+      'open',
+    );
+    expect(bad.ok ? {} : bad.issues).toMatchObject({
+      'baris-1-foto': 'Pilih foto dari daftar',
+      'baris-2-inap': 'Isi nama penginapan untuk foto ini',
+      'baris-3-inap': 'Maksimal 120 karakter',
+    });
+  });
+
+  it('simpan, ganti urutan, lalu kosongkan: foto mengikuti barisnya, bukan posisinya', async () => {
+    const staff = await actor();
+    const [a, b] = [await photo(), await photo('foto')];
+    const t = await createTrip(db(), {
+      ...input({
+        itinerary: [
+          {
+            day: 1,
+            time: null,
+            place: null,
+            title: 'Jemput',
+            body: null,
+            mediaId: a.id,
+            lodging: null,
+          },
+          {
+            day: 1,
+            time: null,
+            place: null,
+            title: 'Malam',
+            body: null,
+            mediaId: null,
+            lodging: { name: 'Cemara Lodge', mediaId: b.id },
+          },
+        ],
+      }),
+      type: 'open',
+      actorId: staff.id,
+    });
+    const days = async () =>
+      (
+        await db()
+          .select()
+          .from(tripItineraryDays)
+          .where(eq(tripItineraryDays.tripId, t.id))
+          .orderBy(asc(tripItineraryDays.position))
+      ).map((d) => [d.title, d.mediaId, d.lodging]);
+    expect(await days()).toEqual([
+      ['Jemput', a.id, null],
+      ['Malam', null, { name: 'Cemara Lodge', mediaId: b.id }],
+    ]);
+
+    // Urutan ditukar lewat form: foto ikut barisnya.
+    await updateTrip(db(), {
+      ...input({
+        slug: t.slug,
+        itinerary: [
+          {
+            day: 1,
+            time: null,
+            place: null,
+            title: 'Malam',
+            body: null,
+            mediaId: null,
+            lodging: { name: 'Cemara Lodge', mediaId: b.id },
+          },
+          {
+            day: 1,
+            time: null,
+            place: null,
+            title: 'Jemput',
+            body: null,
+            mediaId: a.id,
+            lodging: null,
+          },
+        ],
+      }),
+      id: t.id,
+      actorId: staff.id,
+    });
+    expect(await days()).toEqual([
+      ['Malam', null, { name: 'Cemara Lodge', mediaId: b.id }],
+      ['Jemput', a.id, null],
+    ]);
+
+    await updateTrip(db(), {
+      ...input({
+        slug: t.slug,
+        itinerary: [
+          {
+            day: 1,
+            time: null,
+            place: null,
+            title: 'Malam',
+            body: null,
+            mediaId: null,
+            lodging: null,
+          },
+          {
+            day: 1,
+            time: null,
+            place: null,
+            title: 'Jemput',
+            body: null,
+            mediaId: null,
+            lodging: null,
+          },
+        ],
+      }),
+      id: t.id,
+      actorId: staff.id,
+    });
+    expect(await days()).toEqual([
+      ['Malam', null, null],
+      ['Jemput', null, null],
+    ]);
+  });
+
+  it('menolak bukti bayar, foto terhapus, dan id tak dikenal (galat per baris, tidak ada yang tersimpan)', async () => {
+    const staff = await actor();
+    const proof = await photo('proofs/2026');
+    const gone = await photo();
+    await db().update(media).set({ deletedAt: new Date() }).where(eq(media.id, gone.id));
+    const e = await fail(
+      createTrip(db(), {
+        ...input({
+          itinerary: [
+            {
+              day: 1,
+              time: null,
+              place: null,
+              title: 'A',
+              body: null,
+              mediaId: proof.id,
+              lodging: null,
+            },
+            {
+              day: 1,
+              time: null,
+              place: null,
+              title: 'B',
+              body: null,
+              mediaId: null,
+              lodging: { name: 'Hotel', mediaId: gone.id },
+            },
+            {
+              day: 2,
+              time: null,
+              place: null,
+              title: 'C',
+              body: null,
+              mediaId: uuidv7(),
+              lodging: null,
+            },
+          ],
+        }),
+        type: 'open',
+        actorId: staff.id,
+      }),
+    );
+    expect(code(e)).toBe('invalid_input');
+    expect(Object.keys((e as { detail: { issues: object } }).detail.issues).sort()).toEqual([
+      'baris-1-foto',
+      'baris-2-inapFoto',
+      'baris-3-foto',
+    ]);
+  });
+});

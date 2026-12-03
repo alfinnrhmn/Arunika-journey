@@ -15,6 +15,7 @@ import {
   parseTripForm,
 } from '../../../features/trips/admin';
 import { BLANK_TRIP_FORM, readTripForm } from '../../../features/trips/form';
+import { mediaChoices } from '../../../features/media';
 import { guard } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
 
@@ -23,6 +24,7 @@ if ('response' in g) return g.response;
 
 const db = getDb();
 const destinations = await listDestinationChoices(db);
+const photos = await mediaChoices(db);
 let values = BLANK_TRIP_FORM;
 let issues: Record<string, string> = {};
 let notice: string | null = null;
@@ -87,6 +89,7 @@ if (Astro.request.method === 'POST') {
     values={values}
     issues={issues}
     destinations={destinations}
+    photos={photos}
     submit="Simpan paket"
   />
 </Dashboard>

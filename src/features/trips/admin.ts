@@ -1,9 +1,23 @@
-import { and, asc, count, desc, eq, ilike, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { writeAudit } from '../../server/audit';
 import type { getDb } from '../../server/db';
 import type { Executor } from '../../server/db/codes';
 import {
   destinations,
+  media,
   tripInclusions,
   tripItineraryDays,
   tripSchedules,
@@ -58,6 +72,7 @@ export const LIMITS = {
   place: 120,
   activityTitle: 120,
   activityBody: 800,
+  lodging: 120,
   inclusions: 20,
   inclusion: 120,
 };
@@ -68,6 +83,12 @@ export type ItineraryInput = {
   place: string | null;
   title: string;
   body: string | null;
+  /**
+   * Foto kegiatan dan penginapan dari Pustaka Media. `undefined` (pemanggil yang tidak mengirimnya) = pertahankan
+   * yang lama untuk baris di urutan dan hari yang sama; `null` = kosongkan.
+   */
+  mediaId?: string | null;
+  lodging?: { name: string; mediaId?: string } | null;
 };
 export type TripInput = {
   title: string;
@@ -93,6 +114,11 @@ export type RawActivity = {
   tempat?: unknown;
   judul?: unknown;
   isi?: unknown;
+  /** Id foto Pustaka Media ('' = tanpa foto); tidak ada = pertahankan yang lama. */
+  foto?: unknown;
+  /** Nama penginapan malam itu ('' = tidak menginap). */
+  inap?: unknown;
+  inapFoto?: unknown;
 };
 
 /** Isian form mentah (semua nilai teks dari form; divalidasi di sini). */
@@ -238,12 +264,14 @@ export function parseTripForm(
       issues.itinerary = `Maksimal ${LIMITS.activities} kegiatan`;
       return;
     }
+    const media = parseRowMedia(row, n, issues);
     itinerary.push({
       day: day ?? 1,
       time: jam || null,
       place: tempat || null,
       title: judul,
       body: isi || null,
+      ...media,
     });
   });
   // Urut menurut hari; urutan input dipertahankan di dalam satu hari (sort stabil).
@@ -277,6 +305,70 @@ export function parseTripForm(
       itinerary,
     },
   };
+}
+
+/** Foto kegiatan dan penginapan satu baris itinerary (hanya bentuk; keberadaan foto dicek saat menyimpan). */
+function parseRowMedia(
+  row: RawActivity,
+  n: number,
+  issues: Record<string, string>,
+): Pick<ItineraryInput, 'mediaId' | 'lodging'> {
+  if (row.foto === undefined && row.inap === undefined && row.inapFoto === undefined) return {};
+  const id = (v: unknown, key: string) => {
+    const s = typeof v === 'string' ? v.trim() : '';
+    if (!s) return null;
+    if (!UUID.test(s)) {
+      issues[key] = 'Pilih foto dari daftar';
+      return null;
+    }
+    return s.toLowerCase();
+  };
+  const mediaId = id(row.foto, `baris-${n}-foto`);
+  const name = str(row.inap, LIMITS.lodging);
+  if (name.length > LIMITS.lodging) {
+    issues[`baris-${n}-inap`] = `Maksimal ${LIMITS.lodging} karakter`;
+  }
+  const lodgingMediaId = id(row.inapFoto, `baris-${n}-inapFoto`);
+  if (lodgingMediaId && !name) {
+    issues[`baris-${n}-inap`] = 'Isi nama penginapan untuk foto ini';
+  }
+  return {
+    mediaId,
+    lodging: name ? { name, ...(lodgingMediaId ? { mediaId: lodgingMediaId } : {}) } : null,
+  };
+}
+
+/**
+ * Semua foto yang dipilih di itinerary harus foto situs yang masih ada (bukan bukti bayar atau foto terhapus).
+ * Galat per baris memakai kunci kolom form (`baris-<n>-foto` / `baris-<n>-inapFoto`).
+ */
+async function requireItineraryMedia(tx: Executor, items: ItineraryInput[]) {
+  const wanted = [
+    ...new Set(
+      items.flatMap((a) => [a.mediaId, a.lodging?.mediaId]).filter((v): v is string => !!v),
+    ),
+  ];
+  if (wanted.length === 0) return;
+  const found = await tx
+    .select({ id: media.id })
+    .from(media)
+    .where(
+      and(
+        inArray(media.id, wanted),
+        isNull(media.deletedAt),
+        or(sql`${media.storageKey} like 'media/%'`, sql`${media.storageKey} like 'foto/%'`),
+      ),
+    );
+  const ok = new Set(found.map((f) => f.id));
+  const issues: Record<string, string> = {};
+  items.forEach((a, i) => {
+    const msg = 'Foto tidak ditemukan di Pustaka Media; pilih lagi';
+    if (a.mediaId && !ok.has(a.mediaId)) issues[`baris-${i + 1}-foto`] = msg;
+    if (a.lodging?.mediaId && !ok.has(a.lodging.mediaId)) issues[`baris-${i + 1}-inapFoto`] = msg;
+  });
+  if (Object.keys(issues).length > 0) {
+    throw new TripError('invalid_input', 'Foto itinerary tidak ditemukan', { issues });
+  }
 }
 
 const snapshot = (t: typeof trips.$inferSelect, activities: number) => ({
@@ -329,6 +421,7 @@ export async function createTrip(
       })
       .returning();
     await writeChildren(tx, row!.id, input);
+    await requireItineraryMedia(tx, input.itinerary);
     await writeItinerary(tx, row!.id, input.itinerary, []);
     await writeAudit(tx, {
       actorId: input.actorId,
@@ -360,7 +453,10 @@ type ExistingDay = {
   lodging: unknown;
 };
 
-/** Mengganti seluruh itinerary; foto/penginapan dipertahankan untuk baris di urutan dan hari yang sama. */
+/**
+ * Mengganti seluruh itinerary. Foto dan penginapan diambil dari input; bila input tidak membawanya (`undefined`),
+ * yang lama dipertahankan untuk baris di urutan dan hari yang sama.
+ */
 async function writeItinerary(
   tx: Executor,
   tripId: string,
@@ -381,8 +477,13 @@ async function writeItinerary(
         place: a.place,
         title: a.title,
         body: a.body,
-        mediaId: keep ? old.mediaId : null,
-        lodging: keep ? (old.lodging as { name: string; mediaId?: string } | null) : null,
+        mediaId: a.mediaId !== undefined ? a.mediaId : keep ? old.mediaId : null,
+        lodging:
+          a.lodging !== undefined
+            ? a.lodging
+            : keep
+              ? (old.lodging as { name: string; mediaId?: string } | null)
+              : null,
       };
     }),
   );
@@ -439,6 +540,7 @@ export async function updateTrip(db: Db, input: TripInput & { id: string; actorI
       .where(eq(trips.id, before.id))
       .returning();
     await writeChildren(tx, before.id, input);
+    await requireItineraryMedia(tx, input.itinerary);
     await writeItinerary(tx, before.id, input.itinerary, oldDays);
     await writeAudit(tx, {
       actorId: input.actorId,
