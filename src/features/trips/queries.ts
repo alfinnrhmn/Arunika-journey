@@ -11,12 +11,13 @@ import {
   trips,
 } from '../../server/db/schema';
 import { todayInJakarta } from '../../lib/format';
+import { photoRef, type PhotoRef } from '../media/thumb';
 import { seatStatus, seatsLeft, type SeatStatus } from '../schedules/seats';
 
 /**
  * Kueri baca katalog Open Trip untuk halaman publik. Hanya trip `published` dan belum dihapus yang
- * terlihat; hanya jadwal `open`/`full` yang belum lewat yang ditampilkan. Foto dikembalikan sebagai
- * kunci penyimpanan (storage key); halaman memetakannya ke URL lewat `mediaUrl()`.
+ * terlihat; hanya jadwal `open`/`full` yang belum lewat yang ditampilkan. Foto dikembalikan sebagai `PhotoRef`
+ * (kunci versi terbaik, ukuran, versi kecil); halaman memetakannya ke atribut <img> lewat `photoImg()`.
  */
 
 export interface ScheduleView {
@@ -42,7 +43,7 @@ export interface TripCard {
   nights: number;
   basePrice: number;
   badge: string | null;
-  photo: string | null;
+  photo: PhotoRef | null;
   /** Jadwal terdekat (terbuka atau penuh); kosong bila belum ada jadwal. */
   next: ScheduleView | null;
 }
@@ -54,8 +55,8 @@ export interface ItineraryEntry {
   place: string | null;
   title: string;
   body: string | null;
-  photo: string | null;
-  lodging: { name: string; photo: string | null } | null;
+  photo: PhotoRef | null;
+  lodging: { name: string; photo: PhotoRef | null } | null;
 }
 
 export interface TripDetail {
@@ -72,7 +73,7 @@ export interface TripDetail {
   maxParticipants: number | null;
   difficulty: string | null;
   meetingPoint: string | null;
-  coverPhoto: string | null;
+  coverPhoto: PhotoRef | null;
   itinerary: ItineraryEntry[];
   includes: string[];
   excludes: string[];
@@ -135,6 +136,9 @@ export async function listOpenTrips(
       .select({
         tripId: tripMedia.tripId,
         key: media.storageKey,
+        width: media.width,
+        height: media.height,
+        variants: media.variants,
         isHero: tripMedia.isHero,
         position: tripMedia.position,
       })
@@ -147,11 +151,11 @@ export async function listOpenTrips(
   const nextByTrip = new Map<string, typeof tripSchedules.$inferSelect>();
   for (const s of schedules) if (!nextByTrip.has(s.tripId)) nextByTrip.set(s.tripId, s);
 
-  const photoByTrip = new Map<string, string>();
+  const photoByTrip = new Map<string, PhotoRef>();
   for (const p of photos) {
     // Foto kartu: yang bertanda hero; bila tidak ada, foto pertama.
-    if (p.isHero) photoByTrip.set(p.tripId, p.key);
-    else if (!photoByTrip.has(p.tripId)) photoByTrip.set(p.tripId, p.key);
+    if (p.isHero) photoByTrip.set(p.tripId, photoRef(p));
+    else if (!photoByTrip.has(p.tripId)) photoByTrip.set(p.tripId, photoRef(p));
   }
 
   const cards: TripCard[] = rows.map(({ trip, region }) => {
@@ -221,7 +225,12 @@ export async function getTripDetail(
       )
       .orderBy(asc(tripSchedules.departureDate)),
     db
-      .select({ key: media.storageKey })
+      .select({
+        key: media.storageKey,
+        width: media.width,
+        height: media.height,
+        variants: media.variants,
+      })
       .from(tripMedia)
       .innerJoin(media, eq(media.id, tripMedia.mediaId))
       .where(eq(tripMedia.tripId, trip.id))
@@ -235,11 +244,17 @@ export async function getTripDetail(
   );
   const mediaRows = mediaIds.length
     ? await db
-        .select({ id: media.id, key: media.storageKey })
+        .select({
+          id: media.id,
+          key: media.storageKey,
+          width: media.width,
+          height: media.height,
+          variants: media.variants,
+        })
         .from(media)
         .where(inArray(media.id, mediaIds))
     : [];
-  const keyById = new Map(mediaRows.map((m) => [m.id, m.key]));
+  const keyById = new Map(mediaRows.map((m) => [m.id, photoRef(m)]));
 
   return {
     id: trip.id,
@@ -255,7 +270,7 @@ export async function getTripDetail(
     maxParticipants: trip.defaultCapacity,
     difficulty: trip.difficulty,
     meetingPoint: trip.meetingPoint,
-    coverPhoto: gallery[0]?.key ?? null,
+    coverPhoto: gallery[0] ? photoRef(gallery[0]) : null,
     itinerary: days.map((d) => ({
       id: d.id,
       dayNumber: d.dayNumber,

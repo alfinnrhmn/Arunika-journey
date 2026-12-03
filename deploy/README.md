@@ -7,7 +7,7 @@ Server Linux + Docker Compose: PostgreSQL 17, aplikasi Astro (Node), dan Caddy (
 - Ubuntu 22.04/24.04, 2 vCPU, 4 GB RAM, 40 GB SSD; Docker Engine + Compose v2; `git`, `curl`, `openssl`.
 - Satu nama host (`SITE_HOST`), port 80/443 terbuka. Di Cloudflare set SSL ke **Full (strict)**.
 - HTTPS: `TLS_MODE=<email>` untuk Let's Encrypt (DNS publik mengarah ke server), atau `TLS_MODE=internal` untuk uji.
-- Thumbnail foto: dibuat otomatis saat unggah (sharp); foto bawaan dan unggahan lama dilengkapi sedikit demi sedikit di latar belakang saat Pustaka Media dibuka.
+- Versi foto: saat unggah sharp membuat versi kecil WebP 480 px (dashboard, kartu paket, srcset) dan, untuk foto lebih lebar dari 1600 px atau di atas 600 KB, versi 1600 px yang dipakai situs publik sebagai pengganti aslinya. Foto bawaan dan unggahan lama dilengkapi sedikit demi sedikit di latar belakang saat Pustaka Media dibuka.
 - Berkas (bukti bayar, Pustaka Media): bawaan `STORAGE_DRIVER=local` di volume Docker `uploads` (ikut `backup.sh`). Untuk server tanpa disk tetap: `STORAGE_DRIVER=r2` dengan variabel `R2_*` (lihat `.env.release.example`).
 - Email: bawaan `EMAIL_TRANSPORT=dummy` (antrean ditandai terkirim, tidak ada email yang dikirim). Untuk mengirim sungguhan: `EMAIL_TRANSPORT=resend`, `EMAIL_API_KEY`, dan `EMAIL_FROM` dengan domain terverifikasi, lalu jalankan ulang stack.
 
