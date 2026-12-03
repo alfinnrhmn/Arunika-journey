@@ -44,6 +44,10 @@ describe('renderEmail', () => {
       tanggal_baru: '2027-02-15',
       jatuh_tempo: '8 Feb 2027',
     },
+    waitlist_schedule_open: {
+      paket: 'Bromo Sunrise',
+      link: '/trips/bromo-sunrise#pesan',
+    },
     booking_party_changed: {
       kode_booking: 'ARJ-2611-0003',
       nama: 'Budi',

@@ -4,9 +4,11 @@ import { expireStaleProposals } from '../quotes/proposal';
 import { sweepBalances } from './balance';
 import { expireHolds } from './expire';
 import { purgeExpiredDrafts } from './draft';
+import { notifyWaitlist } from '../waitlist';
 
 /**
- * Pelepasan hold, pembuangan draf kedaluwarsa, penandaan proposal Private Trip kedaluwarsa, penyapuan pelunasan, dan pengiriman email antrean secara OPORTUNISTIK: dipanggil saat halaman booking atau
+ * Pelepasan hold, pembuangan draf kedaluwarsa, penandaan proposal Private Trip kedaluwarsa, penyapuan pelunasan,
+ * pemberitahuan waitlist, dan pengiriman email antrean secara OPORTUNISTIK: dipanggil saat halaman booking atau
  * detail trip dimuat, paling sering sekali per `intervalMs` per proses. Ini menjaga kursi tidak bocor walau
  * worker terjadwal (pg-boss) belum berjalan; saat worker ada, ia tetap boleh memanggil `expireHolds` sendiri
  * karena fungsinya idempotent dan aman paralel. Kegagalan di sini tidak boleh mengganggu halaman.
@@ -27,6 +29,8 @@ export function maybeHousekeep(intervalMs = 30_000): void {
       await expireStaleProposals(db);
       // Pelunasan: tandai lewat jatuh tempo, kirim pengingat, dan selesaikan perjalanan yang sudah berakhir.
       await sweepBalances(db);
+      // Waitlist "Beri tahu saya": pendaftar diberi tahu sekali saat paketnya punya jadwal yang bisa dipesan.
+      await notifyWaitlist(db);
       // Email dari antrean outbox (bila pengirim dikonfigurasi; produksi tanpa kunci membiarkannya menunggu).
       const mail = emailRuntime();
       if (mail) await processOutbox(db, { ...mail, batch: 10 });
