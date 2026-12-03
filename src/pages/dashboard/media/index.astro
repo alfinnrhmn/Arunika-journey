@@ -23,6 +23,7 @@ import {
   updateMediaText,
   uploadMedia,
 } from '../../../features/media';
+import { ensureThumbnailsSoon } from '../../../features/media/source';
 import { mediaUrl } from '../../../lib/photo';
 import { guard, isUuid } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
@@ -133,6 +134,10 @@ const flash =
     : ok && Object.hasOwn(RESULTS, ok)
       ? RESULTS[ok]!
       : null;
+
+// Foto lama (bawaan atau unggahan sebelum ada thumbnail) dilengkapi di latar belakang; daftar memakai foto asli
+// sampai versi kecilnya siap.
+ensureThumbnailsSoon();
 
 const q = (params.get('q') ?? '').trim().slice(0, 80);
 const pageRaw = Number(params.get('hal') ?? '1');
@@ -265,7 +270,12 @@ const sizeText = (n: number) =>
                   href={listUrl({ pilih: m.id })}
                   aria-current={m.id === picked?.id ? 'true' : undefined}
                 >
-                  <img src={mediaUrl(m.key)} alt={m.alt ?? ''} loading="lazy" decoding="async" />
+                  <img
+                    src={mediaUrl(m.thumbKey ?? m.key)}
+                    alt={m.alt ?? ''}
+                    loading="lazy"
+                    decoding="async"
+                  />
                   <span class="m-cap">
                     <b>{m.alt ?? fileName(m.key)}</b>
                     <small>
@@ -318,7 +328,10 @@ const sizeText = (n: number) =>
           </a>
         </header>
         <div class="m-detail">
-          <img src={mediaUrl(picked.key)} alt={picked.alt ?? ''} />
+          <img src={mediaUrl(picked.thumbKey ?? picked.key)} alt={picked.alt ?? ''} />
+          <a class="ac" href={mediaUrl(picked.key)} target="_blank" rel="noopener">
+            Buka ukuran asli
+          </a>
           <dl class="m-facts">
             <div>
               <dt>Berkas</dt>

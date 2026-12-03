@@ -6,8 +6,10 @@ import { uuidv7 } from '../../server/db/id';
 import { destinations, media, tripItineraryDays, tripMedia, trips } from '../../server/db/schema';
 import type { ObjectStorage } from '../../server/storage';
 import { sniffImage } from './image';
+import { makeThumbnail, thumbKeyFor } from './thumb';
 
 export { MAX_SIDE, sniffImage, type SniffedImage } from './image';
+export { makeThumbnail, THUMB_WIDTH, thumbKeyFor } from './thumb';
 
 type Db = ReturnType<typeof getDb>;
 
@@ -71,9 +73,14 @@ export interface MediaItem {
   caption: string | null;
   createdAt: Date;
   builtin: boolean;
+  /** Kunci versi kecil (WebP selebar THUMB_WIDTH piksel) bila sudah dibuat; tampilan daftar memakainya. */
+  thumbKey: string | null;
   /** Jumlah pemakaian (galeri paket, itinerary, penginapan, destinasi). */
   usage: number;
 }
+
+type Variants = (typeof media.$inferSelect)['variants'];
+const thumbOf = (v: Variants) => v?.thumb?.key ?? null;
 
 // Kolom ditulis lengkap ("media"."id"): di dalam subquery Drizzle merender media.id tanpa nama tabel, sehingga
 // "id" akan merujuk ke kolom tabel subquery (jebakan yang sama di features/destinations).
@@ -94,13 +101,18 @@ const itemColumns = {
   alt: media.alt,
   caption: media.caption,
   createdAt: media.createdAt,
+  variants: media.variants,
   usage: usageSql,
 };
 
-const toItem = (r: Omit<MediaItem, 'builtin'>): MediaItem => ({
+const toItem = ({
+  variants,
+  ...r
+}: Omit<MediaItem, 'builtin' | 'thumbKey'> & { variants: Variants }): MediaItem => ({
   ...r,
   usage: Number(r.usage),
   builtin: r.key.startsWith('foto/'),
+  thumbKey: thumbOf(variants),
 });
 
 /** Daftar foto situs, terbaru dulu; `q` mencari di alt, keterangan, dan nama berkas. */
@@ -166,6 +178,8 @@ export async function uploadMedia(
   const alt = cleanText(input.alt, ALT_MAX, 'Teks alt');
   const key = `media/${now.getUTCFullYear()}/${uuidv7(now.getTime())}.${image.ext}`;
   await storage.put(key, input.data, image.mime);
+  // Versi kecil untuk daftar; bila gagal (mis. sharp tidak tersedia) foto asli yang dipakai.
+  const variants = await storeThumbnail(storage, key, input.data);
 
   return db.transaction(async (tx) => {
     const [row] = await tx
@@ -178,6 +192,7 @@ export async function uploadMedia(
         height: image.height,
         alt,
         tags: ['pustaka'],
+        variants,
         uploadedBy: input.actorId,
       })
       .returning();
@@ -186,10 +201,71 @@ export async function uploadMedia(
       action: 'media.uploaded',
       entity: 'media',
       entityId: row!.id,
-      after: { key, size: row!.size, width: image.width, height: image.height },
+      after: {
+        key,
+        size: row!.size,
+        width: image.width,
+        height: image.height,
+        thumbnail: !!variants,
+      },
     });
     return toItem({ ...row!, key, usage: 0 });
   });
+}
+
+/** Membuat dan menyimpan thumbnail; mengembalikan isian `variants` atau null. */
+async function storeThumbnail(
+  storage: ObjectStorage,
+  key: string,
+  data: Buffer,
+): Promise<NonNullable<Variants> | null> {
+  const thumb = await makeThumbnail(data);
+  if (!thumb) return null;
+  const thumbKey = thumbKeyFor(key);
+  try {
+    await storage.put(thumbKey, thumb.data, 'image/webp');
+  } catch (e) {
+    console.error('[media] thumbnail gagal disimpan:', e instanceof Error ? e.message : e);
+    return null;
+  }
+  return { thumb: { key: thumbKey, width: thumb.width } };
+}
+
+/**
+ * Membuat thumbnail untuk foto situs yang belum punya (unggahan lama dan foto bawaan). Isi foto dibaca lewat
+ * `read` (wadah media untuk `media/...`, folder public untuk `foto/...`); foto yang tidak terbaca dilewati.
+ * Idempoten: hanya baris tanpa `variants.thumb`.
+ */
+export async function backfillThumbnails(
+  db: Db,
+  storage: ObjectStorage,
+  read: (key: string) => Promise<Buffer | null>,
+  limit = 500,
+) {
+  const rows = await db
+    .select({ id: media.id, key: media.storageKey })
+    .from(media)
+    .where(and(siteMedia, sql`(${media.variants} -> 'thumb') is null`))
+    .orderBy(asc(media.createdAt))
+    .limit(limit);
+  let made = 0;
+  let skipped = 0;
+  for (const r of rows) {
+    const data = await read(r.key).catch(() => null);
+    const variants = data ? await storeThumbnail(storage, r.key, data) : null;
+    if (!variants) {
+      skipped += 1;
+      continue;
+    }
+    await db
+      .update(media)
+      .set({
+        variants: sql`coalesce(${media.variants}, '{}'::jsonb) || ${JSON.stringify(variants)}::jsonb`,
+      })
+      .where(eq(media.id, r.id));
+    made += 1;
+  }
+  return { made, skipped };
 }
 
 /** Mengubah teks alt dan keterangan (juga untuk foto bawaan). */
@@ -232,9 +308,9 @@ export async function deleteMedia(
   storage: ObjectStorage,
   input: { id: string; actorId: string },
 ) {
-  const key = await db.transaction(async (tx) => {
+  const keys = await db.transaction(async (tx) => {
     const [row] = await tx
-      .select({ id: media.id, key: media.storageKey })
+      .select({ id: media.id, key: media.storageKey, variants: media.variants })
       .from(media)
       .where(and(eq(media.id, input.id), siteMedia))
       .for('update');
@@ -254,14 +330,17 @@ export async function deleteMedia(
       entityId: row.id,
       before: { key: row.key },
     });
-    return row.key;
+    return [row.key, thumbOf(row.variants)] as const;
   });
-  try {
-    await storage.delete(key);
-  } catch (e) {
-    console.error('[media] berkas gagal dihapus:', e instanceof Error ? e.message : e);
+  for (const k of keys) {
+    if (!k) continue;
+    try {
+      await storage.delete(k);
+    } catch (e) {
+      console.error('[media] berkas gagal dihapus:', e instanceof Error ? e.message : e);
+    }
   }
-  return { key };
+  return { key: keys[0] };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -273,21 +352,24 @@ export interface TripPhoto {
   alt: string | null;
   position: number;
   isHero: boolean;
+  thumbKey: string | null;
 }
 
 export async function tripPhotos(db: Executor, tripId: string): Promise<TripPhoto[]> {
-  return db
+  const rows = await db
     .select({
       mediaId: tripMedia.mediaId,
       key: media.storageKey,
       alt: media.alt,
       position: tripMedia.position,
       isHero: tripMedia.isHero,
+      variants: media.variants,
     })
     .from(tripMedia)
     .innerJoin(media, eq(media.id, tripMedia.mediaId))
     .where(eq(tripMedia.tripId, tripId))
     .orderBy(asc(tripMedia.position), asc(tripMedia.id));
+  return rows.map(({ variants, ...r }) => ({ ...r, thumbKey: thumbOf(variants) }));
 }
 
 /** Mengunci paket (bukan yang dihapus) agar urutan galeri tidak balapan. */
