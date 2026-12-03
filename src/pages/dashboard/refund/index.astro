@@ -1,5 +1,5 @@
 ---
-// Refund: antrean keputusan atas refund yang timbul dari pembatalan. Owner menyetujui (boleh mengubah nominal) atau
+// Refund: antrean keputusan atas refund yang timbul dari pembatalan atau pengurangan peserta. Owner menyetujui (boleh mengubah nominal) atau
 // menolak (alasan wajib); setelah dana ditransfer manual, staf menandai "ditransfer". Satu halaman menangani GET dan
 // POST (field `aksi`); keputusan dijalankan domain (features/refunds) dan kembali lewat redirect 303 dengan kunci tetap,
 // jadi teks dari masukan tidak pernah dipantulkan. Izin: halaman `pembayaran.verifikasi`; setujui/tolak `refund.setujui`.
@@ -14,6 +14,7 @@ import {
   approveRefunds,
   listRefundCases,
   processRefunds,
+  refundCap,
   refundCounts,
   rejectRefunds,
   type RefundCase,
@@ -109,7 +110,7 @@ const ERRORS: Record<string, Flash> = {
   },
   nominal: {
     tone: 'bad',
-    text: 'Nominal tidak valid: harus bilangan bulat lebih dari nol dan tidak melebihi jumlah yang sudah dibayar. Tidak ada yang diubah.',
+    text: 'Nominal tidak valid: harus bilangan bulat lebih dari nol dan tidak melebihi batas refund (untuk booking yang masih berjalan, hanya kelebihan bayar di atas total). Tidak ada yang diubah.',
   },
 };
 const errKey = params.get('galat') ?? '';
@@ -126,6 +127,18 @@ const pickRaw = params.get('pilih') ?? '';
 const picked: RefundCase | null = isUuid(pickRaw)
   ? (rows.find((r) => r.bookingId === pickRaw) ?? null)
   : null;
+// Batas nominal yang boleh disetujui (sama dengan pemeriksaan server di approveRefunds).
+const pickedActive =
+  !!picked &&
+  ['pending_payment', 'confirmed', 'needs_attention', 'completed'].includes(picked.bookingStatus);
+const pickedCap =
+  picked?.status === 'pending_approval'
+    ? await refundCap(db, {
+        id: picked.bookingId,
+        status: picked.bookingStatus,
+        totalAmount: picked.totalAmount,
+      })
+    : null;
 
 const TAB_LABEL: Record<RefundTab, string> = {
   menunggu: 'Menunggu persetujuan',
@@ -281,7 +294,7 @@ const subtitle =
             </dd>
           </div>
           <div class="d-rw">
-            <dt>Alasan pembatalan</dt>
+            <dt>{pickedActive ? 'Alasan refund' : 'Alasan pembatalan'}</dt>
             <dd>{picked.reason}</dd>
           </div>
           {picked.decisionNote && (
@@ -320,8 +333,9 @@ const subtitle =
                   value={String(picked.amount)}
                 />
                 <span class="d-help">
-                  Ubah bila perlu; tidak boleh melebihi {formatRupiah(picked.paid)} yang sudah
-                  dibayar.
+                  {pickedCap !== null && pickedActive
+                    ? `Ubah bila perlu; booking ini masih berjalan, jadi paling banyak ${formatRupiah(pickedCap)} (kelebihan bayar di atas total booking).`
+                    : `Ubah bila perlu; paling banyak ${formatRupiah(pickedCap ?? picked.paid)} yang sudah dibayar dan belum direfund.`}
                 </span>
               </div>
               <div class="d-fd">
