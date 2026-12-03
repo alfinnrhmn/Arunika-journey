@@ -248,6 +248,11 @@
   overflow: hidden;
   background: var(--color-dash-border);
 }
+.t-thumb[data-size='lg'] {
+  width: 120px;
+  height: 80px;
+  border-radius: 8px;
+}
 .t-thumb img {
   width: 100%;
   height: 100%;

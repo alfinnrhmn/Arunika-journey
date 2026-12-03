@@ -169,6 +169,43 @@ describe('listOpenTrips', () => {
     });
   });
 
+  it('paket tanpa galeri memakai foto utama destinasi (kartu dan sampul detail); galeri tetap didahulukan', async () => {
+    const p = `dhero-${uid()}`;
+    const [hero, own] = await getDb()
+      .insert(media)
+      .values([
+        {
+          storageKey: `media/h-${uid()}.jpg`,
+          mime: 'image/jpeg',
+          size: 1,
+          width: 1200,
+          height: 800,
+        },
+        { storageKey: `media/o-${uid()}.jpg`, mime: 'image/jpeg', size: 1 },
+      ])
+      .returning();
+    const [dest] = await getDb()
+      .insert(destinations)
+      .values({ slug: `d-${uid()}`, name: 'Dieng', status: 'published', heroMediaId: hero!.id })
+      .returning();
+    const bare = await publishedTrip(p, { destinationId: dest!.id });
+    const withGallery = await publishedTrip(p, { destinationId: dest!.id });
+    await getDb()
+      .insert(tripMedia)
+      .values({ tripId: withGallery.id, mediaId: own!.id, position: 0, isHero: true });
+
+    const { items } = await listOpenTrips(getDb(), { limit: 1000, today: TODAY });
+    const heroRef = { key: hero!.storageKey, width: 1200, height: 800, thumb: null };
+    expect(items.find((i) => i.slug === bare.slug)!.photo).toEqual(heroRef);
+    expect(items.find((i) => i.slug === withGallery.slug)!.photo?.key).toBe(own!.storageKey);
+    expect((await getTripDetail(getDb(), bare.slug, { today: TODAY }))!.coverPhoto).toEqual(
+      heroRef,
+    );
+    expect(
+      (await getTripDetail(getDb(), withGallery.slug, { today: TODAY }))!.coverPhoto?.key,
+    ).toBe(own!.storageKey);
+  });
+
   it('paginasi: potongan dan total konsisten', async () => {
     const p = `pg-${uid()}`;
     for (let i = 0; i < 3; i++) {

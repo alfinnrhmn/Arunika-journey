@@ -1,23 +1,9 @@
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  ilike,
-  inArray,
-  isNull,
-  ne,
-  or,
-  sql,
-  type SQL,
-} from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { writeAudit } from '../../server/audit';
 import type { getDb } from '../../server/db';
 import type { Executor } from '../../server/db/codes';
 import {
   destinations,
-  media,
   tripInclusions,
   tripItineraryDays,
   tripSchedules,
@@ -25,6 +11,7 @@ import {
 } from '../../server/db/schema';
 import { todayInJakarta } from '../../lib/format';
 import { slugify } from '../destinations/admin';
+import { siteMediaIds } from '../media';
 
 /**
  * Pengelolaan Paket Trip untuk dashboard (izin `paket.konten`, diperiksa pemanggil). Open Trip (harga per orang,
@@ -343,23 +330,11 @@ function parseRowMedia(
  * Galat per baris memakai kunci kolom form (`baris-<n>-foto` / `baris-<n>-inapFoto`).
  */
 async function requireItineraryMedia(tx: Executor, items: ItineraryInput[]) {
-  const wanted = [
-    ...new Set(
-      items.flatMap((a) => [a.mediaId, a.lodging?.mediaId]).filter((v): v is string => !!v),
-    ),
-  ];
+  const wanted = items
+    .flatMap((a) => [a.mediaId, a.lodging?.mediaId])
+    .filter((v): v is string => !!v);
   if (wanted.length === 0) return;
-  const found = await tx
-    .select({ id: media.id })
-    .from(media)
-    .where(
-      and(
-        inArray(media.id, wanted),
-        isNull(media.deletedAt),
-        or(sql`${media.storageKey} like 'media/%'`, sql`${media.storageKey} like 'foto/%'`),
-      ),
-    );
-  const ok = new Set(found.map((f) => f.id));
+  const ok = await siteMediaIds(tx, wanted);
   const issues: Record<string, string> = {};
   items.forEach((a, i) => {
     const msg = 'Foto tidak ditemukan di Pustaka Media; pilih lagi';

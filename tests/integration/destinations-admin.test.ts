@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { closeDb, getDb } from '../../src/server/db';
 import { uuidv7 } from '../../src/server/db/id';
-import { auditLogs, destinations, trips, users } from '../../src/server/db/schema';
+import { auditLogs, destinations, media, trips, users } from '../../src/server/db/schema';
 import {
   createDestination,
   deleteDestination,
@@ -14,6 +14,7 @@ import {
   updateDestination,
   type DestinationInput,
 } from '../../src/features/destinations/admin';
+import { destinationPhotos } from '../../src/features/destinations/queries';
 import { makeTrip } from './factories';
 
 afterAll(async () => {
@@ -239,5 +240,115 @@ describe('listDestinations dan getDestination', () => {
     expect(detail.trips).toHaveLength(1);
     expect(await getDestination(db(), uuidv7())).toBeNull();
     expect(await getDestination(db(), 'rusak')).toBeNull();
+  });
+});
+
+describe('foto utama destinasi', () => {
+  async function photo(key: string, over: Partial<typeof media.$inferInsert> = {}) {
+    const [m] = await db()
+      .insert(media)
+      .values({ storageKey: key, mime: 'image/jpeg', size: 10, width: 1000, height: 600, ...over })
+      .returning();
+    return m!;
+  }
+
+  it('form: kosong = hapus foto, id = pilih, nilai rusak ditolak, kolom tidak ada = tidak diubah', () => {
+    const base = { nama: 'Bromo', status: 'draf' };
+    const id = uuidv7();
+    const pick = (foto?: string) => {
+      const r = parseDestinationForm(foto === undefined ? base : { ...base, foto });
+      return r.ok ? r.value : r.issues;
+    };
+    expect(pick('')).toMatchObject({ heroMediaId: null });
+    expect(pick(id.toUpperCase())).toMatchObject({ heroMediaId: id });
+    expect(pick('bukan-id')).toEqual({ foto: 'Pilih foto dari daftar' });
+    expect(pick()).not.toHaveProperty('heroMediaId');
+  });
+
+  it('menyimpan, mempertahankan, dan mengosongkan foto; audit mencatat id foto', async () => {
+    const staff = await actor();
+    const m = await photo(`media/dst-${uniq()}.jpg`);
+    const d = await createDestination(db(), { ...input({ heroMediaId: m.id }), actorId: staff.id });
+    expect(d.heroMediaId).toBe(m.id);
+    const kept = await updateDestination(db(), {
+      ...input({ slug: d.slug }),
+      id: d.id,
+      actorId: staff.id,
+    });
+    expect(kept.heroMediaId).toBe(m.id);
+    const cleared = await updateDestination(db(), {
+      ...input({ slug: d.slug, heroMediaId: null }),
+      id: d.id,
+      actorId: staff.id,
+    });
+    expect(cleared.heroMediaId).toBeNull();
+    const audits = await db().select().from(auditLogs).where(eq(auditLogs.entityId, d.id));
+    expect(audits.find((a) => a.action === 'destination.created')!.diff).toMatchObject({
+      after: { heroMediaId: m.id },
+    });
+  });
+
+  it('bukti bayar, foto terhapus, dan id tak dikenal ditolak di kolom foto', async () => {
+    const staff = await actor();
+    const proof = await photo(`proofs/ARJ-UJI/${uniq()}.png`);
+    const gone = await photo(`media/hapus-${uniq()}.jpg`, { deletedAt: new Date() });
+    const d = await createDestination(db(), { ...input(), actorId: staff.id });
+    for (const heroMediaId of [proof.id, gone.id, uuidv7()]) {
+      const e = await fail(
+        updateDestination(db(), {
+          ...input({ slug: d.slug, heroMediaId }),
+          id: d.id,
+          actorId: staff.id,
+        }),
+      );
+      expect(code(e)).toBe('invalid_input');
+      expect((e as { detail: { issues: Record<string, string> } }).detail.issues.foto).toMatch(
+        /Pustaka Media/,
+      );
+      expect(
+        code(await fail(createDestination(db(), { ...input({ heroMediaId }), actorId: staff.id }))),
+      ).toBe('invalid_input');
+    }
+  });
+
+  it('destinationPhotos: hanya destinasi terbit, belum dihapus, dengan foto yang masih ada', async () => {
+    const staff = await actor();
+    const big = await photo(`media/p-${uniq()}.jpg`, {
+      width: 3000,
+      height: 2000,
+      alt: 'Kawah berkabut',
+      variants: {
+        thumb: { key: 'media/p-480.webp', width: 480 },
+        large: { key: 'media/p-1600.webp', width: 1600 },
+      },
+    });
+    const plain = await photo(`media/q-${uniq()}.jpg`);
+    const pub = await createDestination(db(), {
+      ...input({ heroMediaId: big.id }),
+      actorId: staff.id,
+    });
+    const draft = await createDestination(db(), {
+      ...input({ heroMediaId: plain.id, status: 'draft' }),
+      actorId: staff.id,
+    });
+    const none = await createDestination(db(), { ...input(), actorId: staff.id });
+    const removed = await createDestination(db(), {
+      ...input({ heroMediaId: plain.id }),
+      actorId: staff.id,
+    });
+    await deleteDestination(db(), { id: removed.id, actorId: staff.id });
+    const photos = await destinationPhotos(db(), [
+      pub.slug,
+      draft.slug,
+      none.slug,
+      removed.slug,
+      `tidak-ada-${uniq()}`,
+    ]);
+    expect([...photos.keys()]).toEqual([pub.slug]);
+    expect(photos.get(pub.slug)).toEqual({
+      photo: { key: 'media/p-1600.webp', width: 1600, height: 1067, thumb: 'media/p-480.webp' },
+      alt: 'Kawah berkabut',
+    });
+    expect((await destinationPhotos(db(), [])).size).toBe(0);
   });
 });
