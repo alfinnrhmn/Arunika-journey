@@ -3,6 +3,7 @@ import {
   EMAIL_TEMPLATES,
   EmailSendError,
   emailRuntime,
+  dummyTransport,
   logTransport,
   renderEmail,
   resendTransport,
@@ -323,6 +324,45 @@ describe('konfigurasi dari lingkungan', () => {
     expect(transportFromEnv({ NODE_ENV: 'development' })!.transport.name).toBe('log');
     expect(transportFromEnv({ NODE_ENV: 'production' })).toBeNull();
     expect(transportFromEnv({ NODE_ENV: 'production', EMAIL_API_KEY: 'k' })).toBeNull();
+  });
+  it('EMAIL_TRANSPORT=dummy: pengirim dummy di produksi juga, menang atas kunci', () => {
+    for (const env of [
+      { NODE_ENV: 'production', EMAIL_TRANSPORT: 'dummy' },
+      {
+        NODE_ENV: 'production',
+        EMAIL_TRANSPORT: ' Dummy ',
+        EMAIL_API_KEY: 'k',
+        EMAIL_FROM: 'a@x.id',
+      },
+      { NODE_ENV: 'development', EMAIL_TRANSPORT: 'dummy' },
+    ]) {
+      expect(transportFromEnv(env)!.transport.name).toBe('dummy');
+    }
+    expect(transportFromEnv({ NODE_ENV: 'production', EMAIL_TRANSPORT: 'dummy' })!.from).toContain(
+      'noreply@',
+    );
+    expect(
+      emailRuntime({
+        NODE_ENV: 'production',
+        EMAIL_TRANSPORT: 'dummy',
+        PUBLIC_SITE_URL: 'https://a.id',
+      })!.transport.name,
+    ).toBe('dummy');
+    // Tetap butuh alamat situs di produksi agar tautan yang dirender benar.
+    expect(emailRuntime({ NODE_ENV: 'production', EMAIL_TRANSPORT: 'dummy' })).toBeNull();
+    expect(transportFromEnv({ NODE_ENV: 'production', EMAIL_TRANSPORT: 'resend' })).toBeNull();
+  });
+  it('transport dummy tidak mencetak isi atau nama penerima', async () => {
+    const lines: string[] = [];
+    await dummyTransport((l) => lines.push(l)).send({
+      from: 'A <a@x.id>',
+      subject: 'Uji',
+      html: '<p>Uji</p>',
+      text: 'https://x/pesanan?t=TOKEN',
+      to: 'sinta@gmail.com',
+    });
+    expect(lines[0]).toContain('(dummy, tidak dikirim)');
+    expect(lines[0]).not.toMatch(/TOKEN|sinta/);
   });
   it('produksi wajib PUBLIC_SITE_URL; dev punya bawaan', () => {
     const prod = { NODE_ENV: 'production', EMAIL_API_KEY: 'k', EMAIL_FROM: 'a@x.id' };
