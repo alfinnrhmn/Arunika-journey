@@ -38,7 +38,7 @@ describe('refundPercentFor', () => {
   });
   it('angka bawaan: makin dekat makin kecil, tidak pernah di atas 100', () => {
     const p = [60, 20, 10, 3, 0].map((d) => refundPercentFor(DEFAULT_TIERS, d));
-    expect(p).toEqual([90, 50, 25, 0, 0]);
+    expect(p).toEqual([100, 50, 25, 0, 0]);
     expect(refundPercentFor([{ fromDays: 0, toDays: null, refundPercent: 250 }], 1)).toBe(100);
   });
 });

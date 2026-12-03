@@ -4,8 +4,9 @@
  * `refundPercent` persen dari yang SUDAH DIBAYAR. Bila beberapa tingkat cocok, yang paling spesifik
  * (`fromDays` terbesar) dipakai; tanpa tingkat yang cocok, refund 0%.
  *
- * Angka bawaan di bawah hanya USULAN sampai klien menetapkan kebijakan; kebijakan yang tersimpan di tabel
- * `cancellation_policies` (versi tertinggi, atau yang tercatat di booking) selalu didahulukan.
+ * Angka bawaan di bawah: tingkat 30 hari atau lebih = 100% sudah DIPUTUSKAN pemilik (2026-12-03); tingkat lain masih
+ * USULAN sampai klien menetapkan. Kebijakan yang tersimpan di tabel `cancellation_policies` (versi tertinggi, atau yang
+ * tercatat di booking) selalu didahulukan.
  */
 export interface CancelTier {
   fromDays: number;
@@ -14,7 +15,7 @@ export interface CancelTier {
 }
 
 export const DEFAULT_TIERS: readonly CancelTier[] = [
-  { fromDays: 30, toDays: null, refundPercent: 90 },
+  { fromDays: 30, toDays: null, refundPercent: 100 },
   { fromDays: 14, toDays: 29, refundPercent: 50 },
   { fromDays: 7, toDays: 13, refundPercent: 25 },
   { fromDays: 0, toDays: 6, refundPercent: 0 },
