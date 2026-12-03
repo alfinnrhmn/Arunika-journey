@@ -147,6 +147,10 @@ const CANCEL_RESULTS: Record<string, Flash> = {
     text: 'Data pemesan dan peserta disimpan.',
   },
   'tak-berubah': { tone: 'ok', text: 'Tidak ada perubahan.' },
+  'peserta-diubah': {
+    tone: 'ok',
+    text: 'Jumlah peserta diubah: kursi, total, dan tagihan disesuaikan, dan pemesan diberi tahu lewat email. Bila ada refund, pengajuannya menunggu persetujuan Owner.',
+  },
   dipindah: {
     tone: 'ok',
     text: 'Jadwal reservasi dipindah. Kursi lama dilepas, kursi baru ditahan, dan pemesan diberi tahu lewat email.',
@@ -276,6 +280,8 @@ export function eventLabel(action: string): string {
       return 'Data pemesan atau peserta diubah';
     case 'booking.moved':
       return 'Jadwal dipindah';
+    case 'booking.party_changed':
+      return 'Jumlah peserta diubah';
     case 'booking.email_resent':
       return 'Email dikirim ulang ke pemesan';
     case 'booking.cancelled':

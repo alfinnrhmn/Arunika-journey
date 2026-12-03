@@ -42,6 +42,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'booking.moved': 'Memindahkan jadwal reservasi',
   'booking.details_updated': 'Mengubah data pemesan atau peserta',
   'booking.email_resent': 'Mengirim ulang email ke pemesan',
+  'booking.party_changed': 'Mengubah jumlah peserta',
   'booking.cancelled': 'Membatalkan reservasi',
   'booking.cancel_requested': 'Pelanggan mengajukan pembatalan',
   'booking.cancel_request_declined': 'Menolak pengajuan pembatalan',

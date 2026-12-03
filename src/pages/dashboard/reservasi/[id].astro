@@ -33,6 +33,7 @@ import {
   listMovableSchedules,
   STAFF_EDITABLE_STATUSES,
   resendKindOf,
+  partyChangeable,
   REASON_MAX,
 } from '../../../features/booking';
 import { refundsOfBooking } from '../../../features/refunds';
@@ -79,13 +80,22 @@ const targets = movable && b ? await listMovableSchedules(db, b, now) : [];
 const editable = !!b && (STAFF_EDITABLE_STATUSES as readonly string[]).includes(b.status);
 const selfPath = b ? `/dashboard/reservasi/${b.id}` : '';
 const resendKind = b ? resendKindOf(b, now) : null;
+// Ubah jumlah peserta: Open Trip menunggu bayar (hold berlaku) atau Confirmed, tanpa bukti menunggu verifikasi.
+const partyEditable = !!b && partyChangeable(b, now) && !awaiting;
 const holding = !!b && ['pending_payment', 'confirmed', 'completed'].includes(b.status);
+
+// Booking yang masih menagih sisa pembayaran (selain itu sisa dan batas pelunasan tidak ditampilkan).
+const billing = !!b && ['pending_payment', 'confirmed', 'needs_attention'].includes(b.status);
 
 let paymentSummary = '';
 if (detail && b) {
-  if (detail.paidAmount >= b.totalAmount && b.totalAmount > 0) paymentSummary = 'Lunas';
+  if (detail.refundedAmount > 0)
+    paymentSummary = `Diterima ${formatRupiah(detail.receivedAmount)}, direfund ${formatRupiah(detail.refundedAmount)}`;
+  else if (detail.paidAmount >= b.totalAmount && b.totalAmount > 0) paymentSummary = 'Lunas';
   else if (detail.paidAmount > 0)
-    paymentSummary = `Sudah dibayar ${formatRupiah(detail.paidAmount)}, sisa ${formatRupiah(detail.remainingAmount)}`;
+    paymentSummary = billing
+      ? `Sudah dibayar ${formatRupiah(detail.paidAmount)}, sisa ${formatRupiah(detail.remainingAmount)}`
+      : `Sudah dibayar ${formatRupiah(detail.paidAmount)}`;
   else if (awaiting) paymentSummary = 'Bukti menunggu verifikasi';
   else paymentSummary = 'Belum dibayar';
 }
@@ -258,13 +268,35 @@ if (detail && b) {
               </div>
               <div class="d-rw">
                 <dt>Sudah dibayar</dt>
-                <dd>{formatRupiah(detail.paidAmount)}</dd>
+                <dd>{formatRupiah(detail.receivedAmount)}</dd>
               </div>
-              <div class="d-rw remain">
-                <dt>Sisa pembayaran</dt>
-                <dd>{formatRupiah(detail.remainingAmount)}</dd>
-              </div>
-              {b.balanceStatus && b.balanceStatus !== 'paid' && (
+              {detail.refundedAmount > 0 && (
+                <>
+                  <div class="d-rw">
+                    <dt>Refund ditransfer</dt>
+                    <dd>-{formatRupiah(detail.refundedAmount)}</dd>
+                  </div>
+                  <div class="d-rw">
+                    <dt>Bersih diterima</dt>
+                    <dd>{formatRupiah(detail.paidAmount)}</dd>
+                  </div>
+                </>
+              )}
+              {billing || b.status === 'completed' ? (
+                <div class="d-rw remain">
+                  <dt>Sisa pembayaran</dt>
+                  <dd>{formatRupiah(detail.remainingAmount)}</dd>
+                </div>
+              ) : (
+                <div class="d-rw">
+                  <dt>Sisa pembayaran</dt>
+                  <dd>
+                    Tidak ditagih
+                    <small>Reservasi {BOOKING_STATUS_LABEL[b.status].toLowerCase()}</small>
+                  </dd>
+                </div>
+              )}
+              {billing && b.balanceStatus && b.balanceStatus !== 'paid' && (
                 <div class="d-rw">
                   <dt>Batas pelunasan</dt>
                   <dd>
@@ -526,6 +558,11 @@ if (detail && b) {
             {editable && (
               <a class="d-bt" href={`${selfPath}/ubah`}>
                 Ubah data pemesan dan peserta
+              </a>
+            )}
+            {partyEditable && (
+              <a class="d-bt" href={`${selfPath}/jumlah`}>
+                Ubah jumlah peserta
               </a>
             )}
             {movable && (
