@@ -267,7 +267,7 @@ const STATUS_TONE = {
               <ol class="m-gallery">
                 {photos.map((p, i) => (
                   <li>
-                    <img src={mediaUrl(p.key)} alt={p.alt ?? ''} loading="lazy" />
+                    <img src={mediaUrl(p.thumbKey ?? p.key)} alt={p.alt ?? ''} loading="lazy" />
                     <div class="m-name">
                       {p.alt ?? p.key.split('/').pop()}
                       {i === 0 && (

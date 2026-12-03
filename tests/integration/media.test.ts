@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { afterAll, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { closeDb, getDb } from '../../src/server/db';
@@ -6,6 +7,7 @@ import { auditLogs, media, tripItineraryDays, users } from '../../src/server/db/
 import type { ObjectStorage } from '../../src/server/storage';
 import {
   addTripPhoto,
+  backfillThumbnails,
   deleteMedia,
   getMedia,
   listMedia,
@@ -243,5 +245,54 @@ describe('Pustaka Media', () => {
     expect(store.files.has(free.key)).toBe(false);
     expect(store.files.has(used.key)).toBe(true);
     expect(await code(deleteMedia(db(), store, { id: free.id, actorId: s.id }))).toBe('not_found');
+  });
+
+  it('thumbnail: dibuat saat unggah, dipakai daftar, ikut terhapus; berkas palsu tetap terunggah tanpa thumbnail', async () => {
+    const s = await staff();
+    const store = memoryStorage();
+    const real = await sharp({
+      create: { width: 1600, height: 1000, channels: 3, background: '#3f6b52' },
+    })
+      .jpeg()
+      .toBuffer();
+    const item = await uploadMedia(db(), store, { data: real, actorId: s.id });
+    expect(item.thumbKey).toBe(item.key.replace(/\.jpg$/, '-480.webp'));
+    expect(store.files.has(item.thumbKey!)).toBe(true);
+    expect((await getMedia(db(), item.id))!.thumbKey).toBe(item.thumbKey);
+
+    const fake = await uploadMedia(db(), store, { data: png(), actorId: s.id });
+    expect(fake.thumbKey).toBeNull();
+
+    await deleteMedia(db(), store, { id: item.id, actorId: s.id });
+    expect(store.files.has(item.key)).toBe(false);
+    expect(store.files.has(item.thumbKey!)).toBe(false);
+  });
+
+  it('backfill: foto bawaan dan unggahan lama mendapat thumbnail sekali; yang tidak terbaca dilewati', async () => {
+    const store = memoryStorage();
+    const tag = uid();
+    const real = await sharp({
+      create: { width: 900, height: 600, channels: 3, background: '#85493e' },
+    })
+      .webp()
+      .toBuffer();
+    const [builtin, missing] = await db()
+      .insert(media)
+      .values([
+        { storageKey: `foto/uji-${tag}.webp`, mime: 'image/webp', size: real.length },
+        { storageKey: `foto/hilang-${tag}.webp`, mime: 'image/webp', size: 10 },
+      ])
+      .returning();
+    const read = async (key: string) => (key === builtin!.storageKey ? real : null);
+    const first = await backfillThumbnails(db(), store, read);
+    expect(first.made).toBeGreaterThanOrEqual(1);
+    const got = await getMedia(db(), builtin!.id);
+    expect(got!.thumbKey).toBe(`media/thumb/foto-uji-${tag}-480.webp`);
+    expect(store.files.has(got!.thumbKey!)).toBe(true);
+    expect((await getMedia(db(), missing!.id))!.thumbKey).toBeNull();
+    // Kedua kali: yang sudah punya tidak dibuat ulang.
+    const before = store.files.size;
+    await backfillThumbnails(db(), store, read);
+    expect(store.files.size).toBe(before);
   });
 });
