@@ -295,6 +295,17 @@ const RENDERERS: Record<string, Renderer> = {
       action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
     }),
 
+  waitlist_schedule_open: (p, site) =>
+    compose(`Jadwal ${str(p.paket)} sudah bisa dipesan`, {
+      greeting: 'Halo,',
+      paragraphs: [
+        `Anda meminta kami memberi tahu saat ${str(p.paket) || 'trip ini'} punya jadwal yang bisa dipesan. Jadwalnya sekarang sudah dibuka.`,
+        'Kursi tidak kami tahan untuk Anda: kuota terbatas dan tempat dipastikan saat pembayaran DP. Pemberitahuan ini hanya dikirim sekali; daftar lagi di halaman trip bila ingin diberi tahu untuk jadwal berikutnya.',
+      ],
+      facts: [['Paket', str(p.paket)]],
+      action: { label: 'Lihat jadwal', url: siteLink(site, p.link) },
+    }),
+
   booking_cancelled: (p, site) =>
     compose(`Booking ${str(p.kode_booking)} dibatalkan`, {
       greeting: hello(p.nama),

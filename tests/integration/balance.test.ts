@@ -49,6 +49,9 @@ const memoryStorage = (): ObjectStorage => {
       if (!f) throw new Error('tidak ada');
       return f;
     },
+    async delete(key) {
+      files.delete(key);
+    },
   };
 };
 const errCode = async (p: Promise<unknown>) => {

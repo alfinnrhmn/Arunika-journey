@@ -1372,3 +1372,65 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Formulir "Beri tahu saya" di kartu tanpa jadwal terbuka. */
+.td-notify {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-line);
+}
+.td-notify-h {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.td-notify-msg {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-status-full);
+}
+.td-notify-msg[data-ok] {
+  color: var(--color-status-ok);
+}
+.td-notify-sr,
+.td-notify-hp {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.td-notify-in {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 15px;
+}
+.td-notify-ck {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 13px;
+  line-height: 19px;
+}
+.td-notify-ck input {
+  margin-top: 3px;
+}
+.td-notify-bt {
+  min-height: 44px;
+  border: 1px solid var(--color-ink);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}

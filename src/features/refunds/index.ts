@@ -241,9 +241,33 @@ async function lockCase(tx: Executor, bookingId: string, status: RefundStatus) {
   return { booking, rows };
 }
 
+/** Booking yang masih berjalan: uang yang menutup total booking tidak boleh ikut direfund. */
+const ACTIVE_BOOKING: ReadonlySet<string> = new Set([
+  'pending_payment',
+  'confirmed',
+  'needs_attention',
+  'completed',
+]);
+
 /**
- * Owner menyetujui refund. `amount` (total, opsional) mengubah nominal yang diajukan: tidak boleh melebihi yang
- * sudah dibayar dan harus lebih dari nol (untuk membatalkan refund, tolak). Nominal dibagi ulang ke pembayaran.
+ * Batas nominal refund yang boleh disetujui untuk booking ini (di luar pengajuan yang sedang menunggu). Booking yang
+ * dibatalkan: semua yang sudah dibayar dan belum direfund. Booking yang masih berjalan (mis. refund pengurangan peserta):
+ * hanya KELEBIHAN bayar di atas total booking, agar persetujuan tidak membuat booking lunas kembali punya sisa tagihan.
+ */
+export async function refundCap(
+  tx: Executor,
+  booking: { id: string; status: string; totalAmount: number },
+): Promise<number> {
+  const room = (await refundableRows(tx, booking.id, { excludePending: true })).reduce(
+    (s, r) => s + r.room,
+    0,
+  );
+  return ACTIVE_BOOKING.has(booking.status) ? Math.max(0, room - booking.totalAmount) : room;
+}
+
+/**
+ * Owner menyetujui refund. `amount` (total, opsional) mengubah nominal yang diajukan: harus lebih dari nol (untuk
+ * membatalkan refund, tolak) dan tidak melebihi `refundCap`. Nominal dibagi ulang ke pembayaran.
  */
 export async function approveRefunds(
   db: Db,
@@ -257,11 +281,11 @@ export async function approveRefunds(
     let final = rows.map((r) => ({ id: r.id, amount: r.amount }));
     if (input.amount !== undefined && input.amount !== null && input.amount !== asked) {
       const room = await refundableRows(tx, booking.id, { excludePending: true });
-      const cap = room.reduce((s, r) => s + r.room, 0);
+      const cap = await refundCap(tx, booking);
       if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > cap) {
         throw new BookingError(
           'refund_invalid',
-          'Nominal refund di luar jumlah yang sudah dibayar',
+          'Nominal refund di luar batas yang boleh dikembalikan',
           {
             max: cap,
           },

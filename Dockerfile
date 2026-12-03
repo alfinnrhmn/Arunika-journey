@@ -31,7 +31,7 @@ COPY --chown=node:node package.json ./
 COPY --chown=node:node scripts ./scripts
 COPY --chown=node:node drizzle ./drizzle
 COPY --chown=node:node entrypoint.sh ./entrypoint.sh
-RUN chmod +x /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh  && mkdir -p /app/uploads  && chown node:node /app/uploads
 
 USER node
 EXPOSE 4321

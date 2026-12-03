@@ -2,7 +2,8 @@
 // Kartu pemesanan 440px. Dirender di server (tanpa JS tetap benar: tautan menuju langkah 1 dengan jadwal dan
 // jumlah awal); skrip booking-card.ts menambahkan pilihan jadwal, jumlah peserta, dan pratinjau harga memakai
 // `calcPrice` yang sama dengan server. Harga yang disimpan tetap dihitung server saat pembayaran dimulai.
-// Tanpa jadwal terbuka: keadaan "Belum ada jadwal terbuka".
+// Tanpa jadwal terbuka: keadaan "Belum ada jadwal terbuka" dengan formulir "Beri tahu saya" (POST biasa ke
+// /trips/<slug>/beri-tahu, hasil kembali lewat kunci `?beri-tahu=`).
 import HFArrowButton from '../../hf/HFArrowButton.astro';
 import HFBadge from '../../hf/HFBadge.astro';
 import HFIcon from '../../hf/HFIcon.astro';
@@ -19,8 +20,23 @@ interface Props {
   dpPercent?: number;
   /** Maksimal peserta per booking dari Pengaturan (bawaan 8). */
   maxParticipants?: number;
+  /** Kunci hasil formulir "Beri tahu saya" dari query (nilai tak dikenal diabaikan). */
+  notifyResult?: string | null;
 }
-const { trip, dpPercent = 30, maxParticipants = 8 } = Astro.props;
+const { trip, dpPercent = 30, maxParticipants = 8, notifyResult = null } = Astro.props;
+
+const NOTIFY_TEXT: Record<string, { ok: boolean; text: string }> = {
+  ok: {
+    ok: true,
+    text: 'Terima kasih. Kami mengirim satu email ke alamat Anda saat jadwal trip ini bisa dipesan.',
+  },
+  email: { ok: false, text: 'Format email belum benar, contoh: nama@email.com.' },
+  setuju: { ok: false, text: 'Centang persetujuan dulu agar kami boleh mengirim email.' },
+  batas: { ok: false, text: 'Terlalu banyak percobaan. Coba lagi beberapa saat lagi.' },
+  buka: { ok: true, text: 'Trip ini sudah punya jadwal yang bisa dipesan. Silakan pilih tanggal.' },
+};
+const notify =
+  notifyResult && Object.hasOwn(NOTIFY_TEXT, notifyResult) ? NOTIFY_TEXT[notifyResult]! : null;
 
 /** Jumlah peserta awal pada kartu. */
 const DEFAULT_PARTICIPANTS = 2;
@@ -187,6 +203,45 @@ const WaTag = whatsappHref ? 'a' : 'span';
           <HFArrowButton tone="dark" label="Request a Quote" href="/private-trip/request" />
         </div>
         <div class="td-vat">Harga sudah termasuk PPN</div>
+        <form class="td-notify" method="post" action={`/trips/${trip.slug}/beri-tahu`}>
+          <div class="td-notify-h">Beri tahu saya saat jadwal dibuka</div>
+          {notify && (
+            <p
+              class="td-notify-msg"
+              data-ok={notify.ok ? '' : undefined}
+              role={notify.ok ? 'status' : 'alert'}
+            >
+              {notify.text}
+            </p>
+          )}
+          <label class="td-notify-sr" for="td-notify-email">
+            Email
+          </label>
+          <input
+            class="td-notify-in"
+            id="td-notify-email"
+            name="email"
+            type="email"
+            required
+            maxlength="254"
+            autocomplete="email"
+            placeholder="nama@email.com"
+          />
+          <div class="td-notify-hp" aria-hidden="true">
+            <label for="td-notify-web">Situs web</label>
+            <input id="td-notify-web" name="website" type="text" tabindex="-1" autocomplete="off" />
+          </div>
+          <label class="td-notify-ck">
+            <input type="checkbox" name="setuju" value="ya" required />
+            <span>
+              Saya setuju menerima satu email pemberitahuan tentang jadwal trip ini. Kursi tidak
+              ditahan untuk saya.
+            </span>
+          </label>
+          <button class="td-notify-bt" type="submit">
+            Beri tahu saya
+          </button>
+        </form>
       </div>
     )}
 

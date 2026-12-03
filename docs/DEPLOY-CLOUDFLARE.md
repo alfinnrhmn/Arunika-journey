@@ -106,7 +106,7 @@ Fitur yang belum selesai di dashboard tetap tampil "segera" atau disembunyikan; 
 - [ ] `PUBLIC_SITE_URL`, `DATABASE_URL`, `BETTER_AUTH_SECRET` (min. 32 karakter), kunci R2, kunci Turnstile diisi sebagai **secret Cloudflare**, bukan di repo.
 - [ ] Foto sudah di R2 dan `PUBLIC_MEDIA_BASE` terisi; tidak ada gambar rusak.
 - [ ] Akun Owner pertama dibuat pemilik lewat `npm run user:create`; 2FA aktif.
-- [ ] Keputusan gateway pembayaran (atau tetap transfer manual) dan penyedia email (saat ini hanya baris `outbox`, belum ada pengirim).
+- [ ] Keputusan gateway pembayaran (atau tetap transfer manual) dan penyedia email (saat ini `EMAIL_TRANSPORT=dummy`: antrean `outbox` ditandai terkirim tanpa mengirim; ganti ke `resend` + `EMAIL_API_KEY`/`EMAIL_FROM` saat penyedia dipilih).
 - [ ] Rekening transfer diisi klien (kunci `manual_accounts`), kebijakan batal dan refund dari klien.
 - [ ] Backup database terjadwal dan **uji restore** (migrasi tidak pernah di-"down" di produksi; pemulihan memakai backup). Cek kebijakan retensi database gratis yang dipilih.
 - [ ] Turnstile di form publik; header keamanan (CSP, HSTS) dipasang; dashboard di belakang Access.

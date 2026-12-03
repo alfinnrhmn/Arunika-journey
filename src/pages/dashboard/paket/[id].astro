@@ -5,6 +5,7 @@
 // dengan isian pengguna (422). Izin `paket.konten` dicek di server.
 import '../../../styles/pages/dashboard-reservasi.css';
 import '../../../styles/pages/dashboard-jadwal.css';
+import '../../../styles/pages/dashboard-media.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Badge from '../../../components/dashboard/Badge.astro';
 import Icon from '../../../components/dashboard/Icon.astro';
@@ -20,6 +21,17 @@ import {
 } from '../../../features/trips/admin';
 import { readTripForm, tripToFormValues } from '../../../features/trips/form';
 import { SCHEDULE_STATUS_LABEL } from '../../../features/schedules/admin';
+import { listWaitlist, removeWaitlistEntry } from '../../../features/waitlist';
+import {
+  addTripPhoto,
+  isMediaError,
+  mediaChoices,
+  moveTripPhoto,
+  removeTripPhoto,
+  setTripCover,
+  tripPhotos,
+} from '../../../features/media';
+import { mediaUrl } from '../../../lib/photo';
 import { guard, isUuid } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
 
@@ -43,7 +55,33 @@ if (Astro.request.method === 'POST' && isUuid(id)) {
   }
   const aksi = String(form?.get('aksi') ?? '').slice(0, 12);
   try {
-    if (aksi === 'hapus') {
+    if (aksi.startsWith('foto-')) {
+      const mediaId = String(form?.get('foto') ?? '');
+      const back = (key: string) => Astro.redirect(`${self}?${key}#h-foto`, 303);
+      if (!isUuid(mediaId)) return back('galat=foto');
+      const input = { tripId: id, mediaId, actorId: g.staff.id };
+      try {
+        if (aksi === 'foto-tambah') await addTripPhoto(db, input);
+        else if (aksi === 'foto-sampul') await setTripCover(db, input);
+        else if (aksi === 'foto-naik') await moveTripPhoto(db, { ...input, direction: 'up' });
+        else if (aksi === 'foto-turun') await moveTripPhoto(db, { ...input, direction: 'down' });
+        else if (aksi === 'foto-lepas') await removeTripPhoto(db, input);
+        else return back('galat=aksi');
+      } catch (e) {
+        if (!isMediaError(e)) throw e;
+        return back(e.code === 'already_added' ? 'galat=foto-ada' : 'galat=foto');
+      }
+      return back('hasil=foto');
+    } else if (aksi === 'hapus-wl') {
+      const entry = String(form?.get('entri') ?? '');
+      const gone =
+        isUuid(entry) &&
+        (await removeWaitlistEntry(db, { tripId: id, entryId: entry, actorId: g.staff.id }));
+      return Astro.redirect(
+        `${self}?${gone ? 'hasil=wl-dihapus' : 'galat=wl-tidak-ada'}#h-beritahu`,
+        303,
+      );
+    } else if (aksi === 'hapus') {
       await deleteTrip(db, { id, actorId: g.staff.id });
       return Astro.redirect('/dashboard/paket?hasil=dihapus', 303);
     } else if (aksi === 'simpan') {
@@ -91,6 +129,15 @@ const flash =
   notice ?? tripFlash(Astro.url.searchParams.get('hasil'), Astro.url.searchParams.get('galat'));
 const values = submitted ?? (found ? tripToFormValues(found) : null);
 const schedules = found?.schedules ?? [];
+// Pendaftar "Beri tahu saya" (Open Trip saja): email tampil hanya di sini untuk staf.
+const waitlist = t?.type === 'open' ? await listWaitlist(db, t.id) : null;
+// Galeri foto paket (foto pertama = sampul kartu dan hero halaman trip) dan pilihan dari Pustaka Media.
+const photos = t ? await tripPhotos(db, t.id) : [];
+const choices = t
+  ? (await mediaChoices(db)).filter((m) => !photos.some((p) => p.mediaId === m.id))
+  : [];
+const wlDate = (d: Date) =>
+  new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(d);
 const STATUS_TONE = {
   draft: 'neutral',
   open: 'ok',
@@ -205,6 +252,169 @@ const STATUS_TONE = {
               </div>
             )}
           </section>
+
+          <section class="d-pn" aria-labelledby="h-foto">
+            <header>
+              <h2 id="h-foto">Foto paket</h2>
+              <span class="d-help">{photos.length} foto</span>
+            </header>
+            {photos.length === 0 ? (
+              <div class="d-empty">
+                <b>Belum ada foto</b>
+                Tambahkan dari Pustaka Media. Foto pertama menjadi sampul kartu dan halaman trip.
+              </div>
+            ) : (
+              <ol class="m-gallery">
+                {photos.map((p, i) => (
+                  <li>
+                    <img src={mediaUrl(p.thumbKey ?? p.key)} alt={p.alt ?? ''} loading="lazy" />
+                    <div class="m-name">
+                      {p.alt ?? p.key.split('/').pop()}
+                      {i === 0 && (
+                        <>
+                          {' '}
+                          <Badge tone="ok" label="Sampul" />
+                        </>
+                      )}
+                    </div>
+                    <div class="m-acts">
+                      {i > 0 && (
+                        <form method="post" action={self} data-once>
+                          <input type="hidden" name="aksi" value="foto-sampul" />
+                          <input type="hidden" name="foto" value={p.mediaId} />
+                          <button class="d-bt" data-tone="ghost" type="submit">
+                            Jadikan sampul
+                          </button>
+                        </form>
+                      )}
+                      {i > 0 && (
+                        <form method="post" action={self} data-once>
+                          <input type="hidden" name="aksi" value="foto-naik" />
+                          <input type="hidden" name="foto" value={p.mediaId} />
+                          <button
+                            class="d-bt"
+                            data-tone="ghost"
+                            type="submit"
+                            aria-label={`Naikkan foto ke-${i + 1}`}
+                          >
+                            Naik
+                          </button>
+                        </form>
+                      )}
+                      {i < photos.length - 1 && (
+                        <form method="post" action={self} data-once>
+                          <input type="hidden" name="aksi" value="foto-turun" />
+                          <input type="hidden" name="foto" value={p.mediaId} />
+                          <button
+                            class="d-bt"
+                            data-tone="ghost"
+                            type="submit"
+                            aria-label={`Turunkan foto ke-${i + 1}`}
+                          >
+                            Turun
+                          </button>
+                        </form>
+                      )}
+                      <form
+                        method="post"
+                        action={self}
+                        data-once
+                        data-confirm="Lepas foto ini dari paket? Fotonya tetap ada di Pustaka Media."
+                      >
+                        <input type="hidden" name="aksi" value="foto-lepas" />
+                        <input type="hidden" name="foto" value={p.mediaId} />
+                        <button class="d-bt" data-tone="ghost" type="submit">
+                          Lepas
+                        </button>
+                      </form>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {choices.length > 0 ? (
+              <form class="m-add" method="post" action={self} data-once>
+                <input type="hidden" name="aksi" value="foto-tambah" />
+                <div class="d-fd">
+                  <label for="foto-tambah">Tambah dari Pustaka Media</label>
+                  <select class="d-in" id="foto-tambah" name="foto" required>
+                    {choices.map((m) => (
+                      <option value={m.id}>{m.alt ?? m.key.split('/').pop()}</option>
+                    ))}
+                  </select>
+                </div>
+                <button class="d-bt" type="submit">
+                  Tambah foto
+                </button>
+              </form>
+            ) : (
+              <p class="d-help j-stack">Semua foto di pustaka sudah dipakai paket ini.</p>
+            )}
+            <p class="d-help j-stack">
+              Foto baru diunggah di{' '}
+              <a class="ac" href="/dashboard/media">
+                Pustaka Media
+              </a>
+              .
+            </p>
+          </section>
+
+          {waitlist && (
+            <section class="d-pn" aria-labelledby="h-beritahu">
+              <header>
+                <h2 id="h-beritahu">Beri tahu saya</h2>
+                <span class="d-help">{waitlist.waiting} menunggu</span>
+              </header>
+              {waitlist.total === 0 ? (
+                <div class="d-empty">
+                  <b>Belum ada pendaftar</b>
+                  Saat paket ini tanpa jadwal yang bisa dipesan, pengunjung bisa meninggalkan email
+                  di halaman trip.
+                </div>
+              ) : (
+                <table class="d-tbl">
+                  <caption class="d-sr">Pendaftar Beri tahu saya paket ini</caption>
+                  <tbody>
+                    {waitlist.items.map((w) => (
+                      <tr>
+                        <th scope="row">
+                          {w.email}
+                          <span class="sub">Daftar {wlDate(w.createdAt)}</span>
+                        </th>
+                        <td>
+                          {w.notifiedAt ? (
+                            <Badge tone="neutral" label={`Diberi tahu ${wlDate(w.notifiedAt)}`} />
+                          ) : (
+                            <Badge tone="warn" label="Menunggu" />
+                          )}
+                        </td>
+                        <td>
+                          <form
+                            method="post"
+                            action={self}
+                            data-once
+                            data-confirm="Hapus pendaftar ini? Ia tidak akan diberi tahu lagi untuk paket ini."
+                          >
+                            <input type="hidden" name="aksi" value="hapus-wl" />
+                            <input type="hidden" name="entri" value={w.id} />
+                            <button class="d-bt" data-tone="ghost" type="submit">
+                              Hapus
+                            </button>
+                          </form>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              <p class="d-help j-stack">
+                Satu email dikirim otomatis ke yang menunggu saat paket punya jadwal yang bisa
+                dipesan; kursi tidak ditahan. Hapus pendaftar yang minta berhenti diberi tahu.
+                {waitlist.total > waitlist.items.length &&
+                  ` Menampilkan ${waitlist.items.length} dari ${waitlist.total}.`}
+              </p>
+            </section>
+          )}
 
           <section class="d-pn" aria-labelledby="h-hapus">
             <header>

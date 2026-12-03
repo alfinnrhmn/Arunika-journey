@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { getDb } from '../../../server/db';
 import { clientIp, rateLimit } from '../../../server/rate-limit';
-import { localStorage } from '../../../server/storage';
+import { privateStorage } from '../../../server/storage';
 import {
   attempt,
   isBookingCode,
@@ -76,7 +76,7 @@ export const POST: APIRoute = async ({ params, request, cookies }) => {
 
   const data = Buffer.from(await file.arrayBuffer());
   const result = await attempt(() =>
-    (balance ? submitBalanceProof : submitProof)(getDb(), localStorage(), {
+    (balance ? submitBalanceProof : submitProof)(getDb(), privateStorage(), {
       code,
       token,
       data,

@@ -17,4 +17,9 @@ tables="$(compose exec -T postgres psql -U "$DB_USER" -d "$DB_NAME" -tAc \
 
 echo "Memulihkan..."
 compose exec -T postgres pg_restore -U "$DB_USER" -d "$DB_NAME" --no-owner --exit-on-error < "$dir/db.dump"
+# Backup lama (sebelum berkas unggahan ikut dicadangkan) tidak punya uploads.tar.gz.
+if [ -f "$dir/uploads.tar.gz" ]; then
+  echo "Memulihkan berkas unggahan..."
+  compose exec -T app tar -C /app/uploads -xzf - < "$dir/uploads.tar.gz"
+fi
 echo "Restore selesai. Jalankan smoke.sh untuk memeriksa."

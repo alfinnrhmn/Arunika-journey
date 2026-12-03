@@ -50,6 +50,7 @@ const description = trip
           trip={trip}
           dpPercent={booking.dpPercent}
           maxParticipants={booking.maxParticipants}
+          notifyResult={Astro.url.searchParams.get('beri-tahu')}
         />
       </section>
       <DetailVoices />
