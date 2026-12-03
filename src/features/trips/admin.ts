@@ -25,7 +25,7 @@ import { slugify } from '../destinations/admin';
  *    foto dan penginapan kegiatan lama dipertahankan hanya bila kegiatan di urutan yang sama masih berada di hari yang
  *    sama (editor ini belum mengelola foto/penginapan, jadi tidak boleh menghilangkannya diam-diam).
  *  - Hapus = hapus lunak, ditolak selama paket masih punya jadwal (apa pun statusnya).
- *  - Belum ada: foto (Pustaka Media), kategori, biaya tambahan, DP dan kebijakan batal per paket, FAQ.
+ *  - Foto paket dikelola lewat features/media (galeri trip_media, Pustaka Media). Belum ada: kategori, biaya tambahan, DP dan kebijakan batal per paket, FAQ.
  */
 type Db = ReturnType<typeof getDb>;
 
