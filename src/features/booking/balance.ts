@@ -11,6 +11,7 @@ import {
   proposals,
   quoteRequests,
   tripSchedules,
+  trips,
 } from '../../server/db/schema';
 import { queueEmail } from '../../server/outbox';
 import type { ObjectStorage } from '../../server/storage';
@@ -69,6 +70,36 @@ export async function departureOf(
     return r?.d ?? null;
   }
   return null;
+}
+
+/**
+ * Judul dan tanggal berangkat untuk isi email. Open Trip: dari jadwal dan paketnya. Private Trip: tidak ada jadwal, jadi
+ * "Private Trip <tujuan>" dan tanggal mulai dari permintaannya. Kosong bila tidak diketahui.
+ */
+export async function tripLabelOf(
+  db: Executor,
+  booking: { scheduleId: string | null; proposalId: string | null },
+): Promise<{ paket: string; tanggal: string }> {
+  if (booking.scheduleId) {
+    const [info] = await db
+      .select({ title: trips.title, departure: tripSchedules.departureDate })
+      .from(tripSchedules)
+      .innerJoin(trips, eq(trips.id, tripSchedules.tripId))
+      .where(eq(tripSchedules.id, booking.scheduleId));
+    return { paket: info?.title ?? '', tanggal: info?.departure ?? '' };
+  }
+  if (booking.proposalId) {
+    const [req] = await db
+      .select({ destination: quoteRequests.destination, startDate: quoteRequests.startDate })
+      .from(proposals)
+      .innerJoin(quoteRequests, eq(quoteRequests.id, proposals.quoteRequestId))
+      .where(eq(proposals.id, booking.proposalId));
+    return {
+      paket: `Private Trip ${req?.destination ?? ''}`.trim(),
+      tanggal: req?.startDate ?? '',
+    };
+  }
+  return { paket: '', tanggal: '' };
 }
 
 /** Sudah dibayar (pembayaran lunas) dan sisa tagihan terhadap total booking. */

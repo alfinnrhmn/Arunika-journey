@@ -155,6 +155,14 @@ const CANCEL_RESULTS: Record<string, Flash> = {
     tone: 'ok',
     text: 'Pengajuan pembatalan ditolak. Reservasi tetap Confirmed dan pemesan diberi tahu lewat email.',
   },
+  'kirim-konfirmasi': {
+    tone: 'ok',
+    text: 'Email konfirmasi dengan angka pembayaran terbaru masuk antrean kirim ke alamat email pemesan yang tersimpan sekarang.',
+  },
+  'kirim-tagihan': {
+    tone: 'ok',
+    text: 'Email tagihan DP masuk antrean kirim ke alamat email pemesan yang tersimpan sekarang.',
+  },
 };
 const CANCEL_ERRORS: Record<string, Flash> = {
   'tidak-ditemukan': { tone: 'bad', text: 'Reservasi tidak ditemukan.' },
@@ -193,6 +201,10 @@ const CANCEL_ERRORS: Record<string, Flash> = {
   antrean: {
     tone: 'bad',
     text: 'Ada bukti pembayaran yang menunggu verifikasi. Putuskan di antrean Pembayaran dulu. Tidak ada yang diubah.',
+  },
+  'kirim-jeda': {
+    tone: 'bad',
+    text: 'Email yang sama baru saja diantrekan untuk reservasi ini. Tunggu 5 menit sebelum mengirim ulang.',
   },
 };
 export function cancelFlash(result: string | null, error: string | null): Flash | null {
@@ -264,6 +276,8 @@ export function eventLabel(action: string): string {
       return 'Data pemesan atau peserta diubah';
     case 'booking.moved':
       return 'Jadwal dipindah';
+    case 'booking.email_resent':
+      return 'Email dikirim ulang ke pemesan';
     case 'booking.cancelled':
       return 'Reservasi dibatalkan';
     case 'booking.cancel_requested':

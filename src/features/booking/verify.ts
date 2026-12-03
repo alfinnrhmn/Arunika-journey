@@ -3,17 +3,10 @@ import { formatRupiah, todayInJakarta } from '../../lib/format';
 import { writeAudit } from '../../server/audit';
 import type { getDb } from '../../server/db';
 import type { Executor } from '../../server/db/codes';
-import {
-  bookings,
-  payments,
-  proposals,
-  quoteRequests,
-  tripSchedules,
-  trips,
-} from '../../server/db/schema';
+import { bookings, payments } from '../../server/db/schema';
 import { queueEmail } from '../../server/outbox';
 import { holdSeats, releaseSeats } from '../schedules/quota';
-import { computeBalanceDueDate, departureOf } from './balance';
+import { computeBalanceDueDate, departureOf, tripLabelOf } from './balance';
 import { BookingError } from './errors';
 import { PRIVATE_DP_RETRY_HOURS } from './private-policy';
 import { getBookingSettings } from './settings';
@@ -119,25 +112,7 @@ export async function approvePaymentWithin(
 
     if (next === 'confirmed') {
       // Open Trip: judul dan tanggal dari jadwal. Private Trip: tidak ada jadwal; tujuan dan tanggal dari permintaan.
-      let paket = '';
-      let tanggal = '';
-      if (booking.scheduleId) {
-        const [info] = await tx
-          .select({ title: trips.title, departure: tripSchedules.departureDate })
-          .from(tripSchedules)
-          .innerJoin(trips, eq(trips.id, tripSchedules.tripId))
-          .where(eq(tripSchedules.id, booking.scheduleId));
-        paket = info?.title ?? '';
-        tanggal = info?.departure ?? '';
-      } else if (booking.proposalId) {
-        const [req] = await tx
-          .select({ destination: quoteRequests.destination, startDate: quoteRequests.startDate })
-          .from(proposals)
-          .innerJoin(quoteRequests, eq(quoteRequests.id, proposals.quoteRequestId))
-          .where(eq(proposals.id, booking.proposalId));
-        paket = `Private Trip ${req?.destination ?? ''}`.trim();
-        tanggal = req?.startDate ?? '';
-      }
+      const { paket, tanggal } = await tripLabelOf(tx, booking);
       await queueEmail(tx, {
         template: 'booking_confirmed',
         to: booking.contactEmail,
