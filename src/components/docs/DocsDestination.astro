@@ -1,7 +1,10 @@
 ---
 // Satu destinasi: panorama bernama besar, ringkasan + dua tombol, lalu deret dokumentasi bergaya majalah.
+// Panorama memakai foto utama destinasi dari dashboard bila ada; bila tidak, foto situs bawaan.
 import HFArrowButton from '../hf/HFArrowButton.astro';
 import { docsCaption, docsFilters, type Destination } from '../../content/documentation';
+import type { DestinationPhoto } from '../../features/destinations/queries';
+import { photoImg } from '../../lib/photo';
 import { bp } from '../about/photo';
 
 interface Props {
@@ -10,8 +13,13 @@ interface Props {
   total: number;
   /** Item yang lolos filter. */
   items: Destination['items'];
+  /** Foto utama dari dashboard (menggantikan panorama bawaan). */
+  photo?: DestinationPhoto | null;
 }
-const { dest, index, total, items } = Astro.props;
+const { dest, index, total, items, photo = null } = Astro.props;
+const pano = photo
+  ? { img: photoImg(photo.photo, '100vw'), alt: photo.alt || `Pemandangan ${dest.name}` }
+  : { img: bp(dest.pano.foto), alt: dest.pano.alt };
 const flip = index % 2 === 1;
 const no = `${String(index + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
 const kindLabel = { open: 'Open Trip', private: 'Private Trip' } as const;
@@ -20,13 +28,7 @@ const kindLabel = { open: 'Open Trip', private: 'Private Trip' } as const;
 <section class="dc-ds" id={dest.id} aria-labelledby={`${dest.id}-h`}>
   <div class="dc-pano" data-flip={flip ? 'yes' : 'no'}>
     <div class="dc-pano-in" data-motion="open">
-      <img
-        class="cover"
-        {...bp(dest.pano.foto)}
-        loading="lazy"
-        decoding="async"
-        alt={dest.pano.alt}
-      />
+      <img class="cover" {...pano.img} loading="lazy" decoding="async" alt={pano.alt} />
       <div class="dc-ov" aria-hidden="true"></div>
       <div class="dc-pl">
         <p class="dc-no">{no}</p>

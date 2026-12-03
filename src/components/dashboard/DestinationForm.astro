@@ -1,8 +1,11 @@
 ---
-// Form Destinasi (Tambah dan Ubah): nama, slug, wilayah, ringkasan, highlight (satu per baris), dan status.
-// Nilai berupa teks yang dikembalikan apa adanya saat galat; galat per kolom dari domain
-// (features/destinations/admin.ts) tampil di bawah kolomnya. Foto utama dan SEO dari frame belum ada.
+// Form Destinasi (Tambah dan Ubah): nama, slug, wilayah, ringkasan, highlight (satu per baris), foto utama dari
+// Pustaka Media, dan status. Nilai berupa teks yang dikembalikan apa adanya saat galat; galat per kolom dari domain
+// (features/destinations/admin.ts) tampil di bawah kolomnya. Pratinjau foto diperbarui dengan JavaScript bila ada.
+// SEO dari frame belum ada.
 import { LIMITS } from '../../features/destinations/admin';
+import type { MediaChoice } from '../../features/media';
+import { mediaUrl } from '../../lib/photo';
 
 interface Props {
   action: string;
@@ -12,6 +15,8 @@ interface Props {
     wilayah: string;
     ringkasan: string;
     highlight: string;
+    /** Id media foto utama, atau kosong. */
+    foto: string;
     status: string;
   };
   issues?: Record<string, string>;
@@ -21,9 +26,15 @@ interface Props {
   aksi?: string;
   /** Peringatan slug bila destinasi sudah terbit (mengubah slug memutus tautan lama). */
   slugWarning?: boolean;
+  /** Pilihan foto dari Pustaka Media. */
+  photos?: MediaChoice[];
 }
-const { action, values, issues = {}, submit, aksi, slugWarning = false } = Astro.props;
+const { action, values, issues = {}, submit, aksi, slugWarning = false, photos = [] } = Astro.props;
 const e = (k: string) => issues[k];
+const chosen = photos.find((m) => m.id === values.foto);
+const preview = chosen ? mediaUrl(chosen.thumbKey ?? chosen.key) : null;
+const photoLabel = (m: MediaChoice) =>
+  m.alt || m.key.replace(/^.*\//, '').replace(/\.[a-z0-9]+$/, '');
 ---
 
 <form class="j-form" method="post" action={action} data-once>
@@ -122,6 +133,57 @@ const e = (k: string) => issues[k];
     </div>
   </section>
 
+  <section class="d-pn" aria-labelledby="h-foto">
+    <header>
+      <h2 id="h-foto">Foto utama</h2>
+    </header>
+    <div class="j-sec">
+      <div class="d-fd wide">
+        <label for="foto">Foto dari Pustaka Media</label>
+        <div class="t-pick-row">
+          <span class="t-thumb" data-size="lg" aria-hidden="true">
+            <img src={preview ?? undefined} alt="" hidden={!preview} loading="lazy" />
+          </span>
+          <select
+            class="d-in"
+            id="foto"
+            name="foto"
+            data-thumb-pick
+            aria-invalid={e('foto') ? 'true' : undefined}
+          >
+            <option value="">Tanpa foto</option>
+            {values.foto && !chosen && (
+              <option value={values.foto} selected>
+                Foto tersimpan
+              </option>
+            )}
+            {photos.map((m) => (
+              <option
+                value={m.id}
+                selected={m.id === values.foto}
+                data-src={mediaUrl(m.thumbKey ?? m.key)}
+              >
+                {photoLabel(m)}
+              </option>
+            ))}
+          </select>
+        </div>
+        {e('foto') ? (
+          <span class="j-err">{e('foto')}</span>
+        ) : (
+          <span class="d-help">
+            Tampil sebagai panorama destinasi di halaman Dokumentasi, dan sebagai foto paket yang
+            belum punya galeri. Unggah foto baru lewat{' '}
+            <a class="ac" href="/dashboard/media">
+              Pustaka Media
+            </a>
+            .
+          </span>
+        )}
+      </div>
+    </div>
+  </section>
+
   <section class="d-pn" aria-labelledby="h-status">
     <header>
       <h2 id="h-status">Status</h2>
@@ -163,3 +225,16 @@ const e = (k: string) => issues[k];
     </a>
   </div>
 </form>
+
+<script>
+  // Pratinjau foto di samping pilihan foto utama.
+  for (const select of document.querySelectorAll<HTMLSelectElement>('select[data-thumb-pick]')) {
+    select.addEventListener('change', () => {
+      const img = select.parentElement?.querySelector<HTMLImageElement>('.t-thumb img');
+      if (!img) return;
+      const src = select.selectedOptions[0]?.dataset.src;
+      if (src) img.src = src;
+      img.hidden = !src;
+    });
+  }
+</script>

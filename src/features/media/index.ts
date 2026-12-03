@@ -1,4 +1,16 @@
-import { and, asc, count, desc, eq, ilike, isNull, notInArray, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { writeAudit } from '../../server/audit';
 import type { getDb } from '../../server/db';
 import type { Executor } from '../../server/db/codes';
@@ -180,6 +192,17 @@ export async function mediaChoices(db: Executor, limit = 300) {
 }
 
 export type MediaChoice = Awaited<ReturnType<typeof mediaChoices>>[number];
+
+/** Id dari `ids` yang merupakan foto situs yang masih ada (bukan bukti bayar, belum dihapus). */
+export async function siteMediaIds(db: Executor, ids: string[]): Promise<Set<string>> {
+  const wanted = [...new Set(ids)];
+  if (wanted.length === 0) return new Set();
+  const rows = await db
+    .select({ id: media.id })
+    .from(media)
+    .where(and(inArray(media.id, wanted), siteMedia));
+  return new Set(rows.map((r) => r.id));
+}
 
 /** Mengunggah satu foto ke wadah media lalu mencatatnya. */
 export async function uploadMedia(
