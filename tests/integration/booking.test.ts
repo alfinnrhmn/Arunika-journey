@@ -122,6 +122,9 @@ const memoryStorage = (): ObjectStorage & { files: Map<string, Buffer> } => {
       if (!f) throw new Error('tidak ada');
       return f;
     },
+    async delete(key) {
+      files.delete(key);
+    },
   };
 };
 const PNG = Buffer.concat([

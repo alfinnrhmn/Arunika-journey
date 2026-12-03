@@ -12,8 +12,16 @@ export const photo = (file: string) => `https://doop.folkastudio.com/a/${file}`;
 export const foto = (nama: string) => `/foto/${nama}.webp`;
 
 /**
- * URL foto dari kunci penyimpanan (storage key) di tabel `media`. Kunci berawalan `foto/` menunjuk berkas
- * di public (mis. `foto/kawah-ijen.webp` menjadi `/foto/kawah-ijen.webp`); selain itu dianggap foto
- * stok lama dan dipetakan lewat `photo()`. Nanti diganti URL penyimpanan objek milik klien.
+ * URL foto dari kunci penyimpanan (storage key) di tabel `media`:
+ *  - `media/...`: unggahan Pustaka Media. Dari bucket publik bila `PUBLIC_MEDIA_BASE` terisi (R2 dengan domain
+ *    publik), selain itu lewat rute /media/... yang membaca wadah media (disk lokal atau R2).
+ *  - `foto/...`: berkas di public (mis. `foto/kawah-ijen.webp` menjadi `/foto/kawah-ijen.webp`).
+ *  - lainnya: foto stok lama, dipetakan lewat `photo()`.
  */
-export const mediaUrl = (key: string) => (key.startsWith('foto/') ? `/${key}` : photo(key));
+export const mediaUrl = (key: string) => {
+  if (key.startsWith('media/')) {
+    const base = process.env.PUBLIC_MEDIA_BASE?.trim().replace(/\/+$/, '');
+    return base ? `${base}/${key}` : `/${key}`;
+  }
+  return key.startsWith('foto/') ? `/${key}` : photo(key);
+};

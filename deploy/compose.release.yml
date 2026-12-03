@@ -34,6 +34,17 @@ services:
       EMAIL_TRANSPORT: ${EMAIL_TRANSPORT:-dummy}
       EMAIL_API_KEY: ${EMAIL_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
+      # Penyimpanan berkas: local = volume uploads di bawah; r2 = Cloudflare R2 (lihat .env.release.example).
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET_PRIVATE: ${R2_BUCKET_PRIVATE:-}
+      R2_BUCKET_MEDIA: ${R2_BUCKET_MEDIA:-}
+      PUBLIC_MEDIA_BASE: ${PUBLIC_MEDIA_BASE:-}
+    volumes:
+      # Bukti bayar dan foto Pustaka Media (driver local). Ikut backup.sh.
+      - uploads:/app/uploads
     healthcheck:
       test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:4321/readyz']
       interval: 10s
@@ -60,6 +71,7 @@ services:
       - caddy_config:/config
 
 volumes:
+  uploads:
   postgres_data:
   caddy_data:
   caddy_config:

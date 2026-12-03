@@ -36,7 +36,10 @@ services:
       PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:4321}
     ports:
       - '127.0.0.1:4321:4321'
+    volumes:
+      - app_uploads:/app/uploads
 
 volumes:
+  app_uploads:
   postgres_data:
     name: arunika_postgres_data
