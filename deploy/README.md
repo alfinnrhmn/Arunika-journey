@@ -22,6 +22,32 @@ deploy/scripts/install.sh
 
 `install.sh` menolak rahasia kosong, berisi nilai contoh, atau terlalu pendek; lalu membangun image, menjalankan stack (migrasi berjalan saat aplikasi start), dan menjalankan smoke test.
 
+Lalu buat akun Owner pertama (sandi diketik dua kali, tidak tampil di layar atau log) dan aktifkan 2FA saat masuk pertama kali:
+
+```sh
+deploy/scripts/ops.sh create-user --email owner@domain-anda.id --name "Nama Lengkap" --role owner
+```
+
+## Skrip operasional
+
+Skrip dijalankan di dalam container aplikasi lewat `deploy/scripts/ops.sh <nama> [argumen]`. Image produksi tidak berisi kode sumber maupun alat pengembangan; skrip ini dibundel menjadi JavaScript (`dist/ops/`) saat image dibangun.
+
+| Nama | Kegunaan |
+|---|---|
+| `create-user --email .. --name .. --role owner|admin_ops` | Membuat akun staf (Owner pertama, atau bila UI undangan tidak bisa dipakai) |
+| `reset-link --email ..` | Tautan atur ulang sandi sekali pakai bila email tidak terkirim |
+| `reset-2fa --email ..` | Mereset 2FA staf yang kehilangan aplikasi autentikator |
+| `housekeeping` | Melepas hold kedaluwarsa, menyapu pelunasan, proposal, waitlist, lalu mengirim antrean email |
+| `send-outbox` | Mengirim antrean email saja |
+| `media-thumbs` | Melengkapi versi kecil/besar foto sekaligus (biasanya otomatis bertahap) |
+
+Housekeeping juga berjalan oportunistik saat ada pengunjung; jadwalkan lewat cron agar tetap berjalan saat sepi:
+
+```sh
+# crontab -e (pengguna yang bisa menjalankan docker)
+*/15 * * * * cd /path/ke/Arunika-journey && deploy/scripts/ops.sh housekeeping >> /var/log/arunika-housekeeping.log 2>&1
+```
+
 ## Upgrade
 
 ```sh
@@ -40,7 +66,7 @@ deploy/scripts/restore.sh deploy/backups/<stempel> # hanya ke database KOSONG, v
 
 - Jadwalkan `backup.sh` harian (cron) dan salin folder backup ke luar server. Backup berisi data pribadi pelanggan: simpan terenkripsi, akses terbatas.
 - Uji restore ke server kosong setiap kuartal.
-- Media (foto) akan disimpan di object storage (R2/MinIO) sehingga tidak ikut backup ini; atur versioning di storage-nya.
+- Dengan `STORAGE_DRIVER=local`, berkas unggahan (bukti bayar, Pustaka Media) ikut backup sebagai `uploads.tar.gz`. Dengan `STORAGE_DRIVER=r2` berkas ada di R2 dan tidak ikut backup ini; aktifkan versioning atau salinan di sisi R2.
 
 ## Rollback
 
