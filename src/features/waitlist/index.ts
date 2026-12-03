@@ -183,3 +183,68 @@ export async function waitingCounts(db: Executor): Promise<Map<string, number>> 
     .groupBy(scheduleWaitlist.tripId);
   return new Map(rows.map((r) => [r.tripId, r.n]));
 }
+
+export interface WaitlistEntry {
+  id: string;
+  email: string;
+  createdAt: Date;
+  notifiedAt: Date | null;
+}
+
+/** Pendaftar satu paket untuk staf (menunggu dulu, lalu urut waktu daftar). Email hanya tampil di dashboard. */
+export async function listWaitlist(
+  db: Executor,
+  tripId: string,
+  limit = 200,
+): Promise<{ items: WaitlistEntry[]; total: number; waiting: number }> {
+  const [items, [totals]] = await Promise.all([
+    db
+      .select({
+        id: scheduleWaitlist.id,
+        email: scheduleWaitlist.email,
+        createdAt: scheduleWaitlist.createdAt,
+        notifiedAt: scheduleWaitlist.notifiedAt,
+      })
+      .from(scheduleWaitlist)
+      .where(eq(scheduleWaitlist.tripId, tripId))
+      .orderBy(
+        sql`${scheduleWaitlist.notifiedAt} is not null`,
+        asc(scheduleWaitlist.createdAt),
+        asc(scheduleWaitlist.id),
+      )
+      .limit(limit),
+    db
+      .select({
+        total: count(),
+        waiting: sql<number>`count(*) filter (where ${scheduleWaitlist.notifiedAt} is null)::int`,
+      })
+      .from(scheduleWaitlist)
+      .where(eq(scheduleWaitlist.tripId, tripId)),
+  ]);
+  return { items, total: totals?.total ?? 0, waiting: Number(totals?.waiting ?? 0) };
+}
+
+/**
+ * Staf menghapus satu pendaftar (mis. pelanggan minta berhenti diberi tahu lewat WhatsApp/email). Hanya baris milik
+ * paket itu; audit tanpa email. Mengembalikan false bila baris sudah tidak ada.
+ */
+export async function removeWaitlistEntry(
+  db: Db,
+  input: { tripId: string; entryId: string; actorId: string },
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [gone] = await tx
+      .delete(scheduleWaitlist)
+      .where(and(eq(scheduleWaitlist.id, input.entryId), eq(scheduleWaitlist.tripId, input.tripId)))
+      .returning({ notifiedAt: scheduleWaitlist.notifiedAt });
+    if (!gone) return false;
+    await writeAudit(tx, {
+      actorId: input.actorId,
+      action: 'waitlist.removed',
+      entity: 'trip',
+      entityId: input.tripId,
+      before: { notified: gone.notifiedAt !== null },
+    });
+    return true;
+  });
+}

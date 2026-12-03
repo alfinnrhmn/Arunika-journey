@@ -44,6 +44,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'booking.email_resent': 'Mengirim ulang email ke pemesan',
   'booking.party_changed': 'Mengubah jumlah peserta',
   'waitlist.joined': 'Pelanggan mendaftar Beri tahu saya',
+  'waitlist.removed': 'Menghapus pendaftar Beri tahu saya',
   'booking.cancelled': 'Membatalkan reservasi',
   'booking.cancel_requested': 'Pelanggan mengajukan pembatalan',
   'booking.cancel_request_declined': 'Menolak pengajuan pembatalan',
