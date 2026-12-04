@@ -1,0 +1,45 @@
+---
+// Widget Cloudflare Turnstile di dalam <form>. Tidak merender apa pun bila Turnstile mati (kunci belum diisi, lihat
+// src/server/turnstile.ts). Widget menambahkan input tersembunyi `cf-turnstile-response` ke form; servernya yang
+// memverifikasi. Bahasa Indonesia, mode "managed" (sering lolos tanpa interaksi).
+import { turnstileSiteKey, type TurnstileAction } from '../server/turnstile';
+
+interface Props {
+  action: TurnstileAction;
+  class?: string;
+}
+const { action, class: cls } = Astro.props;
+const siteKey = turnstileSiteKey();
+---
+
+{siteKey && (
+  <div
+    class:list={['cf-turnstile', 'ts-box', cls]}
+    data-sitekey={siteKey}
+    data-action={action}
+    data-language="id"
+    data-theme="light"
+    data-size="flexible"
+  />
+)}
+
+<script>
+  // Dibundel sekali per halaman walau komponen dipakai beberapa kali; api.js hanya dimuat bila ada widget.
+  if (
+    document.querySelector('.cf-turnstile') &&
+    !document.querySelector('script[data-turnstile]')
+  ) {
+    const s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+    s.async = true;
+    s.dataset.turnstile = '';
+    document.head.append(s);
+  }
+</script>
+
+<style>
+  .ts-box {
+    margin: 16px 0;
+    min-height: 65px;
+  }
+</style>

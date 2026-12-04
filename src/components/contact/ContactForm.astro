@@ -5,6 +5,7 @@
  * ke petunjuk dan galat, `autocomplete`, teks 16px agar iOS tidak memperbesar, kolom galat per bidang.
  */
 import { contactForm as f } from '../../content/about';
+import Turnstile from '../Turnstile.astro';
 
 interface Props {
   action?: string;
@@ -161,6 +162,7 @@ const topik = values.topik ?? f.topics[0];
     <input id="ct-web" name="website" type="text" tabindex="-1" autocomplete="off" />
   </div>
 
+  <Turnstile action="kontak" />
   <div class="ct-foot">
     <p class="ct-fine">{f.note}</p>
     <button class="ct-submit" type="submit">

@@ -14,6 +14,7 @@ import { isContactError, parseContactInput, submitContactMessage } from '../feat
 import { isSameOriginRequest } from '../server/auth/origin';
 import { getDb } from '../server/db';
 import { clientIp, rateLimit } from '../server/rate-limit';
+import { turnstileFormError } from '../server/turnstile';
 
 type Field = 'topik' | 'nama' | 'email' | 'whatsapp' | 'kode' | 'pesan';
 const FIELDS: Field[] = ['topik', 'nama', 'email', 'whatsapp', 'kode', 'pesan'];
@@ -57,9 +58,13 @@ if (Astro.request.method === 'POST') {
     // Bot: dijawab seperti berhasil, tanpa menyimpan apa pun.
     return Astro.redirect('/contact?terkirim=1#pesan', 303);
   }
+  let botCheck: string | null = null;
   if (!rateLimit(`contact:${ip}`, 10, 15 * 60_000).allowed) {
     Astro.response.status = 429;
     formError = contactPanel.tooMany;
+  } else if ((botCheck = await turnstileFormError(form, 'kontak', ip))) {
+    Astro.response.status = 422;
+    formError = botCheck;
   } else {
     try {
       const input = parseContactInput(raw);

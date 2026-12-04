@@ -9,8 +9,11 @@ import Dashboard from '../../layouts/Dashboard.astro';
 import { requestPasswordReset, RESET_MINUTES } from '../../features/staff/recovery';
 import { getDb } from '../../server/db';
 import { rateLimit } from '../../server/rate-limit';
+import { turnstileFormError } from '../../server/turnstile';
+import Turnstile from '../../components/Turnstile.astro';
 
 let view: 'form' | 'sent' | 'limited' | 'invalid' = 'form';
+let botError: string | null = null;
 
 if (Astro.request.method === 'POST') {
   let form: FormData | null = null;
@@ -35,6 +38,11 @@ if (Astro.request.method === 'POST') {
   } else if (!email || !email.includes('@')) {
     view = 'invalid';
     Astro.response.status = 422;
+  } else if (
+    (botError = await turnstileFormError(form, 'lupa-sandi', Astro.clientAddress ?? 'unknown'))
+  ) {
+    view = 'invalid';
+    Astro.response.status = 422;
   } else {
     await requestPasswordReset(getDb(), { email });
     view = 'sent';
@@ -57,7 +65,7 @@ if (Astro.request.method === 'POST') {
           {view === 'invalid' && (
             <div class="m-err" role="alert" id="galat-lupa">
               <Icon name="alert" size={16} />
-              <span>Isi alamat email yang benar.</span>
+              <span>{botError ?? 'Isi alamat email yang benar.'}</span>
             </div>
           )}
           <div class="m-f">
@@ -76,6 +84,7 @@ if (Astro.request.method === 'POST') {
               aria-describedby={view === 'invalid' ? 'galat-lupa' : undefined}
             />
           </div>
+          <Turnstile action="lupa-sandi" />
           <button class="d-bt" data-tone="primary" data-size="md" type="submit">
             Kirim tautan
           </button>

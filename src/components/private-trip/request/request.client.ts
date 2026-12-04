@@ -417,6 +417,9 @@ function init(): void {
       telepon: value('pr-telepon'),
       sumber: value('pr-sumber'),
       website: page.querySelector<HTMLInputElement>('input[name="website"]')?.value ?? '',
+      // Token Turnstile (kosong bila Turnstile mati); diverifikasi server, sekali pakai.
+      turnstile:
+        page.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]')?.value ?? '',
     };
   }
 
@@ -500,6 +503,8 @@ function init(): void {
         location.assign(data.redirect!);
         return;
       }
+      // Token Turnstile hanya berlaku sekali: setelah ditolak, minta token baru untuk percobaan berikutnya.
+      (window as { turnstile?: { reset: () => void } }).turnstile?.reset();
       if (res.status === 422 && data.issues) showServerIssues(data.issues);
       else setError(data.message ?? t.failed);
     } catch {
