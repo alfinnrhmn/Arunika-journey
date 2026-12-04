@@ -38,6 +38,7 @@ export type StaffErrorCode =
   | 'invalid_state'
   | 'self'
   | 'owner_protected'
+  | 'forbidden'
   | 'invite_invalid';
 
 export class StaffError extends Error {
