@@ -45,6 +45,8 @@ export const ACTION_LABEL: Record<string, string> = {
   'booking.party_changed': 'Mengubah jumlah peserta',
   'waitlist.joined': 'Pelanggan mendaftar Beri tahu saya',
   'waitlist.removed': 'Menghapus pendaftar Beri tahu saya',
+  'waitlist.unsubscribed': 'Pelanggan berhenti dari Beri tahu saya',
+  'waitlist.exported': 'Mengekspor pendaftar Beri tahu saya',
   'media.uploaded': 'Mengunggah foto',
   'media.updated': 'Mengubah teks foto',
   'media.deleted': 'Menghapus foto',

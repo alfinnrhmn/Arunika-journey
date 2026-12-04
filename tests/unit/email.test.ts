@@ -48,6 +48,7 @@ describe('renderEmail', () => {
     waitlist_schedule_open: {
       paket: 'Bromo Sunrise',
       link: '/trips/bromo-sunrise#pesan',
+      unsubscribe: '/beri-tahu/berhenti?t=abc.def',
     },
     booking_party_changed: {
       kode_booking: 'ARJ-2611-0003',
@@ -183,6 +184,23 @@ describe('renderEmail', () => {
     expect(access.html).not.toContain('<script>');
     expect(access.html).not.toContain('<b>Calon</b>');
     expect(access.text).toContain('https://arunika.example/dashboard/pengguna');
+  });
+
+  it('pemberitahuan waitlist: tautan berhenti di kaki email; tanpa tautan atau tautan luar, kaki dilewati', () => {
+    const r = renderEmail('waitlist_schedule_open', samples.waitlist_schedule_open!, SITE)!;
+    expect(r.text).toContain(
+      `Berhenti dan hapus email saya dari daftar: ${SITE}/beri-tahu/berhenti?t=abc.def`,
+    );
+    expect(r.html).toContain(`href="${SITE}/beri-tahu/berhenti?t=abc.def"`);
+    for (const unsubscribe of [undefined, 'https://jahat.example/x']) {
+      const bare = renderEmail(
+        'waitlist_schedule_open',
+        { paket: 'Bromo', link: '/trips/b', unsubscribe },
+        SITE,
+      )!;
+      expect(bare.text).not.toContain('Berhenti');
+      expect(bare.html).not.toContain('jahat.example');
+    }
   });
 
   it('template tidak dikenal menghasilkan null (termasuk nama bawaan objek)', () => {

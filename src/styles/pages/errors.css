@@ -1,4 +1,4 @@
-/* Halaman 404 dan 500 (komponen src/components/errors/**). Diport dari frame Doop "404: Halaman tidak ditemukan"
+/* Halaman 404 dan 500 (komponen src/components/errors/**), juga halaman pesan sederhana /beri-tahu/berhenti (.er-stop). Diport dari frame Doop "404: Halaman tidak ditemukan"
    dan "500: Gangguan sementara" (Red Dot style, desktop/tablet/mobile). Kelas er-*. Desktop (>= 1280) mengikuti
    frame 1440; < 1280 tablet; < 768 mobile. Tanpa ketergantungan pada data apa pun. */
 
@@ -189,7 +189,8 @@
   font-size: 15px;
   line-height: 24px;
 }
-.er-500 .er-act {
+.er-500 .er-act,
+.er-stop .er-act {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -391,7 +392,8 @@
     margin-top: 32px;
     padding: 22px;
   }
-  .er-500 .er-act {
+  .er-500 .er-act,
+  .er-stop .er-act {
     margin-top: 32px;
   }
   .er-steps {
