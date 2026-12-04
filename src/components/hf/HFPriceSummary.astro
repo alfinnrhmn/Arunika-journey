@@ -9,7 +9,7 @@ interface Props {
   heading?: string;
   /** Teks baris biaya tambahan; bawaan "Tidak ada". */
   extraLabel?: string;
-  /** Catatan di bawah sisa pelunasan (jadwal pelunasan belum ditentukan klien). */
+  /** Catatan di bawah sisa pelunasan; bawaan tanpa angka hari karena batasnya dari Pengaturan (H-7 bawaan). */
   balanceNote?: string;
   /** `peserta` (bawaan): "Rp x × n peserta" per jenis peserta. `label`: tampilkan label baris apa adanya (rincian proposal Private Trip). */
   lineMode?: 'peserta' | 'label';
@@ -18,7 +18,7 @@ const {
   price,
   heading = 'Rincian harga',
   extraLabel = 'Tidak ada',
-  balanceNote = 'dilunasi sesuai jadwal pelunasan [diisi klien].',
+  balanceNote = 'dilunasi sebelum berangkat; batas pelunasan tertera di halaman booking setelah DP diverifikasi.',
   lineMode = 'peserta',
 } = Astro.props;
 ---

@@ -4,9 +4,10 @@
  * `refundPercent` persen dari yang SUDAH DIBAYAR. Bila beberapa tingkat cocok, yang paling spesifik
  * (`fromDays` terbesar) dipakai; tanpa tingkat yang cocok, refund 0%.
  *
- * Angka bawaan di bawah: tingkat 30 hari atau lebih = 100% sudah DIPUTUSKAN pemilik (2026-12-03); tingkat lain masih
- * USULAN sampai klien menetapkan. Kebijakan yang tersimpan di tabel `cancellation_policies` (versi tertinggi, atau yang
- * tercatat di booking) selalu didahulukan.
+ * Angka bawaan di bawah ditetapkan pemilik: 30 hari atau lebih = 100% (2026-12-03), tingkat lain bawaan umum
+ * (2026-12-04), dan dipakai juga oleh teks Kebijakan Pembatalan dan Refund. Kebijakan yang tersimpan di tabel
+ * `cancellation_policies` (versi tertinggi, atau yang tercatat di booking) selalu didahulukan; bila Owner mengubahnya
+ * di Pengaturan, teks legal ikut diperbarui.
  */
 export interface CancelTier {
   fromDays: number;

@@ -90,7 +90,7 @@ export interface ProposalContent {
   priceBasis: string | null;
   /** Catatan tim untuk pelanggan (tampil di bagian atas proposal); kosong bila tidak ada. */
   customerNote?: string;
-  /** Catatan jadwal pelunasan dari tim; kosong = tampil "[dikonfirmasi klien]". */
+  /** Catatan jadwal pelunasan dari tim; kosong = tampil bawaan (transfer bank, paling lambat H-7 sebelum mulai). */
   settlementNote?: string;
 }
 

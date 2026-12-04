@@ -39,12 +39,15 @@ export const durations: Option[] = [
   { value: '6', label: '6 hari atau lebih' },
 ];
 
-/** Kisaran anggaran: rentang rupiah dan dasar hitungnya masih ditentukan klien. */
+/**
+ * Kisaran anggaran per orang (bawaan umum, pemilik 2026-12-04; rentang dapat disesuaikan). Nilai `kisaran-n` tetap
+ * supaya permintaan lama tetap terbaca; hanya labelnya yang berubah.
+ */
 export const budgets: Option[] = [
   { value: 'belum-tahu', label: 'Belum tahu' },
-  { value: 'kisaran-1', label: 'Kisaran 1 [ditentukan klien]' },
-  { value: 'kisaran-2', label: 'Kisaran 2 [ditentukan klien]' },
-  { value: 'kisaran-3', label: 'Kisaran 3 [ditentukan klien]' },
+  { value: 'kisaran-1', label: 'Di bawah Rp 2 juta / orang' },
+  { value: 'kisaran-2', label: 'Rp 2–5 juta / orang' },
+  { value: 'kisaran-3', label: 'Di atas Rp 5 juta / orang' },
 ];
 
 export const sources: Option[] = [
@@ -120,7 +123,7 @@ export const step1 = {
   budget: {
     q: 'Berapa kisaran anggaran Anda?',
     placeholder: 'Silakan pilih',
-    hint: 'Dalam rupiah (IDR), sebagai panduan untuk tim, bukan harga. Harga final datang lewat proposal. Basis hitung (per orang atau per rombongan): [dikonfirmasi klien].',
+    hint: 'Dalam rupiah (IDR), sebagai panduan untuk tim, bukan harga. Harga final datang lewat proposal. Kisaran dihitung per orang.',
   },
   story: {
     q: 'Ceritakan perjalanan yang Anda bayangkan',

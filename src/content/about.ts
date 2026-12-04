@@ -171,7 +171,7 @@ export const aboutLegal = {
     {
       icon: 'file',
       title: 'Kebijakan batal dan refund',
-      text: 'Tertulis jelas sebelum DP dibayar. Persentase refund: [diisi klien].',
+      text: 'Tertulis jelas sebelum DP dibayar: refund 100% bila batal H-30 atau lebih awal, lalu bertahap.',
     },
     {
       icon: 'pin',
@@ -222,7 +222,7 @@ export const aboutFaq = {
     },
     {
       q: 'Bagaimana jika trip dibatalkan atau saya perlu mengubah jadwal?',
-      a: 'Kebijakan batal dan refund tertulis di halaman trip sebelum Anda membayar DP. Ketentuan dan persentase: [diisi klien].',
+      a: 'Kebijakan batal dan refund tertulis di halaman trip sebelum Anda membayar DP: 100% bila batal H-30 atau lebih awal, 50% pada H-29 sampai H-14, 25% pada H-13 sampai H-7, dan tidak ada pengembalian sejak H-6.',
     },
     {
       q: 'Siapa yang akan mendampingi saya selama perjalanan?',

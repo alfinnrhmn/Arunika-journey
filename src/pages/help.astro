@@ -142,7 +142,8 @@ const num = (n: number) => String(n).padStart(2, '0');
           </h2>
           <p class="lead">
             Anda membayar DP lebih dulu untuk mengunci kursi, lalu melunasi sisanya sebelum
-            berangkat. Semua angka di bawah adalah contoh dan akan ditentukan klien.
+            berangkat. Angka pasti untuk pesanan Anda tertera di ringkasan pesanan dan halaman
+            booking.
           </p>
           <dl class="hp-rows">
             {paymentRows.map((r) => (
@@ -167,8 +168,8 @@ const num = (n: number) => String(n).padStart(2, '0');
             Jika rencana <i>berubah</i>
           </h2>
           <p class="lead">
-            Kami ingin aturannya jelas sejak awal. Persentase dan batas waktu di bawah masih contoh
-            dan ditentukan klien.
+            Kami ingin aturannya jelas sejak awal. Refund dihitung dari yang sudah Anda bayar,
+            menurut jarak hari dari tanggal berangkat.
           </p>
           <div class="hp-tb">
             <table>
