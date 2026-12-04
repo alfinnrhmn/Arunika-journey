@@ -1,6 +1,6 @@
 // Dimensi asli foto di public/foto (lebar, tinggi), dibaca dengan sharp. Dipakai agar setiap <img> Journal
 // memberi width/height berrasio asli dan tata letak tidak melompat saat gambar dimuat. Hanya nama dan angka.
-import { foto } from '../../lib/photo';
+import { foto, mediaUrl } from '../../lib/photo';
 
 const DIM: Record<string, [number, number]> = {
   'anak-muda-jogja': [1264, 848],
@@ -67,8 +67,17 @@ const DIM: Record<string, [number, number]> = {
   'wonosobo-keluarga-teh': [1264, 848],
 };
 
-/** Atribut src/width/height untuk foto situs. Foto yang tidak dikenal memakai rasio 3:2. */
-export function jfoto(nama: string): { src: string; width: number; height: number } {
-  const [width, height] = DIM[nama] ?? [1264, 848];
-  return { src: foto(nama), width, height };
+/**
+ * Atribut src/width/height untuk foto Jurnal. `ref` = kunci penyimpanan (`foto/<nama>.webp` atau `media/...`) atau nama
+ * foto bawaan. Ukuran diambil dari `size` (Pustaka Media) bila ada, lalu dari daftar foto bawaan, lalu rasio 3:2.
+ */
+export function jfoto(
+  ref: string,
+  size?: { width?: number; height?: number },
+): { src: string; width: number; height: number } {
+  const isKey = ref.includes('/');
+  const nama = isKey ? (/^foto\/(.+)\.webp$/.exec(ref)?.[1] ?? '') : ref;
+  const [width, height]: [number, number] =
+    size?.width && size.height ? [size.width, size.height] : (DIM[nama] ?? [1264, 848]);
+  return { src: isKey ? mediaUrl(ref) : foto(nama), width, height };
 }

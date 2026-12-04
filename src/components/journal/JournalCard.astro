@@ -19,7 +19,7 @@ const { story, ratio = 'portrait', ratioSmall = ratio } = Astro.props;
       <div class="jn-zoom">
         <img
           class="cover"
-          {...jfoto(story.cover.foto)}
+          {...jfoto(story.cover.foto, story.cover)}
           alt={story.cover.alt}
           loading="lazy"
           decoding="async"

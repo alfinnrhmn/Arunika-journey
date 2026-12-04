@@ -5,12 +5,19 @@
  * Aman diulang: trip yang slug-nya sudah ada dilewati. Menolak berjalan di produksi atau pada
  * database yang bukan lokal. Harga sudah termasuk PPN.
  */
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
+import type { Block } from '../src/content/journal';
+import { parseBody, storedBody } from '../src/features/journal/body';
+import { JOURNAL_SAMPLES } from './journal-samples';
 import { closeDb, getDb } from '../src/server/db';
 import {
   destinations,
   media,
+  posts,
+  postTopics,
+  postTrips,
   settings,
+  topics,
   tripFaqs,
   tripInclusions,
   tripItineraryDays,
@@ -327,6 +334,104 @@ async function ensureMedia(keys: string[]) {
   return new Map(rows.map((r) => [r.key, r.id]));
 }
 
+/** Nama foto bawaan -> kunci penyimpanan; kunci yang sudah lengkap dibiarkan. */
+const fotoKey = (ref: string) => (ref.includes('/') ? ref : `foto/${ref}.webp`);
+
+function sampleBlocks(body: Block[] | string): Block[] {
+  if (typeof body === 'string') {
+    const parsed = parseBody(body);
+    if (parsed.errors.length) throw new Error(`Isi cerita contoh tidak valid: ${parsed.errors[0]}`);
+    return parsed.blocks;
+  }
+  return body.map((b) =>
+    b.type === 'image'
+      ? { ...b, foto: fotoKey(b.foto) }
+      : b.type === 'gallery'
+        ? { ...b, images: b.images.map((i) => ({ ...i, foto: fotoKey(i.foto) })) }
+        : b,
+  );
+}
+
+/** Cerita Jurnal contoh (fiktif). Aman diulang: slug yang sudah ada dilewati. Butuh topik dari migrasi 0015. */
+async function seedJournal(): Promise<string> {
+  const topicRows = await db.select({ id: topics.id, slug: topics.slug }).from(topics);
+  const topicId = new Map(topicRows.map((t) => [t.slug, t.id]));
+  const destRows = await db
+    .select({ id: destinations.id, slug: destinations.slug })
+    .from(destinations)
+    .where(isNull(destinations.deletedAt));
+  const destId = new Map(destRows.map((d) => [d.slug, d.id]));
+  const tripRows = await db.select({ id: trips.id, slug: trips.slug }).from(trips);
+  const tripId = new Map(tripRows.map((t) => [t.slug, t.id]));
+  const existing = new Set(
+    (
+      await db
+        .select({ slug: posts.slug })
+        .from(posts)
+        .where(
+          inArray(
+            posts.slug,
+            JOURNAL_SAMPLES.map((s) => s.slug),
+          ),
+        )
+    ).map((r) => r.slug),
+  );
+  let added = 0;
+  for (const s of JOURNAL_SAMPLES) {
+    if (existing.has(s.slug)) continue;
+    const blocks = sampleBlocks(s.body);
+    const cover = fotoKey(s.cover.foto);
+    const imageKeys = blocks.flatMap((b) =>
+      b.type === 'image' ? [b.foto] : b.type === 'gallery' ? b.images.map((i) => i.foto) : [],
+    );
+    const ids = await ensureMedia([cover, ...imageKeys]);
+    // Teks alternatif sampul diambil dari Pustaka Media; isi bila masih kosong.
+    await db
+      .update(media)
+      .set({ alt: s.cover.alt })
+      .where(and(eq(media.storageKey, cover), isNull(media.alt)));
+    const topicIds = s.topics.map((slug) => {
+      const id = topicId.get(slug);
+      if (!id) throw new Error(`Topik ${slug} belum ada. Jalankan npm run db:migrate.`);
+      return id;
+    });
+    const published = new Date(`${s.publishedAt}T08:00:00+07:00`);
+    const [row] = await db
+      .insert(posts)
+      .values({
+        slug: s.slug,
+        title: s.title,
+        titleEm: s.titleEm ?? null,
+        excerpt: s.excerpt,
+        body: storedBody(blocks),
+        coverMediaId: ids.get(cover) ?? null,
+        coverCaption: s.cover.caption ?? null,
+        authorName: s.author,
+        topicId: topicIds[0] ?? null,
+        destinationId: s.destinasi === 'umum' ? null : (destId.get(s.destinasi) ?? null),
+        note: s.note ?? null,
+        featured: !!s.featured,
+        status: 'published',
+        publishedAt: published,
+        createdAt: published,
+        updatedAt: published,
+      })
+      .returning({ id: posts.id });
+    const postId = row!.id;
+    await db
+      .insert(postTopics)
+      .values(topicIds.map((t, position) => ({ postId, topicId: t, position })));
+    const tripIds = (s.tripSlugs ?? []).flatMap((slug) => tripId.get(slug) ?? []);
+    if (tripIds.length) {
+      await db
+        .insert(postTrips)
+        .values(tripIds.map((t, position) => ({ postId, tripId: t, position })));
+    }
+    added++;
+  }
+  return `Jurnal: ${added} cerita contoh baru, ${JOURNAL_SAMPLES.length - added} sudah ada (dilewati).`;
+}
+
 try {
   // Pengaturan awal (PRD 6.6 dan 7): DP, durasi hold, maks peserta per booking.
   await db
@@ -464,6 +569,7 @@ try {
   console.log(
     `Seed selesai: ${created} trip baru, ${TRIPS.length - created} sudah ada (dilewati).`,
   );
+  console.log(await seedJournal());
 } finally {
   await closeDb();
 }

@@ -113,7 +113,13 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { key: 'halaman', label: 'Halaman', icon: 'layout', ability: 'konten.kelola' },
       { key: 'post', label: 'Post', icon: 'pencil', ability: 'konten.kelola' },
-      { key: 'journal', label: 'Journal', icon: 'book', ability: 'konten.kelola' },
+      {
+        key: 'journal',
+        label: 'Journal',
+        icon: 'book',
+        ability: 'konten.kelola',
+        href: '/dashboard/journal',
+      },
       { key: 'dokumentasi', label: 'Dokumentasi', icon: 'camera', ability: 'konten.kelola' },
       { key: 'testimoni', label: 'Testimoni', icon: 'user', ability: 'konten.kelola' },
       { key: 'legal', label: 'Dokumen Legal', icon: 'filecheck', ability: 'legal.draf' },

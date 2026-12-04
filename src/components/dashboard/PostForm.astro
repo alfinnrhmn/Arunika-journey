@@ -1,0 +1,474 @@
+---
+// Form cerita Jurnal (tulis dan ubah). Semua isian divalidasi di server (features/journal/admin.ts); galat per kolom
+// tampil di bawah kolomnya dan isian dikembalikan apa adanya. Tiga tombol kirim memakai `aksi`: simpan, terbitkan,
+// jadwalkan. Isi ditulis dengan penanda teks sederhana (lihat bantuan di samping kotak isi).
+import { LIMITS } from '../../features/journal/admin';
+import type { MediaChoice } from '../../features/media';
+import { mediaUrl } from '../../lib/photo';
+
+export interface PostFormValues {
+  judul: string;
+  miring: string;
+  slug: string;
+  ringkasan: string;
+  sampul: string;
+  keterangan_sampul: string;
+  topik: string;
+  topik_lain: string[];
+  destinasi: string;
+  penulis: string;
+  catatan: string;
+  pilihan: boolean;
+  trip: string[];
+  isi: string;
+  seo_judul: string;
+  seo_deskripsi: string;
+  jadwal: string;
+}
+
+interface Props {
+  action: string;
+  values: PostFormValues;
+  issues?: Record<string, string>;
+  options: {
+    topics: { slug: string; name: string }[];
+    destinations: { id: string; name: string }[];
+    trips: { id: string; title: string; status: string }[];
+    photos: MediaChoice[];
+  };
+  /** Status saat ini (mode ubah) untuk teks tombol; kosong di mode tulis. */
+  view?: 'terbit' | 'terjadwal' | 'draf' | 'arsip';
+  cancelHref: string;
+}
+const { action, values, issues = {}, options, view, cancelHref } = Astro.props;
+const e = (k: string) => issues[k];
+const chosen = options.photos.find((m) => m.id === values.sampul);
+const preview = chosen ? mediaUrl(chosen.thumbKey ?? chosen.key) : null;
+const photoLabel = (m: MediaChoice) =>
+  m.alt || m.key.replace(/^.*\//, '').replace(/\.[a-z0-9]+$/, '');
+const live = view === 'terbit';
+---
+
+<form class="j-form" method="post" action={action} data-once>
+  <section class="d-pn" aria-labelledby="h-cerita">
+    <header>
+      <h2 id="h-cerita">Cerita</h2>
+    </header>
+    <div class="j-sec">
+      <div class="d-fd two">
+        <label for="judul">Judul</label>
+        <input
+          class="d-in"
+          id="judul"
+          name="judul"
+          type="text"
+          required
+          maxlength={LIMITS.title}
+          value={values.judul}
+          aria-invalid={e('judul') ? 'true' : undefined}
+        />
+        {e('judul') && <span class="j-err">{e('judul')}</span>}
+      </div>
+      <div class="d-fd">
+        <label for="miring">Kata miring di judul (opsional)</label>
+        <input
+          class="d-in"
+          id="miring"
+          name="miring"
+          type="text"
+          maxlength={LIMITS.titleEm}
+          placeholder="Mis. Bromo"
+          value={values.miring}
+          aria-invalid={e('miring') ? 'true' : undefined}
+        />
+        {e('miring') ? (
+          <span class="j-err">{e('miring')}</span>
+        ) : (
+          <span class="d-help">Harus persis ada di judul.</span>
+        )}
+      </div>
+      <div class="d-fd two">
+        <label for="slug">Slug</label>
+        <input
+          class="d-in"
+          id="slug"
+          name="slug"
+          type="text"
+          maxlength={LIMITS.slug}
+          placeholder="dibuat dari judul"
+          value={values.slug}
+          aria-invalid={e('slug') ? 'true' : undefined}
+        />
+        {e('slug') ? (
+          <span class="j-err">{e('slug')}</span>
+        ) : (
+          <span class="d-help">
+            Tautan: /journal/{values.slug || 'slug'}.
+            {live && ' Mengubahnya setelah terbit memutus tautan lama.'}
+          </span>
+        )}
+      </div>
+      <div class="d-fd">
+        <label for="penulis">Nama penulis (opsional)</label>
+        <input
+          class="d-in"
+          id="penulis"
+          name="penulis"
+          type="text"
+          maxlength={LIMITS.author}
+          placeholder="Nama akun Anda"
+          value={values.penulis}
+          aria-invalid={e('penulis') ? 'true' : undefined}
+        />
+        {e('penulis') && <span class="j-err">{e('penulis')}</span>}
+      </div>
+      <div class="d-fd wide">
+        <label for="ringkasan">Ringkasan</label>
+        <textarea
+          class="d-ta"
+          id="ringkasan"
+          name="ringkasan"
+          rows="3"
+          maxlength={LIMITS.excerpt}
+          aria-invalid={e('ringkasan') ? 'true' : undefined}
+        >{values.ringkasan}</textarea>
+        {e('ringkasan') ? (
+          <span class="j-err">{e('ringkasan')}</span>
+        ) : (
+          <span class="d-help">
+            Maksimal {LIMITS.excerpt} karakter. Tampil di kartu cerita dan sebagai deskripsi
+            halaman.
+          </span>
+        )}
+      </div>
+    </div>
+  </section>
+
+  <section class="d-pn" aria-labelledby="h-isi">
+    <header>
+      <h2 id="h-isi">Isi</h2>
+    </header>
+    <div class="j-sec">
+      <div class="d-fd two">
+        <label for="isi">Isi cerita</label>
+        <textarea
+          class="d-ta jr-body"
+          id="isi"
+          name="isi"
+          rows="24"
+          spellcheck="true"
+          aria-invalid={e('isi') ? 'true' : undefined}
+          aria-describedby="isi-bantuan"
+        >{values.isi}</textarea>
+        {e('isi') && <span class="j-err">{e('isi')}</span>}
+      </div>
+      <div class="jr-help" id="isi-bantuan">
+        <b>Cara menulis</b>
+        <p>Pisahkan setiap bagian dengan satu baris kosong.</p>
+        <dl>
+          <dt>
+            <code>&gt;&gt; teks</code>
+          </dt>
+          <dd>Paragraf pembuka (huruf miring besar)</dd>
+          <dt>
+            <code>## Subjudul</code>
+          </dt>
+          <dd>
+            Subjudul, masuk ke "Di cerita ini". Label pendek: <code>## Subjudul | Label</code>.
+            Baris kedua opsional: <code>Terbaik untuk: keluarga</code>
+          </dd>
+          <dt>
+            <code>&gt; teks</code>
+          </dt>
+          <dd>Kutipan</dd>
+          <dt>
+            <code>![alt](foto/nama.webp "keterangan")</code>
+          </dt>
+          <dd>
+            Gambar. Kunci foto ada di{' '}
+            <a class="ac" href="/dashboard/media" target="_blank">
+              Pustaka Media
+            </a>
+            . Dua baris gambar berurutan menjadi dua gambar berdampingan.
+          </dd>
+          <dt>
+            <code>| A | B | C |</code>
+          </dt>
+          <dd>Tabel; baris pertama judul kolom</dd>
+        </dl>
+        <p>Teks lain menjadi paragraf biasa. HTML tidak dipakai.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="d-pn" aria-labelledby="h-sampul">
+    <header>
+      <h2 id="h-sampul">Foto sampul</h2>
+    </header>
+    <div class="j-sec">
+      <div class="d-fd two">
+        <label for="sampul">Foto dari Pustaka Media</label>
+        <div class="t-pick-row">
+          <span class="t-thumb" data-size="lg" aria-hidden="true">
+            <img src={preview ?? undefined} alt="" hidden={!preview} loading="lazy" />
+          </span>
+          <select
+            class="d-in"
+            id="sampul"
+            name="sampul"
+            data-thumb-pick
+            aria-invalid={e('sampul') ? 'true' : undefined}
+          >
+            <option value="">Belum dipilih</option>
+            {values.sampul && !chosen && (
+              <option value={values.sampul} selected>
+                Foto tersimpan
+              </option>
+            )}
+            {options.photos.map((m) => (
+              <option
+                value={m.id}
+                selected={m.id === values.sampul}
+                data-src={mediaUrl(m.thumbKey ?? m.key)}
+              >
+                {photoLabel(m)}
+              </option>
+            ))}
+          </select>
+        </div>
+        {e('sampul') ? (
+          <span class="j-err">{e('sampul')}</span>
+        ) : (
+          <span class="d-help">
+            Teks alternatif foto diambil dari Pustaka Media. Wajib sebelum terbit.
+          </span>
+        )}
+      </div>
+      <div class="d-fd">
+        <label for="keterangan_sampul">Keterangan foto (opsional)</label>
+        <input
+          class="d-in"
+          id="keterangan_sampul"
+          name="keterangan_sampul"
+          type="text"
+          maxlength={LIMITS.caption}
+          value={values.keterangan_sampul}
+          aria-invalid={e('keterangan_sampul') ? 'true' : undefined}
+        />
+        {e('keterangan_sampul') && <span class="j-err">{e('keterangan_sampul')}</span>}
+      </div>
+    </div>
+  </section>
+
+  <section class="d-pn" aria-labelledby="h-kategori">
+    <header>
+      <h2 id="h-kategori">Topik dan keterkaitan</h2>
+    </header>
+    <div class="j-sec">
+      <div class="d-fd">
+        <label for="topik">Topik utama</label>
+        <select class="d-in" id="topik" name="topik" aria-invalid={e('topik') ? 'true' : undefined}>
+          <option value="">Belum dipilih</option>
+          {options.topics.map((t) => (
+            <option value={t.slug} selected={t.slug === values.topik}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+        {e('topik') ? (
+          <span class="j-err">{e('topik')}</span>
+        ) : (
+          <span class="d-help">Wajib sebelum terbit. Menentukan filter di halaman Jurnal.</span>
+        )}
+      </div>
+      <div class="d-fd">
+        <label for="destinasi">Destinasi (opsional)</label>
+        <select
+          class="d-in"
+          id="destinasi"
+          name="destinasi"
+          aria-invalid={e('destinasi') ? 'true' : undefined}
+        >
+          <option value="">Umum (tanpa destinasi)</option>
+          {options.destinations.map((d) => (
+            <option value={d.id} selected={d.id === values.destinasi}>
+              {d.name}
+            </option>
+          ))}
+        </select>
+        {e('destinasi') && <span class="j-err">{e('destinasi')}</span>}
+      </div>
+      <div class="d-fd">
+        <span class="d-lb">Cerita pilihan</span>
+        <label class="jr-check">
+          <input type="checkbox" name="pilihan" value="ya" checked={values.pilihan} />
+          <span>Tampilkan besar di atas daftar Jurnal. Cerita pilihan sebelumnya dilepas.</span>
+        </label>
+      </div>
+      <fieldset class="d-fd wide jr-set" aria-describedby="topik-lain-bantuan">
+        <legend class="d-lb">Topik tambahan (paling banyak {LIMITS.extraTopics})</legend>
+        <div class="jr-checks">
+          {options.topics.map((t) => (
+            <label class="jr-check">
+              <input
+                type="checkbox"
+                name="topik_lain"
+                value={t.slug}
+                checked={values.topik_lain.includes(t.slug)}
+              />
+              <span>{t.name}</span>
+            </label>
+          ))}
+        </div>
+        {e('topik_lain') ? (
+          <span class="j-err">{e('topik_lain')}</span>
+        ) : (
+          <span class="d-help" id="topik-lain-bantuan">
+            Label kartu memakai topik utama dan satu topik tambahan pertama.
+          </span>
+        )}
+      </fieldset>
+      <fieldset class="d-fd wide jr-set">
+        <legend class="d-lb">Trip terkait (paling banyak {LIMITS.trips})</legend>
+        <div class="jr-checks">
+          {options.trips.map((t) => (
+            <label class="jr-check">
+              <input
+                type="checkbox"
+                name="trip"
+                value={t.id}
+                checked={values.trip.includes(t.id)}
+              />
+              <span>
+                {t.title}
+                {t.status !== 'published' && <small> (belum terbit)</small>}
+              </span>
+            </label>
+          ))}
+        </div>
+        {e('trip') ? (
+          <span class="j-err">{e('trip')}</span>
+        ) : (
+          <span class="d-help">Open Trip yang terbit tampil sebagai kartu di bawah cerita.</span>
+        )}
+      </fieldset>
+      <div class="d-fd wide">
+        <label for="catatan">Catatan di bawah artikel (opsional)</label>
+        <input
+          class="d-in"
+          id="catatan"
+          name="catatan"
+          type="text"
+          maxlength={LIMITS.note}
+          placeholder="Mis. Diperiksa pemandu Bromo, diperbarui November 2026"
+          value={values.catatan}
+          aria-invalid={e('catatan') ? 'true' : undefined}
+        />
+        {e('catatan') && <span class="j-err">{e('catatan')}</span>}
+      </div>
+    </div>
+  </section>
+
+  <section class="d-pn" aria-labelledby="h-seo">
+    <header>
+      <h2 id="h-seo">SEO (opsional)</h2>
+    </header>
+    <div class="j-sec">
+      <div class="d-fd">
+        <label for="seo_judul">Judul di mesin pencari</label>
+        <input
+          class="d-in"
+          id="seo_judul"
+          name="seo_judul"
+          type="text"
+          maxlength={LIMITS.seoTitle}
+          placeholder="Kosong = judul cerita"
+          value={values.seo_judul}
+          aria-invalid={e('seo_judul') ? 'true' : undefined}
+        />
+        {e('seo_judul') && <span class="j-err">{e('seo_judul')}</span>}
+      </div>
+      <div class="d-fd two">
+        <label for="seo_deskripsi">Deskripsi di mesin pencari</label>
+        <input
+          class="d-in"
+          id="seo_deskripsi"
+          name="seo_deskripsi"
+          type="text"
+          maxlength={LIMITS.seoDescription}
+          placeholder="Kosong = ringkasan"
+          value={values.seo_deskripsi}
+          aria-invalid={e('seo_deskripsi') ? 'true' : undefined}
+        />
+        {e('seo_deskripsi') && <span class="j-err">{e('seo_deskripsi')}</span>}
+      </div>
+    </div>
+  </section>
+
+  <section class="d-pn" aria-labelledby="h-terbit">
+    <header>
+      <h2 id="h-terbit">Simpan dan terbitkan</h2>
+    </header>
+    <div class="j-sec">
+      <div class="d-fd">
+        <label for="jadwal">Jadwal terbit (WIB)</label>
+        <input
+          class="d-in"
+          id="jadwal"
+          name="jadwal"
+          type="datetime-local"
+          value={values.jadwal}
+          aria-invalid={e('jadwal') ? 'true' : undefined}
+        />
+        {e('jadwal') ? (
+          <span class="j-err">{e('jadwal')}</span>
+        ) : (
+          <span class="d-help">Hanya dipakai tombol Jadwalkan.</span>
+        )}
+      </div>
+      <p class="d-help two jr-note">
+        {live
+          ? 'Cerita ini sudah terbit: menyimpan langsung mengubah halaman publiknya.'
+          : 'Simpan menyimpan tanpa menerbitkan. Terbitkan sekarang menampilkan cerita di situs; Jadwalkan menampilkannya otomatis pada waktu yang diisi.'}
+      </p>
+    </div>
+  </section>
+
+  <div class="j-acts">
+    <button
+      class="d-bt"
+      data-tone={live ? 'primary' : undefined}
+      type="submit"
+      name="aksi"
+      value="simpan"
+    >
+      {!view || view === 'draf' ? 'Simpan draf' : 'Simpan perubahan'}
+    </button>
+    {!live && (
+      <>
+        <button class="d-bt" data-tone="primary" type="submit" name="aksi" value="terbitkan">
+          Terbitkan sekarang
+        </button>
+        <button class="d-bt" type="submit" name="aksi" value="jadwalkan">
+          Jadwalkan
+        </button>
+      </>
+    )}
+    <a class="d-bt" data-tone="ghost" href={cancelHref}>
+      Batal
+    </a>
+  </div>
+</form>
+
+<script>
+  // Pratinjau foto di samping pilihan foto sampul.
+  for (const select of document.querySelectorAll<HTMLSelectElement>('select[data-thumb-pick]')) {
+    select.addEventListener('change', () => {
+      const img = select.parentElement?.querySelector<HTMLImageElement>('.t-thumb img');
+      if (!img) return;
+      const src = select.selectedOptions[0]?.dataset.src;
+      if (src) img.src = src;
+      img.hidden = !src;
+    });
+  }
+</script>

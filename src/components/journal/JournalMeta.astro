@@ -1,7 +1,7 @@
 ---
 // Penutup artikel: "Ditulis oleh" (dengan catatan pemeriksa bila ada) dan daftar topik.
 import type { Story } from '../../content/journal';
-import { authorLabel, topicName } from '../../content/journal';
+import { authorLabel } from '../../content/journal';
 
 interface Props {
   story: Story;
@@ -17,6 +17,6 @@ const { story } = Astro.props;
   </div>
   <div class="jn-meta-r">
     <div class="jn-k">Topik</div>
-    <div class="jn-v">{story.topics.map(topicName).join(' · ')}</div>
+    <div class="jn-v">{story.topics.map((t) => t.name).join(' · ')}</div>
   </div>
 </section>

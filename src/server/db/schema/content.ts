@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   index,
+  uniqueIndex,
   integer,
   jsonb,
   pgEnum,
@@ -15,7 +16,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { pk, timestamps, tstz } from './_helpers';
 import { bookings } from './booking';
-import { contentStatus, trips, tripSchedules } from './catalog';
+import { contentStatus, destinations, trips, tripSchedules } from './catalog';
 import { media } from './media';
 import { users } from './users';
 
@@ -73,13 +74,29 @@ export const posts = pgTable(
     id: pk(),
     slug: text('slug').notNull().unique(),
     title: text('title').notNull(),
+    /** Kata di dalam judul yang dimiringkan (gaya rancangan), opsional. */
+    titleEm: text('title_em'),
     excerpt: text('excerpt'),
-    /** Tiptap JSON (sumber) dan HTML tersanitasi (untuk render). */
+    /**
+     * Isi artikel. Jurnal menyimpan `{ format: 'blocks/1', blocks: [...] }` (blok teks tanpa HTML, ditulis staf dengan
+     * penanda sederhana, lihat features/journal/body.ts); `body_html` tidak dipakai jurnal.
+     */
     body: jsonb('body').$type<Record<string, unknown>>(),
     bodyHtml: text('body_html'),
     coverMediaId: uuid('cover_media_id').references(() => media.id, { onDelete: 'set null' }),
+    coverCaption: text('cover_caption'),
     authorId: uuid('author_id').references(() => users.id, { onDelete: 'set null' }),
+    /** Nama penulis yang tampil (byline); kosong = nama staf penulis, lalu "Tim Arunika Journey". */
+    authorName: text('author_name'),
+    /** Topik utama (sama dengan posisi 0 di post_topics). */
     topicId: uuid('topic_id').references(() => topics.id, { onDelete: 'set null' }),
+    destinationId: uuid('destination_id').references(() => destinations.id, {
+      onDelete: 'set null',
+    }),
+    /** Catatan kecil di bawah artikel, mis. siapa yang memeriksa. */
+    note: text('note'),
+    /** Cerita pilihan (hero daftar Jurnal); paling banyak satu. */
+    featured: boolean('featured').notNull().default(false),
     status: postStatus('status').notNull().default('draft'),
     publishAt: tstz('publish_at'),
     publishedAt: tstz('published_at'),
@@ -94,7 +111,40 @@ export const posts = pgTable(
     ),
     index('posts_status_published_idx').on(t.status, t.publishedAt),
     index('posts_topic_idx').on(t.topicId),
+    uniqueIndex('posts_one_featured')
+      .on(t.featured)
+      .where(sql`${t.featured} and ${t.deletedAt} is null`),
   ],
+);
+
+/** Topik cerita berurutan (posisi 0 = topik utama). Label kartu memakai dua topik pertama. */
+export const postTopics = pgTable(
+  'post_topics',
+  {
+    postId: uuid('post_id')
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    topicId: uuid('topic_id')
+      .notNull()
+      .references(() => topics.id, { onDelete: 'restrict' }),
+    position: smallint('position').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.postId, t.topicId] })],
+);
+
+/** Trip yang disebut di cerita ("Trip terkait"), berurutan. */
+export const postTrips = pgTable(
+  'post_trips',
+  {
+    postId: uuid('post_id')
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => trips.id, { onDelete: 'cascade' }),
+    position: smallint('position').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.postId, t.tripId] })],
 );
 
 export const postTags = pgTable(
