@@ -14,12 +14,16 @@ import { addDaysIso } from '../../src/features/quotes/proposal-schemas';
 import {
   joinWaitlist,
   listWaitlist,
+  lookupUnsubscribe,
+  unsubscribeWaitlist,
+  waitlistCsv,
   MAX_ACTIVE_PER_EMAIL,
   notifyWaitlist,
   removeWaitlistEntry,
   waitingCounts,
   WaitlistError,
 } from '../../src/features/waitlist';
+import { readUnsubscribeToken, unsubscribeToken } from '../../src/features/waitlist/unsubscribe';
 import { makeSchedule, makeTrip } from './factories';
 
 const db = () => getDb();
@@ -243,5 +247,82 @@ describe('waitlist Beri tahu saya', () => {
       .where(and(eq(auditLogs.entityId, trip.id), eq(auditLogs.action, 'waitlist.removed')));
     expect(log!.actorId).toBe(staff!.id);
     expect(JSON.stringify(log!.diff)).not.toContain('@');
+  });
+});
+
+describe('berhenti lewat tautan email dan ekspor CSV', () => {
+  const SECRET = process.env.BETTER_AUTH_SECRET!;
+
+  it('email pemberitahuan membawa tautan berhenti milik pendaftar itu sendiri', async () => {
+    const trip = await openTrip();
+    const email = `wl-stop-${uid()}@uji.example`;
+    await joinWaitlist(db(), { slug: trip.slug, email, consent: true });
+    await schedule(trip.id);
+    await notifyWaitlist(db());
+    const [mail] = await mailsTo([email]);
+    const link = String((mail!.payload as Record<string, unknown>).unsubscribe);
+    expect(link).toMatch(/^\/beri-tahu\/berhenti\?t=/);
+    const token = decodeURIComponent(link.split('?t=')[1]!);
+    expect(readUnsubscribeToken(token, SECRET)).toBe((await entries(trip.id))[0]!.id);
+  });
+
+  it('konfirmasi lalu hapus: hanya baris itu, klik ulang "gone", token palsu "invalid", audit tanpa email', async () => {
+    const trip = await openTrip();
+    const a = `wl-a-${uid()}@uji.example`;
+    const b = `wl-b-${uid()}@uji.example`;
+    await joinWaitlist(db(), { slug: trip.slug, email: a, consent: true });
+    await joinWaitlist(db(), { slug: trip.slug, email: b, consent: true });
+    const [ea] = await entries(trip.id);
+    const token = unsubscribeToken(ea!.id, SECRET);
+
+    expect(await lookupUnsubscribe(db(), token, SECRET)).toEqual({
+      status: 'found',
+      tripTitle: trip.title,
+    });
+    expect(await lookupUnsubscribe(db(), `${token}x`, SECRET)).toEqual({ status: 'invalid' });
+    expect(await unsubscribeWaitlist(db(), `${token}x`, SECRET)).toBe('invalid');
+    expect(
+      await unsubscribeWaitlist(db(), unsubscribeToken(ea!.id, `${SECRET}-lain`), SECRET),
+    ).toBe('invalid');
+    expect((await entries(trip.id)).length).toBe(2);
+
+    expect(await unsubscribeWaitlist(db(), token, SECRET)).toBe('removed');
+    expect((await entries(trip.id)).map((e) => e.email)).toEqual([b]);
+    expect(await unsubscribeWaitlist(db(), token, SECRET)).toBe('gone');
+    expect(await lookupUnsubscribe(db(), token, SECRET)).toEqual({ status: 'gone' });
+
+    const [log] = await db()
+      .select()
+      .from(auditLogs)
+      .where(and(eq(auditLogs.entityId, trip.id), eq(auditLogs.action, 'waitlist.unsubscribed')));
+    expect(log!.actorId).toBeNull();
+    expect(JSON.stringify(log!.diff)).not.toContain('@');
+
+    // Mendaftar lagi setelah berhenti membuat baris baru; tautan lama tidak berlaku untuknya.
+    await joinWaitlist(db(), { slug: trip.slug, email: a, consent: true });
+    expect(await unsubscribeWaitlist(db(), token, SECRET)).toBe('gone');
+    expect((await entries(trip.id)).map((e) => e.email).sort()).toEqual([a, b].sort());
+  });
+
+  it('CSV: kepala kolom, status, waktu WIB, BOM, dan sel rumus dinetralkan', () => {
+    const csv = waitlistCsv([
+      {
+        id: 'x',
+        email: '=HYPERLINK("http://jahat")@uji.example',
+        createdAt: new Date('2026-12-01T01:00:00Z'),
+        notifiedAt: null,
+      },
+      {
+        id: 'y',
+        email: 'sinta@uji.example',
+        createdAt: new Date('2026-12-01T17:30:00Z'),
+        notifiedAt: new Date('2026-12-02T02:05:00Z'),
+      },
+    ]);
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    const lines = csv.slice(1).trimEnd().split('\r\n');
+    expect(lines[0]).toBe('Email,Status,Daftar (WIB),Diberi tahu (WIB)');
+    expect(lines[1]).toBe(`"'=HYPERLINK(""http://jahat"")@uji.example",Menunggu,2026-12-01 08:00,`);
+    expect(lines[2]).toBe('sinta@uji.example,Sudah diberi tahu,2026-12-02 00:30,2026-12-02 09:05');
   });
 });

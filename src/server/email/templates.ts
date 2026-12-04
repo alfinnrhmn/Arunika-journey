@@ -56,10 +56,13 @@ interface Block {
   facts?: [string, string][];
   action?: { label: string; url: string };
   closing?: string;
+  /** Catatan kecil di bawah salam penutup dengan satu tautan (mis. berhenti berlangganan); dilewati bila url kosong. */
+  footer?: { text: string; label: string; url: string };
 }
 
 function compose(subject: string, b: Block): RenderedEmail {
   const facts = (b.facts ?? []).filter(([, v]) => v);
+  const footer = b.footer?.url ? b.footer : null;
   const text = [
     b.greeting,
     '',
@@ -68,6 +71,7 @@ function compose(subject: string, b: Block): RenderedEmail {
     ...(b.action ? [`${b.action.label}: ${b.action.url}`, ''] : []),
     b.closing ?? 'Salam hangat,',
     'Tim Arunika Journey',
+    ...(footer ? ['', '---', footer.text, `${footer.label}: ${footer.url}`] : []),
   ].join('\n');
 
   const e = escapeHtml;
@@ -95,6 +99,11 @@ ${
     : ''
 }
 <p style="margin:0">${e(b.closing ?? 'Salam hangat,')}<br>Tim Arunika Journey</p>
+${
+  footer
+    ? `<p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e6e1da;color:#6b625b;font-size:12px;line-height:18px">${e(footer.text)} <a href="${e(footer.url)}" style="color:#6b625b">${e(footer.label)}</a></p>`
+    : ''
+}
 </td></tr></table>
 </td></tr></table>
 </body></html>`;
@@ -304,6 +313,11 @@ const RENDERERS: Record<string, Renderer> = {
       ],
       facts: [['Paket', str(p.paket)]],
       action: { label: 'Lihat jadwal', url: siteLink(site, p.link) },
+      footer: {
+        text: 'Anda menerima email ini karena mendaftar "Beri tahu saya" di situs kami.',
+        label: 'Berhenti dan hapus email saya dari daftar',
+        url: siteLink(site, p.unsubscribe),
+      },
     }),
 
   booking_cancelled: (p, site) =>

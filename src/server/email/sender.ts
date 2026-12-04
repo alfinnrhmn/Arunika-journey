@@ -101,9 +101,10 @@ export async function processOutbox(
         return 'retried' as const;
       }
 
-      // Tautan bertoken tidak disimpan setelah terkirim.
+      // Tautan bertoken (akses pesanan, berhenti berlangganan) tidak disimpan setelah terkirim.
       const rest = { ...row.payload };
       delete rest.link;
+      delete rest.unsubscribe;
       await tx
         .update(outbox)
         .set({
