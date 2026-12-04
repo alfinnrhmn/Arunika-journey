@@ -1,4 +1,5 @@
 ---
+import { BUSINESS } from '../content/business';
 // Pusat Bantuan (/help): FAQ, panduan booking, informasi pembayaran, ringkasan refund, ringkasan S&K.
 // Isi dari src/content/help.ts (nanti dari server). Tanpa kolom pencarian: belum ada pencarian di sisi server,
 // jadi kontrolnya tidak ditampilkan. Halaman boleh diindeks.
@@ -77,7 +78,7 @@ const num = (n: number) => String(n).padStart(2, '0');
         <div class="hp-talk">
           <div class="tx">
             <h2>Butuh bicara dengan tim?</h2>
-            <p>Kami balas langsung lewat WhatsApp [nomor: diisi klien].</p>
+            <p>Kami balas langsung lewat WhatsApp {BUSINESS.whatsapp.display}.</p>
           </div>
           <a class="lg-btn" href="/contact">
             Hubungi kami
@@ -142,7 +143,8 @@ const num = (n: number) => String(n).padStart(2, '0');
           </h2>
           <p class="lead">
             Anda membayar DP lebih dulu untuk mengunci kursi, lalu melunasi sisanya sebelum
-            berangkat. Semua angka di bawah adalah contoh dan akan ditentukan klien.
+            berangkat. Angka pasti untuk pesanan Anda tertera di ringkasan pesanan dan halaman
+            booking.
           </p>
           <dl class="hp-rows">
             {paymentRows.map((r) => (
@@ -167,8 +169,8 @@ const num = (n: number) => String(n).padStart(2, '0');
             Jika rencana <i>berubah</i>
           </h2>
           <p class="lead">
-            Kami ingin aturannya jelas sejak awal. Persentase dan batas waktu di bawah masih contoh
-            dan ditentukan klien.
+            Kami ingin aturannya jelas sejak awal. Refund dihitung dari yang sudah Anda bayar,
+            menurut jarak hari dari tanggal berangkat.
           </p>
           <div class="hp-tb">
             <table>

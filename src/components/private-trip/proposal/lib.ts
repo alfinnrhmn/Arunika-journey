@@ -51,7 +51,7 @@ const DAY_NAMES: Record<string, string> = {
 
 /** ("2026-12-19", "2026-12-21") -> "19 sampai 21 Des 2026"; lintas bulan menyebut keduanya. */
 export function rangeText(start: string | null, end: string | null): string {
-  if (!start) return '[diisi klien]';
+  if (!start) return 'Tanggal fleksibel';
   const a = SHORT.exec(formatDateShort(start));
   const b = end ? SHORT.exec(formatDateShort(end)) : null;
   if (!a) return start;
@@ -71,7 +71,7 @@ export function weekdayRange(start: string | null, end: string | null): string |
 
 export function durationText(request: QuoteRequestRow): string {
   const days = request.durationDays;
-  return days ? formatDuration(days, Math.max(0, days - 1)) : '[diisi klien]';
+  return days ? formatDuration(days, Math.max(0, days - 1)) : 'Durasi fleksibel';
 }
 
 export const peopleText = (n: number): string => `${n} orang`;
@@ -215,3 +215,7 @@ export function lookupTrack(view: RequestLookupView): TrackItem[] {
       return [received];
   }
 }
+
+/** Alamat unduh PDF proposal (dibuat server); null untuk data contoh yang tidak punya rute PDF. */
+export const proposalPdfHref = (view: ProposalView): string | null =>
+  view.sample ? null : `/private-trip/proposal/${view.request.code}/proposal.pdf`;

@@ -1,4 +1,5 @@
 ---
+import { BUSINESS } from '../../../content/business';
 // Hasil Cek Status untuk permintaan Private Trip (frame "Cek Status: Permintaan Private Trip"): judul dan
 // lencana status, baris ringkas, linimasa, dan tautan ke proposal bila sudah ada. Menerima data berbentuk
 // baris DB (RequestLookupView). Di produksi belum ada data, jadi komponen ini hanya terlihat lewat
@@ -51,7 +52,7 @@ const showPayment = request.status !== 'declined' && request.status !== 'convert
         <DetailRow label="Nomor permintaan" value={request.code} />
         <DetailRow
           label="Perjalanan"
-          value={`${request.destination ?? '[diisi klien]'} · ${durationText(request)}`}
+          value={`${request.destination ?? 'Tujuan belum ditentukan'} · ${durationText(request)}`}
         />
         <DetailRow label="Peserta" value={peopleText(request.participants)} />
         {proposal?.sentAt && (
@@ -90,7 +91,7 @@ const showPayment = request.status !== 'declined' && request.status !== 'convert
       <a href={whatsappHref}>Hubungi kami lewat WhatsApp</a>
     ) : (
       <>
-        Hubungi kami lewat WhatsApp <b>[nomor: diisi klien]</b>
+        Hubungi kami lewat WhatsApp <b>{BUSINESS.whatsapp.display}</b>
       </>
     )}
     .

@@ -1,4 +1,5 @@
 ---
+import { BUSINESS } from '../../../content/business';
 // Proposal kedaluwarsa: harga lama dicoret dan tidak berlaku, isi lama diredupkan, tidak ada tindakan
 // setuju. "Minta proposal baru" belum tersambung ke backend, jadi diganti kontak WhatsApp (ContactBlock).
 import HFBadge from '../../hf/HFBadge.astro';
@@ -8,14 +9,14 @@ import TextStep from '../../booking/status/TextStep.astro';
 import ContactBlock from './ContactBlock.astro';
 import { formatDateShort, formatRupiah } from '../../../lib/format';
 import type { ProposalView } from '../../../content/private-proposal';
-import { dateText, durationText, peopleText, rangeText } from './lib';
+import { dateText, durationText, peopleText, proposalPdfHref, rangeText } from './lib';
 
 interface Props {
   view: ProposalView;
 }
 const { view } = Astro.props;
 const { request, proposal, content } = view;
-const destination = request.destination ?? '[diisi klien]';
+const destination = request.destination ?? 'Tujuan sesuai permintaan';
 ---
 
 <section class="pp-hero" data-kind="expired">
@@ -68,6 +69,7 @@ const destination = request.destination ?? '[diisi klien]';
       <ContactBlock
         lead="Untuk meminta proposal baru, sampaikan ke tim kami. Anda tidak perlu mengisi formulir ulang."
         waLabel="Minta proposal baru"
+        pdf={proposalPdfHref(view)}
       />
     </div>
     <p class="pp-shield" data-card="paper">
@@ -126,7 +128,7 @@ const destination = request.destination ?? '[diisi klien]';
         <TextStep
           num="02"
           title="Kami cek ulang"
-          desc="Harga, tanggal, dan ketersediaan diperbarui. Estimasi: [estimasi dari klien]."
+          desc={`Harga, tanggal, dan ketersediaan diperbarui. Estimasi: ${BUSINESS.sla.proposal}.`}
         />
         <TextStep
           num="03"

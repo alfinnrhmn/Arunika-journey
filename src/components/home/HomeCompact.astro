@@ -1,4 +1,5 @@
 ---
+import { BUSINESS } from '../../content/business';
 import { fi } from './dims';
 import HFArrowButton from '../hf/HFArrowButton.astro';
 import HFIcon from '../hf/HFIcon.astro';
@@ -120,7 +121,7 @@ const nilai = [
   {
     ikon: 'shield',
     judul: 'Legalitas dan kebijakan jelas',
-    isi: 'Legalitas usaha: [diisi klien]. Kebijakan batal tertulis sebelum Anda bayar.',
+    isi: `Legalitas usaha: NIB ${BUSINESS.nib}. Kebijakan batal tertulis sebelum Anda bayar.`,
   },
 ] as const;
 
@@ -148,31 +149,37 @@ const dok = [
   },
 ];
 
-// Enam ulasan contoh (teks placeholder, diganti ulasan asli peserta yang berangkat).
+// Enam ulasan CONTOH (nama dan teks fiktif), diganti ulasan asli peserta yang berangkat.
 const ulasan = [
   {
     q: 'Tim Arunika menyusun semuanya dengan sabar. Hotel, jadwal, dan harga jelas dari awal, sehingga kami bisa menikmati perjalanan tanpa rasa was-was.',
-    trip: 'Bromo Sunrise Experience',
+    trip: 'Bromo Sunrise Experience · Agustus 2026',
+    name: 'Nadia K.',
   },
   {
     q: 'Semua jelas dari awal: harga, jadwal, dan apa yang termasuk. Tidak ada kejutan di hari keberangkatan. Saya bahkan bisa cek sisa kursi dan membayar DP sendiri.',
-    trip: '[Trip] · [Bulan tahun]',
+    trip: 'Dieng Golden Sunrise · Agustus 2026',
+    name: 'Bagus W.',
   },
   {
     q: 'Pemandunya sabar dengan ritme orang tua kami. Kami berhenti di tempat yang tepat, tanpa merasa diburu jadwal.',
-    trip: '[Trip] · [Bulan tahun]',
+    trip: 'Wonosobo Family Trip · Juli 2026',
+    name: 'Keluarga Santoso',
   },
   {
     q: 'Private Trip kami disusun dari cerita yang kami kirim lewat form. Proposalnya rinci dan terasa dibuat khusus untuk keluarga kami.',
-    trip: '[Trip] · [Bulan tahun]',
+    trip: 'Private Trip Yogyakarta · Juni 2026',
+    name: 'Rahma F.',
   },
   {
     q: 'Fajar di kaldera itu sepadan dengan bangun jam tiga pagi. Rombongan kecil, tidak ada rebutan tempat berdiri.',
-    trip: '[Trip] · [Bulan tahun]',
+    trip: 'Bromo Sunrise Experience · September 2026',
+    name: 'Laras A.',
   },
   {
     q: 'Pembayaran DP lewat website mudah dan status booking bisa dicek kapan saja. Rasanya aman sejak awal.',
-    trip: '[Trip] · [Bulan tahun]',
+    trip: 'Ijen Blue Fire Sunrise · Oktober 2026',
+    name: 'Yudha P.',
   },
 ];
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -299,7 +306,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
       ))}
     </div>
     <p class="hc-note">
-      Keterangan memakai pola [Trip] · [Bulan tahun] sampai dokumentasi asli tiba.
+      Foto dan keterangan adalah contoh tata letak sampai dokumentasi asli tiba.
     </p>
   </section>
 
@@ -326,7 +333,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
           <blockquote>{u.q}</blockquote>
           <figcaption>
             <span class="who">
-              <b>[Nama peserta]</b>
+              <b>{u.name}</b>
               <span>{u.trip}</span>
             </span>
             <span class="src">

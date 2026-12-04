@@ -1,16 +1,18 @@
 ---
 // Tombol pil dengan label dan panah bulat. tone: outline (di atas kertas), light (di atas foto/gelap),
-// dark (terisi, satu-satunya gaya CTA utama). Menjadi <a> bila ada href.
+// dark (terisi, satu-satunya gaya CTA utama). Menjadi <a> bila ada href, <button type="submit"> bila submit.
 interface Props {
   tone?: 'outline' | 'light' | 'dark';
   label?: string;
   href?: string;
+  /** Tombol kirim formulir (tanpa href). */
+  submit?: boolean;
 }
-const { tone = 'outline', label = 'Tentang kami', href } = Astro.props;
-const Tag = href ? 'a' : 'div';
+const { tone = 'outline', label = 'Tentang kami', href, submit = false } = Astro.props;
+const Tag = href ? 'a' : submit ? 'button' : 'div';
 ---
 
-<Tag class="hf-ab" data-tone={tone} href={href}>
+<Tag class="hf-ab" data-tone={tone} href={href} type={!href && submit ? 'submit' : undefined}>
   <span class="l">{label}</span>
   <span class="ic">
     <svg
@@ -46,6 +48,10 @@ const Tag = href ? 'a' : 'div';
     white-space: nowrap;
     color: var(--color-ink-2);
     text-decoration: none;
+  }
+  button.hf-ab {
+    background: none;
+    cursor: pointer;
   }
   .hf-ab .ic {
     display: flex;

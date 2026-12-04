@@ -1,10 +1,11 @@
 import { inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Executor } from '../../server/db/codes';
+import { BUSINESS } from '../../content/business';
 import { settings } from '../../server/db/schema';
 
 /**
- * Pengaturan booking dari tabel `settings` (SY-02). Angka dari klien belum final, jadi setiap nilai punya
+ * Pengaturan booking dari tabel `settings` (SY-02). Setiap nilai punya
  * bawaan; nilai yang rusak (salah tipe atau di luar batas) diabaikan dan memakai bawaan, tidak pernah
  * membuat halaman error.
  */
@@ -17,15 +18,15 @@ export interface ManualAccount {
 export interface BookingSettings {
   /** Persentase DP, 0-100. Sampel desain 30. */
   dpPercent: number;
-  /** Lama hold kursi sejak pembayaran dimulai. Usulan 120 menit. */
+  /** Lama hold kursi (batas bayar DP Open Trip) sejak pembayaran dimulai. Bawaan 120 menit. */
   holdMinutes: number;
   /** Maksimal peserta (kursi) per booking. Desain: 8. */
   maxParticipants: number;
   /** Lama draf booking disimpan sebelum dibuang. */
   draftHours: number;
-  /** Pelunasan jatuh tempo berapa hari sebelum berangkat. Usulan 7 hari; klien belum menentukan. */
+  /** Pelunasan jatuh tempo berapa hari sebelum berangkat. Bawaan 7 hari (H-7). */
   balanceDueDays: number;
-  /** Rekening tujuan transfer manual. Kosong sampai klien mengisinya. */
+  /** Rekening tujuan transfer manual. Bawaan: rekening contoh di profil usaha (content/business.ts). */
   manualAccounts: ManualAccount[];
 }
 
@@ -35,7 +36,7 @@ export const DEFAULT_BOOKING_SETTINGS: BookingSettings = {
   maxParticipants: 8,
   draftHours: 24,
   balanceDueDays: 7,
-  manualAccounts: [],
+  manualAccounts: BUSINESS.bankAccounts.map((a) => ({ ...a })),
 };
 
 const KEYS = {

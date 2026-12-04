@@ -66,9 +66,13 @@ export const contactMessages = pgTable(
     email: text('email').notNull(),
     phone: text('phone'),
     topic: text('topic').notNull(),
+    /** Kode booking (ARJ-...) atau permintaan (RQ-...) yang disebut pengirim; opsional, tidak diverifikasi. */
+    bookingCode: text('booking_code'),
     message: text('message').notNull(),
     status: messageStatus('status').notNull().default('new'),
     repliedAt: tstz('replied_at'),
+    /** Staf yang menandai pesan sudah dibalas. */
+    repliedBy: uuid('replied_by').references(() => users.id, { onDelete: 'set null' }),
     ...timestamps(),
   },
   (t) => [index('contact_messages_status_idx').on(t.status, t.createdAt)],

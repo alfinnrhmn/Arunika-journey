@@ -6,7 +6,8 @@ import { backfillThumbnails } from './index';
 
 /**
  * Membaca isi foto situs dari sumbernya: `media/...` dari wadah media (disk lokal atau R2), `foto/...` (foto bawaan)
- * dari folder public saat pengembangan atau dist/client saat produksi (adapter Node). Null bila tidak ada.
+ * dari folder public saat pengembangan atau dist/client saat produksi (adapter Node), lalu dari wadah media bila sudah
+ * diunggah (`media:upload-foto`). Null bila tidak ada.
  */
 export function siteMediaReader(storage: ObjectStorage = mediaStorage()) {
   const roots = [process.env.PUBLIC_DIR ?? './public', './dist/client'].map((d) => path.resolve(d));
@@ -21,7 +22,8 @@ export function siteMediaReader(storage: ObjectStorage = mediaStorage()) {
         // coba folder berikutnya
       }
     }
-    return null;
+    // Server tanpa public/foto (build dari Git): foto bawaan yang sudah diunggah ke wadah media.
+    return key.startsWith('foto/') ? storage.get(key).catch(() => null) : null;
   };
 }
 

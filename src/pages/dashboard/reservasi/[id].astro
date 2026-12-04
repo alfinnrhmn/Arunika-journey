@@ -35,9 +35,13 @@ import {
   resendKindOf,
   partyChangeable,
   REASON_MAX,
+  OVERDUE_CANCEL_GRACE_DAYS,
 } from '../../../features/booking';
+import { addDaysIso } from '../../../features/quotes/proposal-schemas';
 import { refundsOfBooking } from '../../../features/refunds';
-import { formatDuration, formatRupiah } from '../../../lib/format';
+import { LEGAL_DOCS, LEGAL_TYPES, versionLabel } from '../../../features/legal';
+import { summaryAvailable } from '../../../features/pdf/booking-summary';
+import { formatDuration, formatRupiah, todayInJakarta } from '../../../lib/format';
 import { guard } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
 
@@ -77,6 +81,18 @@ const movable =
   !b.cancelRequestedAt &&
   !awaiting;
 const targets = movable && b ? await listMovableSchedules(db, b, now) : [];
+// Perpanjang batas pelunasan: Confirmed yang masih berutang. Lewat tempo + masa tenggang = batal otomatis.
+const extendable =
+  !!b && b.status === 'confirmed' && (b.balanceStatus === 'due' || b.balanceStatus === 'overdue');
+const autoCancelOn =
+  b?.balanceStatus === 'overdue' && b.balanceDueDate
+    ? addDaysIso(b.balanceDueDate, OVERDUE_CANCEL_GRACE_DAYS + 1)
+    : null;
+const extendMin = b
+  ? [addDaysIso(todayInJakarta(now), 1), b.balanceDueDate ? addDaysIso(b.balanceDueDate, 1) : '']
+      .sort()
+      .at(-1)!
+  : '';
 const editable = !!b && (STAFF_EDITABLE_STATUSES as readonly string[]).includes(b.status);
 const selfPath = b ? `/dashboard/reservasi/${b.id}` : '';
 const resendKind = b ? resendKindOf(b, now) : null;
@@ -131,6 +147,13 @@ if (detail && b) {
           {b.contactName} · {b.seatCount} peserta · {tripTitle}
           {schedule && ` · ${dateWithDay(schedule.departureDate)}`}
         </p>
+        {summaryAvailable(b.status) && (
+          <p class="r-sub">
+            <a href={`${selfPath}/ringkasan.pdf`} download>
+              Unduh ringkasan reservasi (PDF)
+            </a>
+          </p>
+        )}
       </div>
 
       {flash && (
@@ -301,7 +324,14 @@ if (detail && b) {
                   <dt>Batas pelunasan</dt>
                   <dd>
                     {b.balanceDueDate ? dateWithDay(b.balanceDueDate) : 'Belum ditentukan'}
-                    {b.balanceStatus === 'overdue' && <small>Lewat tempo, belum lunas</small>}
+                    {b.balanceStatus === 'overdue' && (
+                      <small>
+                        Lewat tempo, belum lunas.
+                        {autoCancelOn &&
+                          b.status === 'confirmed' &&
+                          ` Dibatalkan otomatis mulai ${dateWithDay(autoCancelOn)} bila belum lunas.`}
+                      </small>
+                    )}
                   </dd>
                 </div>
               )}
@@ -441,6 +471,32 @@ if (detail && b) {
                 <dt>Pembayaran</dt>
                 <dd>{paymentSummary}</dd>
               </div>
+              <div class="d-rw">
+                <dt>Dokumen disetujui</dt>
+                <dd>
+                  {b.legalAcceptance ? (
+                    <>
+                      {LEGAL_TYPES.map((t, i) => (
+                        <>
+                          {i > 0 && ', '}
+                          <a
+                            href={`/legal/${LEGAL_DOCS[t].slug}?versi=${b.legalAcceptance![t]}`}
+                            target="_blank"
+                            rel="noopener"
+                          >
+                            {LEGAL_DOCS[t].short} {versionLabel(b.legalAcceptance![t])}
+                          </a>
+                        </>
+                      ))}
+                      <small>
+                        disetujui {stamp(new Date(b.legalAcceptance.acceptedAt), true)} WIB
+                      </small>
+                    </>
+                  ) : (
+                    <span class="r-muted">Tidak tercatat (reservasi dibuat staf)</span>
+                  )}
+                </dd>
+              </div>
               {b.status === 'pending_payment' && b.holdExpiresAt && (
                 <div class="d-rw">
                   <dt>Batas hold</dt>
@@ -565,6 +621,44 @@ if (detail && b) {
                 Ubah jumlah peserta
               </a>
             )}
+            {extendable && (
+              <details class="r-cancel">
+                <summary class="d-bt">Perpanjang batas pelunasan</summary>
+                <form method="post" action={`${selfPath}/perpanjang`} data-once>
+                  <div class="d-fd">
+                    <label for="batas-baru">Batas pelunasan baru</label>
+                    <input
+                      class="d-in"
+                      type="date"
+                      id="batas-baru"
+                      name="batas"
+                      required
+                      min={extendMin}
+                      max={schedule?.departureDate ?? undefined}
+                    />
+                    <span class="d-help">
+                      Sesudah batas lama dan tidak melewati hari berangkat. Status kembali menunggu
+                      pelunasan, pengingat dikirim ulang, dan pemesan diberi tahu lewat email.
+                    </span>
+                  </div>
+                  <div class="d-fd">
+                    <label for="alasan-perpanjang">Alasan (catatan internal)</label>
+                    <textarea
+                      class="d-ta"
+                      id="alasan-perpanjang"
+                      name="alasan"
+                      rows="2"
+                      required
+                      minlength="3"
+                      maxlength={REASON_MAX}
+                    ></textarea>
+                  </div>
+                  <button class="d-bt" data-tone="primary" type="submit">
+                    Perpanjang batas
+                  </button>
+                </form>
+              </details>
+            )}
             {movable && (
               <details class="r-cancel">
                 <summary class="d-bt">Pindahkan jadwal</summary>
@@ -580,13 +674,20 @@ if (detail && b) {
                       <select class="d-in" id="jadwal-tujuan" name="jadwal" required>
                         {targets.map((t) => (
                           <option value={t.id}>
-                            {dateWithDay(t.departureDate)} (sisa {t.left} kursi)
+                            {dateWithDay(t.departureDate)} · {formatRupiah(t.price)}/orang (sisa{' '}
+                            {t.left} kursi)
+                            {t.plan.difference > 0 &&
+                              ` · total naik ${formatRupiah(t.plan.difference)}`}
+                            {t.plan.difference < 0 &&
+                              ` · total turun ${formatRupiah(-t.plan.difference)}`}
+                            {t.plan.refund > 0 && `, refund ${formatRupiah(t.plan.refund)}`}
                           </option>
                         ))}
                       </select>
                       <span class="d-help">
-                        Harga, DP, dan pembayaran yang sudah masuk tidak berubah, berapa pun harga
-                        jadwal tujuan.
+                        Tanpa biaya pindah. Harga mengikuti jadwal tujuan: lebih mahal, selisihnya
+                        masuk sisa pelunasan; lebih murah, kelebihan bayar diajukan sebagai refund
+                        penuh (menunggu persetujuan Owner). DP yang sudah dibayar tidak berubah.
                         {b.status === 'needs_attention' &&
                           ' Booking ini menjadi Confirmed begitu kursi di jadwal tujuan didapat.'}
                       </span>

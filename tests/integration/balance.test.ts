@@ -8,7 +8,9 @@ import {
   media,
   outbox,
   payments,
+  refunds,
   settings,
+  tripSchedules,
   users,
 } from '../../src/server/db/schema';
 import type { ObjectStorage } from '../../src/server/storage';
@@ -17,13 +19,17 @@ import { addDaysIso } from '../../src/features/quotes/proposal-schemas';
 import {
   BookingError,
   approvePayment,
+  cancellationQuoteById,
   computeBalanceDueDate,
+  extendBalanceDue,
+  OVERDUE_CANCEL_GRACE_DAYS,
   findBookingByAccess,
   hashToken,
   rejectPayment,
   submitBalanceProof,
   submitProof,
   sweepBalances,
+  sweepOverdueCancellations,
 } from '../../src/features/booking';
 import { makeBooking, makeSchedule, makeTrip } from './factories';
 
@@ -498,5 +504,132 @@ describe('penyapu pelunasan', () => {
     expect((await reload(x.booking.id)).balanceStatus).toBe('paid');
     await sweepBalances(db(), NOW);
     expect((await reload(x.booking.id)).status).toBe('completed');
+  });
+});
+
+describe('pembatalan otomatis lewat tempo dan perpanjangan batas', () => {
+  const NOW = new Date();
+  const holdSeats = (scheduleId: string) =>
+    db().update(tripSchedules).set({ seatsTaken: 2 }).where(eq(tripSchedules.id, scheduleId));
+
+  it('dibatalkan setelah masa tenggang dengan refund menurut kebijakan; yang masih dalam tenggang, punya bukti menunggu, atau sudah diperpanjang tidak', async () => {
+    const grace = OVERDUE_CANCEL_GRACE_DAYS;
+    const late = await openBooking({
+      departIn: 4,
+      balance: 'overdue',
+      due: addDaysIso(TODAY, -(grace + 1)),
+    });
+    await holdSeats(late.schedule.id);
+    const inGrace = await openBooking({
+      departIn: 4,
+      balance: 'overdue',
+      due: addDaysIso(TODAY, -grace),
+    });
+    const waiting = await openBooking({
+      departIn: 4,
+      balance: 'overdue',
+      due: addDaysIso(TODAY, -(grace + 1)),
+    });
+    await db().insert(payments).values({
+      bookingId: waiting.booking.id,
+      kind: 'balance',
+      provider: 'manual',
+      amount: 1_400_000,
+      status: 'needs_verification',
+    });
+    const quote = (await cancellationQuoteById(db(), late.booking.id, NOW))!;
+
+    expect(await sweepOverdueCancellations(db(), NOW)).toBeGreaterThanOrEqual(1);
+    const b = await reload(late.booking.id);
+    expect(b).toMatchObject({ status: 'cancelled', balanceStatus: null, balanceDueDate: null });
+    expect(
+      (await db().select().from(tripSchedules).where(eq(tripSchedules.id, late.schedule.id)))[0]!
+        .seatsTaken,
+    ).toBe(0);
+    const rf = await db()
+      .select({ amount: refunds.amount, status: refunds.status })
+      .from(refunds)
+      .innerJoin(payments, eq(payments.id, refunds.paymentId))
+      .where(eq(payments.bookingId, late.booking.id));
+    expect(rf.reduce((s, r) => s + r.amount, 0)).toBe(quote.suggested);
+    expect(rf.every((r) => r.status === 'pending_approval')).toBe(true);
+    const [log] = await db()
+      .select()
+      .from(auditLogs)
+      .where(
+        and(eq(auditLogs.entityId, late.booking.id), eq(auditLogs.action, 'booking.cancelled')),
+      );
+    expect(log!.actorId).toBeNull();
+    expect((log!.diff as { after: { mode: string } }).after.mode).toBe('overdue');
+    const [mail] = await mailFor(late.booking.contactEmail, 'booking_cancelled');
+    expect(String((mail!.payload as { alasan?: string }).alasan)).toContain(
+      'Pelunasan belum diterima',
+    );
+
+    expect((await reload(inGrace.booking.id)).status).toBe('confirmed');
+    expect((await reload(waiting.booking.id)).status).toBe('confirmed');
+  });
+
+  it('email lewat tempo menyebut tanggal pembatalan otomatis', async () => {
+    const x = await openBooking({ departIn: 6, due: addDaysIso(TODAY, -1) });
+    await sweepBalances(db(), NOW);
+    const [mail] = await mailFor(x.booking.contactEmail, 'balance_overdue');
+    expect(mail!.payload).toMatchObject({
+      batal_otomatis: addDaysIso(TODAY, OVERDUE_CANCEL_GRACE_DAYS),
+    });
+  });
+
+  it('staf memperpanjang batas: status kembali due, pengingat diulang, audit dan email; lalu tidak dibatalkan otomatis', async () => {
+    const a = await admin();
+    const x = await openBooking({
+      departIn: 10,
+      balance: 'overdue',
+      due: addDaysIso(TODAY, -(OVERDUE_CANCEL_GRACE_DAYS + 1)),
+    });
+    await db()
+      .update(bookings)
+      .set({ balanceRemindedAt: new Date() })
+      .where(eq(bookings.id, x.booking.id));
+    const newDue = addDaysIso(TODAY, 3);
+    await extendBalanceDue(db(), {
+      bookingId: x.booking.id,
+      actorId: a.id,
+      dueDate: newDue,
+      reason: 'Pelanggan minta waktu',
+    });
+    const b = await reload(x.booking.id);
+    expect(b).toMatchObject({
+      balanceStatus: 'due',
+      balanceDueDate: newDue,
+      balanceRemindedAt: null,
+    });
+    const [mail] = await mailFor(x.booking.contactEmail, 'balance_extended');
+    expect(mail!.payload).toMatchObject({ jatuh_tempo: newDue, sisa: 'Rp 1.400.000' });
+    const [log] = await db()
+      .select()
+      .from(auditLogs)
+      .where(
+        and(eq(auditLogs.entityId, x.booking.id), eq(auditLogs.action, 'booking.balance_extended')),
+      );
+    expect(log!.actorId).toBe(a.id);
+    await sweepOverdueCancellations(db(), NOW);
+    expect((await reload(x.booking.id)).status).toBe('confirmed');
+  });
+
+  it('perpanjangan ditolak: tanggal tidak sah, tidak sesudah hari ini, melewati hari berangkat, alasan pendek, booking lunas', async () => {
+    const a = await admin();
+    const x = await openBooking({ departIn: 10, due: addDaysIso(TODAY, 2) });
+    const ext = (dueDate: string, reason = 'Alasan cukup', bookingId = x.booking.id) =>
+      extendBalanceDue(db(), { bookingId, actorId: a.id, dueDate, reason });
+    expect(await errCode(ext('besok'))).toBe('due_invalid');
+    expect(await errCode(ext(TODAY))).toBe('due_invalid');
+    expect(await errCode(ext(addDaysIso(TODAY, 2)))).toBe('due_invalid'); // sama dengan batas lama
+    expect(await errCode(ext(addDaysIso(TODAY, 11)))).toBe('due_invalid');
+    expect(await errCode(ext(addDaysIso(TODAY, 5), 'ok'))).toBe('reason_required');
+    const paid = await openBooking({ departIn: 10, balance: 'paid' });
+    expect(await errCode(ext(addDaysIso(TODAY, 5), 'Alasan cukup', paid.booking.id))).toBe(
+      'invalid_state',
+    );
+    expect((await reload(x.booking.id)).balanceDueDate).toBe(addDaysIso(TODAY, 2));
   });
 });

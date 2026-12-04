@@ -135,15 +135,16 @@ describe('pemilihan driver', () => {
 });
 
 describe('mediaUrl', () => {
-  it('media/ dari PUBLIC_MEDIA_BASE bila ada, selain itu lewat /media', async () => {
+  it('media/ dan foto/ dari PUBLIC_MEDIA_BASE bila ada, selain itu lewat rute situs', async () => {
     const { mediaUrl } = await import('../../src/lib/photo');
     const before = process.env.PUBLIC_MEDIA_BASE;
     try {
       delete process.env.PUBLIC_MEDIA_BASE;
       expect(mediaUrl('media/2026/a.webp')).toBe('/media/2026/a.webp');
+      expect(mediaUrl('foto/kawah-ijen.webp')).toBe('/foto/kawah-ijen.webp');
       process.env.PUBLIC_MEDIA_BASE = 'https://media.contoh.id/';
       expect(mediaUrl('media/2026/a.webp')).toBe('https://media.contoh.id/media/2026/a.webp');
-      expect(mediaUrl('foto/kawah-ijen.webp')).toBe('/foto/kawah-ijen.webp');
+      expect(mediaUrl('foto/kawah-ijen.webp')).toBe('https://media.contoh.id/foto/kawah-ijen.webp');
     } finally {
       if (before === undefined) delete process.env.PUBLIC_MEDIA_BASE;
       else process.env.PUBLIC_MEDIA_BASE = before;

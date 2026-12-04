@@ -1,0 +1,223 @@
+---
+// Detail ulasan: isi apa adanya (tidak bisa diubah staf), bintang, paket, tautan ke reservasi, dan aksi Tampilkan atau
+// Sembunyikan (dengan alasan tetap). POST `aksi` = tampil | sembunyi diputuskan di server (features/reviews), lalu
+// 303 kembali ke halaman ini dengan kunci tetap. Izin `konten.kelola`.
+import '../../../styles/pages/dashboard-reservasi.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Badge from '../../../components/dashboard/Badge.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import { stamp } from '../../../components/dashboard/lib';
+import { reviewFlash } from '../../../components/dashboard/review-flash';
+import {
+  getReview,
+  HIDE_REASONS,
+  isReviewError,
+  monthLabel,
+  REVIEW_STATUS_LABEL,
+  setReviewStatus,
+  type HideReason,
+} from '../../../features/reviews';
+import { guard, isUuid } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'konten.kelola');
+if ('response' in g) return g.response;
+
+const id = Astro.params.id ?? '';
+const db = getDb();
+const self = `/dashboard/testimoni/${id}`;
+
+if (Astro.request.method === 'POST' && isUuid(id)) {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  const aksi = String(form?.get('aksi') ?? '');
+  const reason = String(form?.get('alasan') ?? '');
+  if (aksi !== 'tampil' && aksi !== 'sembunyi') return Astro.redirect(`${self}?galat=aksi`, 303);
+  try {
+    await setReviewStatus(db, {
+      id,
+      actorId: g.staff.id,
+      to: aksi === 'tampil' ? 'verified' : 'hidden',
+      reason,
+    });
+    return Astro.redirect(`${self}?hasil=${aksi}`, 303);
+  } catch (e) {
+    if (!isReviewError(e)) throw e;
+    if (e.code === 'review_not_found')
+      return Astro.redirect('/dashboard/testimoni?galat=tidak-ditemukan', 303);
+    return Astro.redirect(`${self}?galat=${e.code === 'invalid_input' ? 'alasan' : 'status'}`, 303);
+  }
+}
+
+const r = isUuid(id) ? await getReview(db, id) : null;
+if (!r) Astro.response.status = 404;
+const flash = reviewFlash(Astro.url.searchParams.get('hasil'), Astro.url.searchParams.get('galat'));
+const TONE = { pending: 'warn', verified: 'ok', hidden: 'neutral' } as const;
+const reasonLabel = (v: string | null) =>
+  v && Object.hasOwn(HIDE_REASONS, v) ? HIDE_REASONS[v as HideReason] : (v ?? '');
+---
+
+<Dashboard
+  title={r ? `Ulasan dari ${r.authorName}` : 'Ulasan tidak ditemukan'}
+  crumb={['Konten', 'Testimoni', r ? r.authorName : 'Tidak ditemukan']}
+  active="testimoni"
+>
+  <a class="r-back" href="/dashboard/testimoni">
+    <Icon name="arrow" size={14} /> Kembali ke Testimoni
+  </a>
+
+  {flash && (
+    <div class="d-flash" data-tone={flash.tone} role="status">
+      <Icon name={flash.tone === 'bad' ? 'alert' : 'check'} size={16} />
+      <span>{flash.text}</span>
+    </div>
+  )}
+
+  {!r ? (
+    <section class="d-pn">
+      <div class="d-empty">
+        <b>Ulasan tidak ditemukan</b>
+        Tautannya mungkin salah.{' '}
+        <a class="ac" href="/dashboard/testimoni">
+          Kembali ke daftar
+        </a>
+      </div>
+    </section>
+  ) : (
+    <>
+      <div>
+        <div class="r-head">
+          <h1>{r.authorName}</h1>
+          <Badge tone={TONE[r.status]} label={REVIEW_STATUS_LABEL[r.status]} />
+        </div>
+        <p class="r-sub">
+          {r.tripTitle ?? 'Private Trip'} · diterima {stamp(r.createdAt, true)} WIB
+        </p>
+      </div>
+
+      <div class="d-cols">
+        <div class="d-stack">
+          <section class="d-pn" aria-labelledby="h-ulasan">
+            <header>
+              <h2 id="h-ulasan">Ulasan</h2>
+              <span aria-hidden="true">
+                {'★'.repeat(r.rating)}
+                {'☆'.repeat(5 - r.rating)}
+              </span>
+              <span class="d-sr">{r.rating} dari 5 bintang</span>
+            </header>
+            <p class="r-pn-body" style="white-space:pre-wrap;padding:16px 20px;line-height:1.6">
+              {r.body}
+            </p>
+          </section>
+
+          <section class="d-pn" aria-labelledby="h-rincian">
+            <header>
+              <h2 id="h-rincian">Rincian</h2>
+            </header>
+            <dl class="r-pn-body">
+              <div class="d-rw">
+                <dt>Nama tampil</dt>
+                <dd>{r.authorName}</dd>
+              </div>
+              <div class="d-rw">
+                <dt>Paket</dt>
+                <dd>
+                  {r.tripTitle ?? 'Private Trip'}
+                  {r.tripEnd && <small>Perjalanan {monthLabel(r.tripEnd)}</small>}
+                </dd>
+              </div>
+              <div class="d-rw">
+                <dt>Reservasi</dt>
+                <dd class={r.bookingId ? undefined : 'r-muted'}>
+                  {r.bookingId ? (
+                    <a class="ac" href={`/dashboard/reservasi/${r.bookingId}`}>
+                      {r.bookingCode}
+                    </a>
+                  ) : (
+                    'Reservasi sudah tidak ada'
+                  )}
+                </dd>
+              </div>
+              <div class="d-rw">
+                <dt>Persetujuan tampil</dt>
+                <dd>{r.consentAt ? `${stamp(r.consentAt, true)} WIB` : 'Tidak tercatat'}</dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+
+        <div class="d-stack">
+          <section class="d-pn" aria-labelledby="h-status">
+            <header>
+              <h2 id="h-status">Status</h2>
+            </header>
+            <dl class="r-pn-body">
+              <div class="d-rw">
+                <dt>Status</dt>
+                <dd>
+                  <Badge tone={TONE[r.status]} label={REVIEW_STATUS_LABEL[r.status]} />
+                </dd>
+              </div>
+              {r.status === 'hidden' && (
+                <div class="d-rw">
+                  <dt>Alasan</dt>
+                  <dd>{reasonLabel(r.hiddenReason)}</dd>
+                </div>
+              )}
+              {r.reviewedAt && (
+                <div class="d-rw">
+                  <dt>Diperiksa</dt>
+                  <dd>
+                    {stamp(r.reviewedAt, true)} WIB
+                    <small>oleh {r.reviewerName ?? 'staf yang sudah dihapus'}</small>
+                  </dd>
+                </div>
+              )}
+            </dl>
+            <p class="d-note">
+              Ulasan tampil sebagaimana ditulis, termasuk bintang rendah. Sembunyikan hanya bila
+              memuat data pribadi, kata kasar, atau atas permintaan penulisnya. Keluhan ditanggapi
+              dalam 3 hari kerja lewat kontak di reservasi.
+            </p>
+            <div class="r-acts">
+              {r.status !== 'verified' && (
+                <form method="post" action={self} data-once>
+                  <input type="hidden" name="aksi" value="tampil" />
+                  <button class="d-bt" data-tone="primary" type="submit">
+                    Tampilkan di situs
+                  </button>
+                </form>
+              )}
+            </div>
+            {r.status !== 'hidden' && (
+              <form class="r-acts" method="post" action={self} data-once>
+                <input type="hidden" name="aksi" value="sembunyi" />
+                <label class="d-sr" for="alasan">
+                  Alasan menyembunyikan
+                </label>
+                <select class="d-in" id="alasan" name="alasan" required>
+                  <option value="">Pilih alasan</option>
+                  {Object.entries(HIDE_REASONS).map(([v, label]) => (
+                    <option value={v}>{label}</option>
+                  ))}
+                </select>
+                <button class="d-bt" type="submit">
+                  Sembunyikan
+                </button>
+              </form>
+            )}
+          </section>
+        </div>
+      </div>
+    </>
+  )}
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>

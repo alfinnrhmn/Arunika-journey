@@ -1,0 +1,226 @@
+---
+// Ubah cerita Jurnal. POST `aksi`: simpan | terbitkan | jadwalkan (dari form utama) atau draf | arsip | hapus (tombol
+// status). Semua diputuskan di server (features/journal/admin.ts). Galat isian: form tampil lagi (422); aksi status:
+// 303 kembali ke halaman ini dengan kunci tetap. Izin `konten.kelola`.
+import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-jadwal.css';
+import '../../../styles/pages/dashboard-journal.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Badge from '../../../components/dashboard/Badge.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import PostForm from '../../../components/dashboard/PostForm.astro';
+import { stamp } from '../../../components/dashboard/lib';
+import {
+  postFlash,
+  postValuesFromForm,
+  postValuesFromPost,
+} from '../../../components/dashboard/post-form';
+import {
+  deletePost,
+  getPostForEdit,
+  isPostError,
+  parsePostForm,
+  postFormOptions,
+  postView,
+  POST_VIEW_LABEL,
+  savePost,
+  setPostStatus,
+  type PostAction,
+} from '../../../features/journal/admin';
+import { guard, isUuid } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'konten.kelola');
+if ('response' in g) return g.response;
+
+const id = Astro.params.id ?? '';
+const db = getDb();
+const self = `/dashboard/journal/${id}`;
+let issues: Record<string, string> = {};
+let notice: string | null = null;
+let posted: ReturnType<typeof postValuesFromForm> | null = null;
+
+if (Astro.request.method === 'POST' && isUuid(id)) {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  const aksi = String(form?.get('aksi') ?? '');
+  try {
+    if (aksi === 'draf' || aksi === 'arsip') {
+      await setPostStatus(db, {
+        id,
+        actorId: g.staff.id,
+        to: aksi === 'draf' ? 'draft' : 'archived',
+      });
+      return Astro.redirect(`${self}?hasil=${aksi}`, 303);
+    }
+    if (aksi === 'hapus') {
+      await deletePost(db, { id, actorId: g.staff.id });
+      return Astro.redirect('/dashboard/journal?hasil=dihapus', 303);
+    }
+    if (aksi === 'simpan' || aksi === 'terbitkan' || aksi === 'jadwalkan') {
+      posted = postValuesFromForm(form);
+      if (!form) throw new Error('form');
+      const input = parsePostForm(form);
+      await savePost(db, { id, actorId: g.staff.id, input, action: aksi as PostAction });
+      const hasil =
+        aksi === 'terbitkan' ? 'terbit' : aksi === 'jadwalkan' ? 'dijadwalkan' : 'disimpan';
+      return Astro.redirect(`${self}?hasil=${hasil}`, 303);
+    }
+    return Astro.redirect(`${self}?galat=aksi`, 303);
+  } catch (e) {
+    if (!isPostError(e)) throw e;
+    if (e.code === 'post_not_found')
+      return Astro.redirect('/dashboard/journal?galat=tidak-ditemukan', 303);
+    if (!posted) return Astro.redirect(`${self}?galat=status`, 303);
+    issues = e.issues;
+    notice =
+      e.code === 'invalid_state'
+        ? e.message
+        : 'Perubahan belum tersimpan. Perbaiki isian yang ditandai merah.';
+    Astro.response.status = 422;
+  }
+}
+
+const post = await getPostForEdit(db, id);
+if (!post) Astro.response.status = 404;
+const flash = notice
+  ? null
+  : postFlash(Astro.url.searchParams.get('hasil'), Astro.url.searchParams.get('galat'));
+const now = new Date();
+const view = post ? postView(post.status, post.publishAt, now) : undefined;
+const values = posted ?? (post ? postValuesFromPost(post) : null);
+const options = post ? await postFormOptions(db) : null;
+const TONE = { terbit: 'ok', terjadwal: 'info', draf: 'warn', arsip: 'neutral' } as const;
+---
+
+<Dashboard
+  title={post ? `Ubah: ${post.title}` : 'Cerita tidak ditemukan'}
+  crumb={['Konten', 'Journal', post ? post.title : 'Tidak ditemukan']}
+  active="journal"
+>
+  <a class="r-back" href="/dashboard/journal">
+    <Icon name="arrow" size={14} /> Kembali ke Journal
+  </a>
+
+  {flash && (
+    <div class="d-flash" data-tone={flash.tone} role="status">
+      <Icon name={flash.tone === 'bad' ? 'alert' : 'check'} size={16} />
+      <span>{flash.text}</span>
+    </div>
+  )}
+  {notice && (
+    <div class="d-flash" data-tone="bad" role="alert">
+      <Icon name="alert" size={16} />
+      <span>{notice}</span>
+    </div>
+  )}
+
+  {!post || !values || !options || !view ? (
+    <section class="d-pn">
+      <div class="d-empty">
+        <b>Cerita tidak ditemukan</b>
+        Tautannya mungkin salah, atau cerita ini sudah dihapus.{' '}
+        <a class="ac" href="/dashboard/journal">
+          Kembali ke daftar
+        </a>
+      </div>
+    </section>
+  ) : (
+    <>
+      <div class="d-ph">
+        <div>
+          <div class="r-head">
+            <h1>{post.title}</h1>
+            <Badge tone={TONE[view]} label={POST_VIEW_LABEL[view]} />
+          </div>
+          <p>
+            {view === 'terbit' &&
+              `Terbit ${stamp(post.publishedAt ?? post.publishAt ?? post.updatedAt, true)} WIB · `}
+            {view === 'terjadwal' &&
+              post.publishAt &&
+              `Tayang ${stamp(post.publishAt, true)} WIB · `}
+            Diubah {stamp(post.updatedAt, true)} WIB
+          </p>
+        </div>
+        <div class="btns">
+          <a
+            class="d-bt"
+            href={`/dashboard/journal/${post.id}/pratinjau`}
+            target="_blank"
+            rel="noopener"
+          >
+            Pratinjau
+          </a>
+          {view === 'terbit' && (
+            <a
+              class="d-bt"
+              data-tone="ghost"
+              href={`/journal/${post.slug}`}
+              target="_blank"
+              rel="noopener"
+            >
+              Buka di situs
+            </a>
+          )}
+        </div>
+      </div>
+
+      <PostForm
+        action={self}
+        values={values}
+        issues={issues}
+        options={options}
+        view={view}
+        cancelHref="/dashboard/journal"
+      />
+
+      <section class="d-pn jr-status" aria-labelledby="h-status">
+        <header>
+          <h2 id="h-status">Status cerita</h2>
+        </header>
+        <div class="r-acts">
+          {view !== 'draf' && (
+            <form method="post" action={self} data-once>
+              <input type="hidden" name="aksi" value="draf" />
+              <button class="d-bt" type="submit">
+                {view === 'arsip' ? 'Kembalikan ke draf' : 'Tarik ke draf'}
+              </button>
+            </form>
+          )}
+          {view !== 'arsip' && (
+            <form
+              method="post"
+              action={self}
+              data-once
+              data-confirm="Arsipkan cerita ini? Cerita tidak lagi tampil di situs, tetapi tetap tersimpan."
+            >
+              <input type="hidden" name="aksi" value="arsip" />
+              <button class="d-bt" type="submit">
+                Arsipkan
+              </button>
+            </form>
+          )}
+          <form
+            method="post"
+            action={self}
+            data-once
+            data-confirm="Hapus cerita ini? Cerita hilang dari daftar dan tidak bisa dikembalikan dari dashboard."
+          >
+            <input type="hidden" name="aksi" value="hapus" />
+            <button class="d-bt" data-tone="danger" type="submit">
+              Hapus cerita
+            </button>
+          </form>
+        </div>
+      </section>
+    </>
+  )}
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>

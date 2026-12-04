@@ -1,4 +1,5 @@
 ---
+import { BUSINESS } from '../../content/business';
 // Blok ajakan di ujung dokumen legal dan Pusat Bantuan. Bawaan: kotak gelap (ink) dengan tombol "Hubungi kami"
 // ke /contact. Dengan `photo`: ajakan berlatar foto (Legalitas). Teks dari data, lewat <Inline>.
 import HFArrowButton from '../hf/HFArrowButton.astro';
@@ -20,7 +21,7 @@ const {
   heading,
   text,
   button = { label: 'Hubungi kami', href: '/contact' },
-  aside = { label: 'WhatsApp [nomor: diisi klien]' },
+  aside = { label: `WhatsApp ${BUSINESS.whatsapp.display}` },
   photo,
   photoAlt = '',
 } = Astro.props;

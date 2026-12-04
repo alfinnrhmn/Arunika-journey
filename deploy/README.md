@@ -32,14 +32,15 @@ deploy/scripts/ops.sh create-user --email owner@domain-anda.id --name "Nama Leng
 
 Skrip dijalankan di dalam container aplikasi lewat `deploy/scripts/ops.sh <nama> [argumen]`. Image produksi tidak berisi kode sumber maupun alat pengembangan; skrip ini dibundel menjadi JavaScript (`dist/ops/`) saat image dibangun.
 
-| Nama | Kegunaan |
-|---|---|
-| `create-user --email .. --name .. --role owner|admin_ops` | Membuat akun staf (Owner pertama, atau bila UI undangan tidak bisa dipakai) |
-| `reset-link --email ..` | Tautan atur ulang sandi sekali pakai bila email tidak terkirim |
-| `reset-2fa --email ..` | Mereset 2FA staf yang kehilangan aplikasi autentikator |
-| `housekeeping` | Melepas hold kedaluwarsa, menyapu pelunasan, proposal, waitlist, lalu mengirim antrean email |
-| `send-outbox` | Mengirim antrean email saja |
-| `media-thumbs` | Melengkapi versi kecil/besar foto sekaligus (biasanya otomatis bertahap) |
+| Nama                                           | Kegunaan                                                                                     |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `create-user --email .. --name .. --role owner | admin_ops`                                                                                   | Membuat akun staf (Owner pertama, atau bila UI undangan tidak bisa dipakai) |
+| `reset-link --email ..`                        | Tautan atur ulang sandi sekali pakai bila email tidak terkirim                               |
+| `reset-2fa --email ..`                         | Mereset 2FA staf yang kehilangan aplikasi autentikator                                       |
+| `housekeeping`                                 | Melepas hold kedaluwarsa, menyapu pelunasan, proposal, waitlist, lalu mengirim antrean email |
+| `send-outbox`                                  | Mengirim antrean email saja                                                                  |
+| `media-thumbs`                                 | Melengkapi versi kecil/besar foto sekaligus (biasanya otomatis bertahap)                     |
+| `media-upload-foto [--dir ..] [--ganti]`       | Mengunggah foto bawaan situs ke wadah media (sekali per server, lihat di bawah)              |
 
 Housekeeping juga berjalan oportunistik saat ada pengunjung; jadwalkan lewat cron agar tetap berjalan saat sepi:
 
@@ -47,6 +48,21 @@ Housekeeping juga berjalan oportunistik saat ada pengunjung; jadwalkan lewat cro
 # crontab -e (pengguna yang bisa menjalankan docker)
 */15 * * * * cd /path/ke/Arunika-journey && deploy/scripts/ops.sh housekeeping >> /var/log/arunika-housekeeping.log 2>&1
 ```
+
+## Foto bawaan situs
+
+Folder `public/foto` (foto halaman depan, paket, jurnal) tidak ada di repo publik, jadi image yang dibangun dari Git tidak berisi foto itu. Unggah sekali ke wadah media; rute `/foto/...` lalu membacanya dari sana (atau langsung dari bucket publik bila `PUBLIC_MEDIA_BASE` terisi). Aman diulang: foto yang sudah ada dilewati.
+
+```sh
+# di server: salin folder foto dari komputer Anda, lalu masukkan ke container
+docker compose -p arunika -f deploy/compose.release.yml --env-file deploy/.env cp ./foto app:/tmp/foto
+deploy/scripts/ops.sh media-upload-foto --dir /tmp/foto
+
+# atau dari komputer pengembang langsung ke R2 (isi STORAGE_DRIVER=r2 dan R2_* di .env lokal)
+npm run media:upload-foto
+```
+
+Dengan `STORAGE_DRIVER=local` foto masuk volume `uploads` dan ikut `backup.sh`. Isi `PUBLIC_MEDIA_BASE` hanya setelah foto diunggah ke bucket, supaya tidak ada gambar rusak.
 
 ## Upgrade
 
@@ -79,10 +95,10 @@ Migrasi **tidak pernah** di-rollback dengan perintah `down` di produksi (bisa me
 
 ## Gejala dan pemeriksaan
 
-| Gejala | Periksa |
-|---|---|
+| Gejala                  | Periksa                                                                                |
+| ----------------------- | -------------------------------------------------------------------------------------- |
 | Situs tidak bisa dibuka | `docker compose ... ps`; `smoke.sh`; sertifikat (`TLS_MODE`, DNS, mode SSL Cloudflare) |
-| `/readyz` membalas 503 | Database belum sehat: `docker compose ... logs postgres`; cek `DB_*` di `deploy/.env` |
-| Aplikasi restart terus | `docker compose ... logs app`; kemungkinan migrasi gagal (log "Migrasi gagal") |
+| `/readyz` membalas 503  | Database belum sehat: `docker compose ... logs postgres`; cek `DB_*` di `deploy/.env`  |
+| Aplikasi restart terus  | `docker compose ... logs app`; kemungkinan migrasi gagal (log "Migrasi gagal")         |
 
 Log aplikasi: `docker compose -p arunika -f deploy/compose.release.yml --env-file deploy/.env logs -f app`.

@@ -1,3 +1,4 @@
+import { BUSINESS } from '../../../content/business';
 /** Kata bilangan untuk judul itinerary ("Dua hari, satu malam"); di atas sepuluh memakai angka. */
 const WORDS = [
   'nol',
@@ -23,8 +24,8 @@ export function itineraryHeading(days: number, nights: number): { lead: string; 
   return { lead, em: nights > 0 ? `${word(nights)} malam` : 'tanpa menginap' };
 }
 
-/** Nomor WhatsApp admin: [diisi klien] sampai klien memberi nomor (digit saja, format internasional). */
-export const WHATSAPP_NUMBER = '[diisi klien]';
+/** Nomor WhatsApp admin (digit saja, format internasional) dari profil usaha. */
+export const WHATSAPP_NUMBER: string = BUSINESS.whatsapp.digits;
 export const whatsappHref: string | undefined = /^\d{8,15}$/.test(WHATSAPP_NUMBER)
   ? `https://wa.me/${WHATSAPP_NUMBER}`
   : undefined;

@@ -1,8 +1,8 @@
 /**
  * Kebijakan waktu pembayaran DP untuk booking Private Trip (dibuat admin dari proposal yang disetujui).
- * Berbeda dari Open Trip: tidak ada kursi yang ditahan, jadi batasnya hari, bukan menit. Angkanya USULAN;
- * klien menentukan angka final ("batas waktu pembayaran" di proposal masih [ditentukan klien]). Sengaja berupa
- * konstanta bernama dan bukan Pengaturan, sampai klien memutuskan dan Pengaturan punya kolomnya.
+ * Berbeda dari Open Trip: tidak ada kursi yang ditahan, jadi batasnya jam, bukan menit. Angkanya bawaan umum yang
+ * ditetapkan pemilik (2026-12-04): DP dalam 72 jam (3 x 24 jam) sejak booking dibuat, diperpanjang 48 jam bila bukti
+ * ditolak. Konstanta bernama (bukan Pengaturan) sampai kasus nyata menuntut angka lain.
  */
 
 /** Batas bayar DP sejak booking dibuat. */

@@ -26,16 +26,21 @@ type Db = ReturnType<typeof getDb>;
 /**
  * Pelunasan (sisa pembayaran setelah DP). Aturan bisnis:
  *  - Saat DP disetujui, booking mendapat `balance_status = due` dan batas pelunasan `balance_due_date` = tanggal berangkat
- *    dikurangi `balanceDueDays` (Pengaturan; usulan 7 hari, klien belum menentukan). Bila batas itu sudah lewat atau
+ *    dikurangi `balanceDueDays` (Pengaturan; bawaan 7 hari / H-7). Bila batas itu sudah lewat atau
  *    terlalu dekat, pelanggan diberi paling sedikit satu hari, dan batas tidak pernah melewati hari berangkat.
  *    Private Trip tanpa tanggal berangkat: batas kosong (tidak ada pengingat atau penandaan lewat tempo otomatis).
  *  - Pelanggan membayar sisa lewat transfer manual dan mengunggah bukti di halaman pesanan; admin memverifikasi di antrean
  *    Pembayaran (jalur yang sama dengan DP). Jumlahnya dihitung server: total dikurangi semua pembayaran yang lunas.
  *  - Penyapu (idempotent, aman paralel, dipanggil housekeeping dan skrip): tandai `overdue` setelah batas lewat, kirim satu
  *    pengingat saat batas tinggal `REMINDER_DAYS` hari, dan tandai booking `completed` setelah perjalanan berakhir dan
- *    tidak ada sisa tagihan. Booking yang sudah lewat tempo tidak dibatalkan otomatis: konsekuensinya keputusan klien.
+ *    tidak ada sisa tagihan.
+ *  - Konsekuensi lewat tempo (bawaan umum, pemilik 2026-12-04): setelah `OVERDUE_CANCEL_GRACE_DAYS` hari masa tenggang,
+ *    booking dibatalkan otomatis (`sweepOverdueCancellations`, cancel.ts) dengan refund menurut kebijakan batal. Staf
+ *    dapat memperpanjang batas pelunasan (`extendBalanceDue`) untuk mencegahnya.
  */
 export const REMINDER_DAYS = 3;
+/** Masa tenggang setelah batas pelunasan sebelum booking dibatalkan otomatis. */
+export const OVERDUE_CANCEL_GRACE_DAYS = 2;
 
 /** Batas pelunasan: tanggal berangkat − hari, minimal besok, maksimal hari berangkat. Tanpa tanggal berangkat: null. */
 export function computeBalanceDueDate(opts: {
@@ -280,6 +285,7 @@ export async function sweepBalances(db: Db, now: Date = new Date()): Promise<Bal
           nama: b.name,
           sisa: formatRupiah(rest),
           jatuh_tempo: b.due,
+          batal_otomatis: b.due ? addDaysIso(b.due, OVERDUE_CANCEL_GRACE_DAYS + 1) : '',
         },
       });
     }
@@ -356,6 +362,77 @@ export async function sweepBalances(db: Db, now: Date = new Date()): Promise<Bal
   });
 
   return { overdue, reminded, completed };
+}
+
+export const EXTEND_REASON_MIN = 3;
+export const EXTEND_REASON_MAX = 500;
+
+/**
+ * Staf memperpanjang batas pelunasan booking Confirmed yang masih berutang (`due` atau `overdue`): batas baru harus
+ * sesudah hari ini dan sesudah batas lama, dan tidak melewati hari berangkat. Status kembali `due` (penandaan lewat
+ * tempo dan pembatalan otomatis mengikuti batas baru), pengingat diulang, audit dan email tercatat.
+ */
+export async function extendBalanceDue(
+  db: Db,
+  input: { bookingId: string; actorId: string; dueDate: string; reason: string },
+  now: Date = new Date(),
+) {
+  const reason = input.reason.trim();
+  if (reason.length < EXTEND_REASON_MIN || reason.length > EXTEND_REASON_MAX) {
+    throw new BookingError('reason_required', 'Alasan wajib diisi (3 sampai 500 karakter)');
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.dueDate)) {
+    throw new BookingError('due_invalid', 'Tanggal batas pelunasan tidak sah');
+  }
+  return db.transaction(async (tx) => {
+    const [b] = await tx
+      .select()
+      .from(bookings)
+      .where(eq(bookings.id, input.bookingId))
+      .for('update');
+    if (!b) throw new BookingError('booking_not_found', 'Booking tidak ditemukan');
+    if (b.status !== 'confirmed' || (b.balanceStatus !== 'due' && b.balanceStatus !== 'overdue')) {
+      throw new BookingError(
+        'invalid_state',
+        'Booking ini tidak punya sisa pelunasan yang bisa diperpanjang',
+      );
+    }
+    const today = todayInJakarta(now);
+    const departure = await departureOf(tx, b);
+    const tooEarly =
+      input.dueDate <= today || (b.balanceDueDate !== null && input.dueDate <= b.balanceDueDate);
+    if (tooEarly || (departure !== null && input.dueDate > departure)) {
+      throw new BookingError(
+        'due_invalid',
+        'Batas baru harus sesudah hari ini dan batas lama, dan tidak melewati hari berangkat',
+        { max: departure },
+      );
+    }
+    await tx
+      .update(bookings)
+      .set({ balanceStatus: 'due', balanceDueDate: input.dueDate, balanceRemindedAt: null })
+      .where(eq(bookings.id, b.id));
+    await writeAudit(tx, {
+      actorId: input.actorId,
+      action: 'booking.balance_extended',
+      entity: 'booking',
+      entityId: b.id,
+      before: { balanceStatus: b.balanceStatus, dueDate: b.balanceDueDate },
+      after: { balanceStatus: 'due', dueDate: input.dueDate, code: b.code, reason },
+    });
+    const { rest } = await paidAndRest(tx, b.id, b.totalAmount);
+    await queueEmail(tx, {
+      template: 'balance_extended',
+      to: b.contactEmail,
+      payload: {
+        kode_booking: b.code,
+        nama: b.contactName,
+        sisa: formatRupiah(rest),
+        jatuh_tempo: input.dueDate,
+      },
+    });
+    return { code: b.code, dueDate: input.dueDate };
+  });
 }
 
 /** Ringkasan teks untuk email dan tampilan: "Sab, 12 Des 2026" atau kosong. */

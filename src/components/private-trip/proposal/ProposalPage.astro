@@ -1,8 +1,8 @@
 ---
 // Halaman Proposal Review (gaya Red Dot). Menerima data berbentuk baris DB (ProposalView) dan memilih
 // tampilan menurut status: review (menunggu persetujuan), revision (revisi diminta), approved, expired.
-// Setujui dan Minta revisi tersambung ke server (form POST di ReviewView). Unduh PDF belum ada, jadi tidak
-// ditampilkan; yang tersedia: tautan WhatsApp (bila nomornya sudah diisi klien) dan cetak browser.
+// Setujui dan Minta revisi tersambung ke server (form POST di ReviewView). Unduh PDF dibuat server
+// (features/pdf/proposal.ts) dan ada di blok kontak; tautan WhatsApp memakai nomor dari profil usaha.
 import Public from '../../../layouts/Public.astro';
 import HFNavRD from '../../hf/HFNavRD.astro';
 import '../../../styles/pages/booking-status.css';
@@ -45,11 +45,4 @@ const kind = proposalKind(view);
     {kind === 'expired' && <ExpiredView view={view} />}
     {kind === 'closed' && <ClosedView view={view} />}
   </main>
-  <script>
-    // Tombol cetak hanya berguna dengan JavaScript, jadi baru ditampilkan di sini.
-    document.querySelectorAll<HTMLButtonElement>('[data-print]').forEach((btn) => {
-      btn.hidden = false;
-      btn.addEventListener('click', () => window.print());
-    });
-  </script>
 </Public>

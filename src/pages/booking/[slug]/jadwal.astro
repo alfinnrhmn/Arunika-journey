@@ -1,4 +1,5 @@
 ---
+import { BUSINESS } from '../../../content/business';
 // Booking Open Trip, langkah 1: jadwal dan jumlah peserta (frame Doop KWTznrt3Rq). Form HTML biasa yang
 // POST ke URL yang sama (POST-Redirect-GET); JavaScript hanya menambah pratinjau harga dan penghitung.
 // Kuota/tanggal bermasalah dirender di URL ini juga (frame lS0xlbyE5q dan Zyfs4lwofL, HTTP 409).
@@ -297,8 +298,8 @@ const pageTitle = flow ? `Pilih jadwal dan peserta | ${flow.detail.title} | Arun
             label="Anak"
             sub={
               flow.childPrice != null
-                ? `${formatRupiah(flow.childPrice)} / anak · usia [ditentukan klien]`
-                : 'Usia dan harga: [ditentukan klien]'
+                ? `${formatRupiah(flow.childPrice)} / anak · ${BUSINESS.childAge}`
+                : `Anak (${BUSINESS.childAge}) membayar harga dewasa`
             }
             value={children}
             min={0}

@@ -18,9 +18,12 @@ export const ABILITIES = {
   'request.kelola': BOTH,
   /** Verifikasi pembayaran (setujui atau tolak bukti transfer). */
   'pembayaran.verifikasi': BOTH,
+  /** Kotak masuk pesan dari formulir Kontak; menghapus (spam) hanya Owner. */
+  'pesan.kelola': BOTH,
+  'pesan.hapus': OWNER,
   /** Persetujuan refund: hanya Owner (DB-06). */
   'refund.setujui': OWNER,
-  /** Paket dan Destinasi: konten dapat diubah keduanya; harga hanya Owner (admin: [ditentukan klien], ditolak dulu). */
+  /** Paket dan Destinasi: konten dapat diubah keduanya; harga hanya Owner (admin ditolak). */
   'paket.konten': BOTH,
   'paket.harga': OWNER,
   /** Halaman, Post/Journal, Dokumentasi, Testimoni, Media, Sampah. */

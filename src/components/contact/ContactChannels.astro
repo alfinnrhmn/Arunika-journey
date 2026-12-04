@@ -1,7 +1,19 @@
 ---
-// Kanal kontak + kartu "Formulir segera tersedia" (formulir belum tersambung ke server; lihat ContactForm.astro).
+// Kanal kontak + panel formulir. Formulir dikirim ke POST /contact (pages/contact.astro); setelah tersimpan halaman
+// dialihkan ke `?terkirim=1#pesan` dan panel menampilkan tanda terkirim. Galat validasi dirender ulang di sini.
 import HFIcon from '../hf/HFIcon.astro';
-import { contactChannels as c, contactFormSoon as s } from '../../content/about';
+import ContactForm from './ContactForm.astro';
+import { contactChannels as c, contactPanel as s } from '../../content/about';
+
+type Field = 'topik' | 'nama' | 'email' | 'whatsapp' | 'kode' | 'pesan';
+interface Props {
+  sent?: boolean;
+  values?: Partial<Record<Field, string>>;
+  errors?: Partial<Record<Field, string>>;
+  /** Pesan galat umum (sudah siap tampil) di atas formulir. */
+  formError?: string;
+}
+const { sent = false, values, errors, formError } = Astro.props;
 ---
 
 <section class="ct-main" id="jalur" aria-labelledby="ct-jalur-h">
@@ -32,9 +44,22 @@ import { contactChannels as c, contactFormSoon as s } from '../../content/about'
     <h2 class="ct-h2 ct-h2-s">
       {s.titleA} <i>{s.titleI}</i>
     </h2>
-    <p class="ct-soon" role="status">
-      <span class="ct-soon-d">{s.note}</span>
-      <span class="ct-soon-m">{s.noteMobile}</span>
-    </p>
+    {sent ? (
+      <div class="ct-note" role="status">
+        <b>{s.sentTitle}</b>
+        {s.sentText}
+        <br />
+        <a href="/contact#pesan">{s.sendAnother}</a>
+      </div>
+    ) : (
+      <>
+        {formError && (
+          <p class="ct-note" data-tone="bad" role="alert">
+            {formError}
+          </p>
+        )}
+        <ContactForm values={values} errors={errors} />
+      </>
+    )}
   </div>
 </section>

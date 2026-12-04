@@ -841,3 +841,19 @@
     min-width: 0;
   }
 }
+
+/* Ulasan terverifikasi yang panjang: kutipan mengecil bertingkat agar muat di kotak 640px (isi tidak dipotong). */
+@media (min-width: 1024px) {
+  .tl19[data-len='m'] {
+    font-size: 34px;
+  }
+  .tl19[data-len='l'] {
+    font-size: 26px;
+    line-height: 1.3;
+  }
+  .tl19[data-len='xl'] {
+    font-size: 19px;
+    line-height: 1.45;
+    letter-spacing: 0;
+  }
+}

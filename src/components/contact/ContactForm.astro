@@ -1,9 +1,7 @@
 ---
 /**
- * Formulir kontak (acuan frame Kontak). BELUM DIPASANG di halaman /contact: penanganan server
- * (POST /contact, validasi, penyimpanan, pembatasan laju, pengiriman) dibangun di tahap backend.
- * Saat server siap: pasang `<ContactForm />` di tempat kartu "segera tersedia" (ContactFormSoon) dan
- * kirim `values` / `errors` dari hasil validasi server. Semantik penuh: label terhubung, `aria-describedby`
+ * Formulir kontak (acuan frame Kontak), dipasang di panel ContactChannels dan dikirim ke POST /contact. Bekerja tanpa
+ * JavaScript: server memvalidasi dan merender ulang dengan `values` / `errors`. Semantik penuh: label terhubung, `aria-describedby`
  * ke petunjuk dan galat, `autocomplete`, teks 16px agar iOS tidak memperbesar, kolom galat per bidang.
  */
 import { contactForm as f } from '../../content/about';
@@ -147,6 +145,7 @@ const topik = values.topik ?? f.topics[0];
       rows="4"
       placeholder={f.message.placeholder}
       required
+      maxlength="2000"
       aria-invalid={errors.pesan ? 'true' : undefined}
       aria-describedby={errors.pesan ? 'ct-err-pesan' : undefined}
     >{values.pesan}</textarea>
@@ -155,6 +154,11 @@ const topik = values.topik ?? f.topics[0];
         {errors.pesan}
       </p>
     )}
+  </div>
+
+  <div class="ct-hp" aria-hidden="true">
+    <label for="ct-web">Situs web (jangan diisi)</label>
+    <input id="ct-web" name="website" type="text" tabindex="-1" autocomplete="off" />
   </div>
 
   <div class="ct-foot">

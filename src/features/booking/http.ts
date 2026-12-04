@@ -84,6 +84,7 @@ export function uiStateFor(error: BookingError): BookingUiState {
     case 'reason_required':
     case 'payment_invalid':
     case 'move_invalid':
+    case 'due_invalid':
     case 'resend_too_soon':
       return 'invalid';
   }

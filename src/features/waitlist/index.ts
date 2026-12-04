@@ -5,7 +5,14 @@ import type { getDb } from '../../server/db';
 import type { Executor } from '../../server/db/codes';
 import { scheduleWaitlist, trips } from '../../server/db/schema';
 import { queueEmail } from '../../server/outbox';
+import { csvCell, wibStamp } from '../audit/log';
 import { contactSchema } from '../booking/schemas';
+import {
+  readUnsubscribeToken,
+  unsubscribePath,
+  unsubscribeSecret,
+  unsubscribeToken,
+} from './unsubscribe';
 
 type Db = ReturnType<typeof getDb>;
 
@@ -22,6 +29,8 @@ type Db = ReturnType<typeof getDb>;
  *  - Pendaftaran hanya diterima bila paket memang sedang tanpa jadwal yang bisa dipesan (definisi yang sama dengan
  *    halaman trip). Penyapu memakai definisi yang lebih ketat (memperhitungkan batas pesan) agar pemberitahuan tidak
  *    dikirim untuk jadwal yang sebenarnya sudah tidak bisa dipesan.
+ *  - Email pemberitahuan membawa tautan berhenti bertanda tangan (lihat unsubscribe.ts); pelanggan menghapus sendiri
+ *    pendaftarannya lewat halaman /beri-tahu/berhenti. Staf juga bisa menghapus dan mengekspor CSV di Ubah Paket.
  *  - Audit tanpa email (data pribadi).
  */
 export const MAX_ACTIVE_PER_EMAIL = 10;
@@ -130,6 +139,7 @@ export async function joinWaitlist(
  */
 export async function notifyWaitlist(db: Db, now: Date = new Date(), batch = 200) {
   const today = todayInJakarta(now);
+  const secret = unsubscribeSecret();
   return db.transaction(async (tx) => {
     const rows = await tx
       .select({
@@ -156,7 +166,11 @@ export async function notifyWaitlist(db: Db, now: Date = new Date(), batch = 200
       await queueEmail(tx, {
         template: 'waitlist_schedule_open',
         to: r.email,
-        payload: { paket: r.title, link: `/trips/${r.slug}#pesan` },
+        payload: {
+          paket: r.title,
+          link: `/trips/${r.slug}#pesan`,
+          unsubscribe: unsubscribePath(unsubscribeToken(r.id, secret)),
+        },
       });
     }
     if (rows.length > 0) {
@@ -247,4 +261,82 @@ export async function removeWaitlistEntry(
     });
     return true;
   });
+}
+
+// ------------------------------------------------------------------------------------------------
+// Berhenti lewat tautan email
+// ------------------------------------------------------------------------------------------------
+
+export type UnsubscribeLookup =
+  { status: 'invalid' } | { status: 'gone' } | { status: 'found'; tripTitle: string };
+
+/** Untuk halaman konfirmasi: token sah dan pendaftarannya masih ada? Email tidak dikembalikan. */
+export async function lookupUnsubscribe(
+  db: Executor,
+  token: string,
+  secret: string = unsubscribeSecret(),
+): Promise<UnsubscribeLookup> {
+  const id = readUnsubscribeToken(token, secret);
+  if (!id) return { status: 'invalid' };
+  const [row] = await db
+    .select({ title: trips.title })
+    .from(scheduleWaitlist)
+    .innerJoin(trips, eq(trips.id, scheduleWaitlist.tripId))
+    .where(eq(scheduleWaitlist.id, id));
+  return row ? { status: 'found', tripTitle: row.title } : { status: 'gone' };
+}
+
+/**
+ * Pelanggan berhenti: baris pendaftar dihapus (bukan sekadar ditandai), sehingga emailnya tidak disimpan lagi.
+ * `gone` bila sudah dihapus sebelumnya (klik dua kali, staf sudah menghapus); audit tanpa email.
+ */
+export async function unsubscribeWaitlist(
+  db: Db,
+  token: string,
+  secret: string = unsubscribeSecret(),
+): Promise<'invalid' | 'gone' | 'removed'> {
+  const id = readUnsubscribeToken(token, secret);
+  if (!id) return 'invalid';
+  return db.transaction(async (tx) => {
+    const [gone] = await tx
+      .delete(scheduleWaitlist)
+      .where(eq(scheduleWaitlist.id, id))
+      .returning({ tripId: scheduleWaitlist.tripId, notifiedAt: scheduleWaitlist.notifiedAt });
+    if (!gone) return 'gone' as const;
+    await writeAudit(tx, {
+      actorId: null,
+      action: 'waitlist.unsubscribed',
+      entity: 'trip',
+      entityId: gone.tripId,
+      before: { notified: gone.notifiedAt !== null },
+    });
+    return 'removed' as const;
+  });
+}
+
+// ------------------------------------------------------------------------------------------------
+// Ekspor CSV
+// ------------------------------------------------------------------------------------------------
+
+/** Batas baris ekspor per paket. */
+export const WAITLIST_EXPORT_MAX = 5000;
+
+/** CSV pendaftar satu paket (urutan sama dengan daftar di dashboard). Sel rumus dinetralkan. */
+export function waitlistCsv(items: WaitlistEntry[]): string {
+  const head = ['Email', 'Status', 'Daftar (WIB)', 'Diberi tahu (WIB)'];
+  const lines = [head.map(csvCell).join(',')];
+  for (const w of items) {
+    lines.push(
+      [
+        w.email,
+        w.notifiedAt ? 'Sudah diberi tahu' : 'Menunggu',
+        wibStamp(w.createdAt),
+        w.notifiedAt ? wibStamp(w.notifiedAt) : '',
+      ]
+        .map(csvCell)
+        .join(','),
+    );
+  }
+  // BOM agar Excel membaca UTF-8; CRLF sesuai RFC 4180.
+  return `\uFEFF${lines.join('\r\n')}\r\n`;
 }

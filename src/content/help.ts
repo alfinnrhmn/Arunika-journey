@@ -3,11 +3,12 @@
  *
  * SEMENTARA: data statis dari frame desain. Nanti diganti data dari server (CMS: tabel FAQ dan halaman
  * bantuan) tanpa mengubah komponen di `src/components/help/**`. Teks diambil apa adanya; angka contoh
- * tetap berlabel contoh dan nilai yang belum diputuskan klien tetap `[ditentukan klien]` / `[diisi klien]`.
+ * tetap berlabel contoh; identitas, kontak, dan estimasi diambil dari profil usaha contoh (content/business.ts).
  * JANGAN mengisi placeholder dengan karangan sendiri.
  *
  * Penanda teks dalam string (diurai aman, tanpa HTML mentah): **tebal**  *miring*  [teks](/jalur)
  */
+import { BUSINESS } from './business';
 
 export type FaqCategory = 'umum' | 'open' | 'private' | 'bayar';
 
@@ -36,7 +37,7 @@ export const faqs: FaqItem[] = [
   {
     category: 'bayar',
     q: 'Berapa DP yang harus dibayar?',
-    a: 'Besaran DP ditampilkan di ringkasan pesanan sebelum Anda membayar, contohnya 30% dari total. Sisa pembayaran dilunasi sesuai jadwal pelunasan yang tertera pada booking Anda. Besaran dan jadwal final: [ditentukan klien].',
+    a: 'Besaran DP ditampilkan di ringkasan pesanan sebelum Anda membayar, contohnya 30% dari total. Sisa pembayaran dilunasi paling lambat 7 hari sebelum berangkat (H-7); tanggal pastinya tertera di halaman booking Anda.',
   },
   {
     category: 'private',
@@ -46,7 +47,7 @@ export const faqs: FaqItem[] = [
   {
     category: 'private',
     q: 'Berapa lama proposal Private Trip dikirim?',
-    a: 'Tim kami meninjau permintaan Anda dan mengirim proposal dalam [estimasi waktu: diisi klien]. Anda bisa memantau statusnya di halaman [Cek Status](/cek-status) dengan nomor permintaan dan email.',
+    a: `Tim kami meninjau permintaan Anda dan mengirim proposal dalam ${BUSINESS.sla.proposal}. Anda bisa memantau statusnya di halaman [Cek Status](/cek-status) dengan nomor permintaan dan email.`,
   },
   {
     category: 'open',
@@ -56,7 +57,7 @@ export const faqs: FaqItem[] = [
   {
     category: 'bayar',
     q: 'Metode pembayaran apa saja yang tersedia?',
-    a: 'Transfer bank dan metode lain yang berlaku: [diisi klien]. Setelah membayar, unggah bukti transfer pada halaman booking agar tim dapat memverifikasi lebih cepat.',
+    a: `${BUSINESS.paymentMethods}. Setelah membayar, unggah bukti transfer pada halaman booking agar tim dapat memverifikasi lebih cepat.`,
   },
   {
     category: 'umum',
@@ -66,7 +67,7 @@ export const faqs: FaqItem[] = [
   {
     category: 'umum',
     q: 'Apakah perjalanan sudah termasuk asuransi?',
-    a: 'Cakupan asuransi pada setiap trip tercantum di bagian Termasuk dan Tidak termasuk pada halaman detail trip. Detail polis dan mitra asuransi: [diisi klien].',
+    a: `Cakupan asuransi pada setiap trip tercantum di bagian Termasuk dan Tidak termasuk pada halaman detail trip. ${BUSINESS.insurance}.`,
   },
 ];
 
@@ -142,23 +143,23 @@ export const paymentRows: { k: string; v: string; note: string }[] = [
   {
     k: 'Uang muka (DP)',
     v: 'Contoh 30% dari total',
-    note: 'Contoh: total Rp 2.500.000, DP Rp 750.000. Besaran final per trip: [ditentukan klien].',
+    note: 'Contoh: total Rp 2.500.000, DP Rp 750.000. Besaran DP tertera di ringkasan pesanan sebelum membayar.',
   },
   {
     k: 'Pelunasan',
-    v: 'Sebelum keberangkatan',
-    note: 'Batas pelunasan tercantum di halaman booking: [ditentukan klien].',
+    v: 'Paling lambat H-7',
+    note: 'Tanggal pastinya tercantum di halaman booking. Lewat 2 hari dari batas tanpa pelunasan, booking dibatalkan sesuai kebijakan refund; hubungi kami sebelum batas bila perlu waktu tambahan.',
   },
   {
     k: 'Batas waktu DP',
-    v: '[ditentukan klien] sejak booking dibuat',
-    note: 'Lewat dari batas ini, kuota dilepas dan booking menjadi Expired.',
+    v: '2 jam sejak pembayaran dimulai',
+    note: 'Lewat dari batas ini, kuota dilepas dan booking menjadi Expired. Private Trip: 3 x 24 jam sejak tautan DP dikirim.',
   },
-  { k: 'Metode', v: 'Transfer bank', note: 'Rekening tujuan dan metode lain: [diisi klien].' },
+  { k: 'Metode', v: 'Transfer bank', note: 'Rekening tujuan tertera di halaman booking Anda.' },
   {
     k: 'Verifikasi',
     v: 'Manual oleh tim',
-    note: 'Unggah bukti transfer. Verifikasi selesai dalam [estimasi: diisi klien] pada jam layanan.',
+    note: `Unggah bukti transfer. Verifikasi selesai dalam ${BUSINESS.sla.paymentVerification}.`,
   },
   {
     k: 'Bukti pembayaran',
@@ -170,24 +171,30 @@ export const paymentRows: { k: string; v: string; note: string }[] = [
 export const refundTable = {
   head: ['Waktu pembatalan', 'Dana kembali', 'Keterangan'],
   rows: [
+    // Bawaan umum (pemilik 2026-12-04), sama dengan DEFAULT_TIERS dan Kebijakan Pembatalan dan Refund.
     {
-      when: 'H-[x] atau lebih awal',
+      when: 'H-30 atau lebih awal',
       sub: 'sebelum tanggal berangkat',
-      pct: '[x]%',
-      note: 'Dikembalikan setelah dikurangi biaya admin [diisi klien].',
+      pct: '100%',
+      note: 'Dikembalikan penuh dari yang sudah dibayar, tanpa biaya admin.',
     },
     {
-      when: 'H-[x] sampai H-[x]',
+      when: 'H-29 sampai H-14',
       sub: '',
-      pct: '[x]%',
-      note: 'DP tidak dikembalikan, kredit untuk jadwal lain berlaku [ditentukan klien].',
+      pct: '50%',
+      note: 'Atau pindah ke jadwal lain pada trip yang sama tanpa biaya.',
     },
-    // Desain menulis "0%" dan "tidak ada pengembalian"; angka itu belum diputuskan klien, jadi dijadikan placeholder.
     {
-      when: 'Kurang dari H-[x]',
+      when: 'H-13 sampai H-7',
       sub: '',
-      pct: '[x]%',
-      note: 'Peserta dapat diganti dengan nama lain. Ketentuan pengembalian: [ditentukan klien].',
+      pct: '25%',
+      note: 'Peserta dapat diganti dengan nama lain paling lambat H-3.',
+    },
+    {
+      when: 'H-6 atau kurang',
+      sub: '',
+      pct: '0%',
+      note: 'Tidak ada pengembalian, termasuk peserta yang tidak hadir.',
     },
   ],
 };
@@ -195,7 +202,7 @@ export const refundTable = {
 export const refundCards = [
   {
     title: 'Ubah jadwal',
-    text: 'Pindah ke tanggal lain pada trip yang sama dimungkinkan selama kuota tersedia dan sebelum batas waktu [ditentukan klien].',
+    text: 'Pindah ke tanggal lain pada trip yang sama tanpa biaya selama kuota tersedia. Harga mengikuti jadwal baru: selisih lebih mahal ditambahkan ke pelunasan, selisih lebih murah dikembalikan.',
   },
   {
     title: 'Dibatalkan oleh kami',
@@ -204,12 +211,12 @@ export const refundCards = [
 ];
 
 export const refundNote =
-  'Cara mengajukan: hubungi kami dengan kode booking dan email pemesan. Proses refund memakan waktu [estimasi: diisi klien] hari kerja.';
+  'Cara mengajukan: hubungi kami dengan kode booking dan email pemesan. Refund ditransfer paling lambat 7 hari kerja setelah disetujui.';
 
 export const terms: { title: string; text: string }[] = [
   {
     title: 'Peran Arunika Journey',
-    text: 'Arunika Journey merancang dan menyelenggarakan perjalanan wisata. Legalitas dan nomor izin usaha: [diisi klien].',
+    text: `${BUSINESS.legalName} merancang dan menyelenggarakan perjalanan wisata. NIB ${BUSINESS.nib}; ${BUSINESS.tourismLicense}.`,
   },
   {
     title: 'Booking dan konfirmasi',

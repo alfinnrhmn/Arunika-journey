@@ -1,3 +1,4 @@
+import { BUSINESS } from '../../content/business';
 import { formatDateShort } from '../../lib/format';
 
 /**
@@ -9,7 +10,7 @@ import { formatDateShort } from '../../lib/format';
  *  - Tautan di payload HARUS berupa jalur relatif situs sendiri ("/pesanan/..."); selain itu dibuang, jadi payload
  *    yang salah tidak bisa mengarahkan pelanggan ke situs lain. Tautan bertoken hanya ada di payload sampai email
  *    terkirim (lihat sender.ts yang menghapusnya).
- *  - Tidak menjanjikan hal yang belum ditentukan klien (nomor WhatsApp, jadwal pelunasan, kebijakan batal).
+ *  - Tidak menjanjikan hal di luar aturan yang berlaku (jadwal pelunasan dan kebijakan batal dari domain booking).
  */
 export interface RenderedEmail {
   subject: string;
@@ -56,10 +57,13 @@ interface Block {
   facts?: [string, string][];
   action?: { label: string; url: string };
   closing?: string;
+  /** Catatan kecil di bawah salam penutup dengan satu tautan (mis. berhenti berlangganan); dilewati bila url kosong. */
+  footer?: { text: string; label: string; url: string };
 }
 
 function compose(subject: string, b: Block): RenderedEmail {
   const facts = (b.facts ?? []).filter(([, v]) => v);
+  const footer = b.footer?.url ? b.footer : null;
   const text = [
     b.greeting,
     '',
@@ -68,6 +72,7 @@ function compose(subject: string, b: Block): RenderedEmail {
     ...(b.action ? [`${b.action.label}: ${b.action.url}`, ''] : []),
     b.closing ?? 'Salam hangat,',
     'Tim Arunika Journey',
+    ...(footer ? ['', '---', footer.text, `${footer.label}: ${footer.url}`] : []),
   ].join('\n');
 
   const e = escapeHtml;
@@ -95,6 +100,11 @@ ${
     : ''
 }
 <p style="margin:0">${e(b.closing ?? 'Salam hangat,')}<br>Tim Arunika Journey</p>
+${
+  footer
+    ? `<p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e6e1da;color:#6b625b;font-size:12px;line-height:18px">${e(footer.text)} <a href="${e(footer.url)}" style="color:#6b625b">${e(footer.label)}</a></p>`
+    : ''
+}
 </td></tr></table>
 </td></tr></table>
 </body></html>`;
@@ -118,6 +128,17 @@ const RENDERERS: Record<string, Renderer> = {
         label: 'Cek status permintaan',
         url: siteLink(site, `/cek-status?tab=private&kode=${encodeURIComponent(str(p.code))}`),
       },
+    }),
+
+  contact_received: (p, site) =>
+    compose('Pesan Anda sudah kami terima', {
+      greeting: hello(p.name),
+      paragraphs: [
+        `Terima kasih telah menghubungi Arunika Journey. Pesan Anda sudah masuk ke tim kami dan akan dibalas dalam ${BUSINESS.responseTime} (${BUSINESS.serviceHours}).`,
+        `Untuk hal yang mendesak, hubungi kami lewat WhatsApp ${BUSINESS.whatsapp.display}. Abaikan email ini bila Anda tidak merasa mengirim pesan.`,
+      ],
+      facts: [['Topik', str(p.topic)]],
+      action: { label: 'Kunjungi Arunika Journey', url: siteLink(site, '/') },
     }),
 
   proposal_sent: (p, site) =>
@@ -254,7 +275,12 @@ const RENDERERS: Record<string, Renderer> = {
     compose(`Jadwal booking ${str(p.kode_booking)} dipindah`, {
       greeting: hello(p.nama),
       paragraphs: [
-        'Tim kami memindahkan booking Anda ke tanggal keberangkatan lain pada paket yang sama. Harga dan pembayaran yang sudah masuk tidak berubah.',
+        'Tim kami memindahkan booking Anda ke tanggal keberangkatan lain pada paket yang sama, tanpa biaya pindah. Pembayaran yang sudah masuk tetap tercatat.',
+        str(p.arah) === 'naik'
+          ? `Harga jadwal baru lebih tinggi, jadi total naik ${str(p.selisih)}. Selisihnya dibayar bersama pelunasan.`
+          : str(p.arah) === 'turun'
+            ? `Harga jadwal baru lebih rendah, jadi total turun ${str(p.selisih)}.${str(p.refund) ? ` Kelebihan pembayaran ${str(p.refund)} kami kembalikan setelah disetujui; kami mengabari Anda lewat email.` : ''}`
+            : 'Harga jadwal baru sama, jadi total tidak berubah.',
         'Bila tanggal baru tidak cocok, hubungi kami secepatnya.',
       ],
       facts: [
@@ -262,6 +288,8 @@ const RENDERERS: Record<string, Renderer> = {
         ['Paket', str(p.paket)],
         ['Tanggal semula', str(p.tanggal_lama) ? formatDateShort(str(p.tanggal_lama)) : ''],
         ['Tanggal baru', str(p.tanggal_baru) ? formatDateShort(str(p.tanggal_baru)) : ''],
+        ['Total baru', str(p.total_baru)],
+        ['Refund diajukan', str(p.refund)],
         ['Batas pelunasan', str(p.jatuh_tempo)],
       ],
       action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
@@ -304,6 +332,25 @@ const RENDERERS: Record<string, Renderer> = {
       ],
       facts: [['Paket', str(p.paket)]],
       action: { label: 'Lihat jadwal', url: siteLink(site, p.link) },
+      footer: {
+        text: 'Anda menerima email ini karena mendaftar "Beri tahu saya" di situs kami.',
+        label: 'Berhenti dan hapus email saya dari daftar',
+        url: siteLink(site, p.unsubscribe),
+      },
+    }),
+
+  review_invite: (p, site) =>
+    compose(`Bagaimana perjalanan ${str(p.paket) || 'Anda'}?`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        `Terima kasih sudah berangkat bersama kami di ${str(p.paket) || 'perjalanan ini'}. Kami ingin mendengar pengalaman Anda, yang menyenangkan maupun yang perlu kami perbaiki.`,
+        `Ulasan Anda diperiksa tim sebelum tampil di situs dan ditampilkan sebagaimana ditulis. Tautan ini khusus untuk reservasi Anda dan berlaku ${str(p.batas_hari) || '90'} hari setelah perjalanan.`,
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ['Paket', str(p.paket)],
+      ],
+      action: { label: 'Tulis ulasan', url: siteLink(site, p.link) },
     }),
 
   booking_cancelled: (p, site) =>
@@ -374,6 +421,23 @@ const RENDERERS: Record<string, Renderer> = {
       action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
     }),
 
+  balance_extended: (p, site) =>
+    compose(`Batas pelunasan booking ${str(p.kode_booking)} diperpanjang`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Tim kami memperpanjang batas pelunasan booking Anda. Buka halaman status booking untuk melihat rekening tujuan dan mengunggah bukti transfer.',
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ['Sisa pelunasan', str(p.sisa)],
+        ['Batas pelunasan baru', str(p.jatuh_tempo) ? formatDateShort(str(p.jatuh_tempo)) : ''],
+      ],
+      action: {
+        label: 'Buka status booking',
+        url: siteLink(site, `/cek-status?kode=${encodeURIComponent(str(p.kode_booking))}`),
+      },
+    }),
+
   balance_reminder: (p, site) =>
     compose(`Pengingat pelunasan booking ${str(p.kode_booking)}`, {
       greeting: hello(p.nama),
@@ -397,6 +461,11 @@ const RENDERERS: Record<string, Renderer> = {
       greeting: hello(p.nama),
       paragraphs: [
         'Sisa pembayaran booking Anda sudah melewati batas pelunasan. Mohon segera lunasi, atau hubungi kami bila Anda memerlukan waktu tambahan agar tim dapat membantu.',
+        ...(str(p.batal_otomatis)
+          ? [
+              `Bila pelunasan belum kami terima sampai ${formatDateShort(str(p.batal_otomatis))}, booking dibatalkan otomatis dan pengembalian dana mengikuti kebijakan pembatalan.`,
+            ]
+          : []),
       ],
       facts: [
         ['Kode booking', str(p.kode_booking)],

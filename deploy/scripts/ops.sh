@@ -7,6 +7,7 @@
 #   deploy/scripts/ops.sh housekeeping        # cocok untuk cron, mis. tiap 15 menit
 #   deploy/scripts/ops.sh send-outbox
 #   deploy/scripts/ops.sh media-thumbs
+#   deploy/scripts/ops.sh media-upload-foto --dir /tmp/foto   # foto bawaan ke wadah media (sekali)
 #
 # Sandi create-user diketik di terminal (tersembunyi). Tanpa terminal (cron), perintah berjalan tanpa TTY.
 set -eu
@@ -15,9 +16,9 @@ load_env
 
 name="${1:-}"
 case "$name" in
-  create-user|reset-link|reset-2fa|housekeeping|send-outbox|media-thumbs) shift ;;
+  create-user|reset-link|reset-2fa|housekeeping|send-outbox|media-thumbs|media-upload-foto) shift ;;
   *)
-    echo "Pemakaian: deploy/scripts/ops.sh <create-user|reset-link|reset-2fa|housekeeping|send-outbox|media-thumbs> [argumen]" >&2
+    echo "Pemakaian: deploy/scripts/ops.sh <create-user|reset-link|reset-2fa|housekeeping|send-outbox|media-thumbs|media-upload-foto> [argumen]" >&2
     exit 2
     ;;
 esac

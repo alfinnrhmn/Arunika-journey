@@ -3,10 +3,12 @@
  *
  * Opsi isian diambil dari frame Doop "Request a Quote" (varian Red Dot style) dan juga dipakai server
  * (features/quotes/schemas.ts) sebagai daftar nilai yang sah. Isian yang belum diketahui tetap berupa placeholder
- * (`[diisi klien]`, `[ditentukan klien]`, ...) dan JANGAN diganti karangan: nilai nyata datang dari klien.
+ * diganti data contoh. Nilai identitas, kontak, dan estimasi layanan diambil dari profil usaha CONTOH (content/business.ts); nama orang dan
+ * ulasan adalah contoh fiktif. Ganti di sana atau di sini saat dipakai usaha sungguhan.
  * Penerimaan permintaan sudah tersambung ke server (rute kirim.ts); email salinan BELUM terkirim karena pengirim
  * email belum ada (hanya antrean outbox), jadi teks tidak boleh menjanjikan email yang sudah terkirim.
  */
+import { BUSINESS } from './business';
 
 export interface Option {
   value: string;
@@ -39,12 +41,15 @@ export const durations: Option[] = [
   { value: '6', label: '6 hari atau lebih' },
 ];
 
-/** Kisaran anggaran: rentang rupiah dan dasar hitungnya masih ditentukan klien. */
+/**
+ * Kisaran anggaran per orang (bawaan umum, pemilik 2026-12-04; rentang dapat disesuaikan). Nilai `kisaran-n` tetap
+ * supaya permintaan lama tetap terbaca; hanya labelnya yang berubah.
+ */
 export const budgets: Option[] = [
   { value: 'belum-tahu', label: 'Belum tahu' },
-  { value: 'kisaran-1', label: 'Kisaran 1 [ditentukan klien]' },
-  { value: 'kisaran-2', label: 'Kisaran 2 [ditentukan klien]' },
-  { value: 'kisaran-3', label: 'Kisaran 3 [ditentukan klien]' },
+  { value: 'kisaran-1', label: 'Di bawah Rp 2 juta / orang' },
+  { value: 'kisaran-2', label: 'Rp 2–5 juta / orang' },
+  { value: 'kisaran-3', label: 'Di atas Rp 5 juta / orang' },
 ];
 
 export const sources: Option[] = [
@@ -114,13 +119,13 @@ export const step1 = {
   party: {
     q: 'Berapa orang yang berangkat?',
     adult: { label: 'Dewasa', sub: 'Peserta dewasa' },
-    child: { label: 'Anak', sub: 'Batas usia: [ditentukan klien]' },
+    child: { label: 'Anak', sub: `Batas usia: ${BUSINESS.childAge}` },
     hint: 'Jumlah peserta mempengaruhi kendaraan dan akomodasi.',
   },
   budget: {
     q: 'Berapa kisaran anggaran Anda?',
     placeholder: 'Silakan pilih',
-    hint: 'Dalam rupiah (IDR), sebagai panduan untuk tim, bukan harga. Harga final datang lewat proposal. Basis hitung (per orang atau per rombongan): [dikonfirmasi klien].',
+    hint: 'Dalam rupiah (IDR), sebagai panduan untuk tim, bukan harga. Harga final datang lewat proposal. Kisaran dihitung per orang.',
   },
   story: {
     q: 'Ceritakan perjalanan yang Anda bayangkan',
@@ -133,13 +138,13 @@ export const step1 = {
   nextShort: 'Lanjut',
   priceInfo: {
     title: 'Harga lewat proposal.',
-    text: 'Harga final dikirim dalam proposal, dalam [estimasi dari klien]. Anda tidak membayar apa pun sebelum menyetujuinya.',
+    text: `Harga final dikirim dalam proposal, dalam ${BUSINESS.sla.proposal}. Anda tidak membayar apa pun sebelum menyetujuinya.`,
   },
   help: {
     title: 'Cerita hidup Anda tidak menulis dirinya sendiri, jadi biarkan kami',
     titleI: 'membantu',
     text: 'Lebih nyaman bertanya dulu? Hubungi kami lewat WhatsApp sebelum mengisi form.',
-    wa: 'WhatsApp [nomor: diisi klien]',
+    wa: `WhatsApp ${BUSINESS.whatsapp.display}`,
     waLabel: 'WhatsApp',
     contact: 'Atau lewat halaman Kontak',
   },
@@ -154,7 +159,7 @@ export const step1 = {
     ],
     time: 'Perkiraan waktu mengisi: 4 menit',
   },
-  trust: ['Rating peserta: [diisi klien]', 'Legalitas usaha: [diisi klien]'],
+  trust: [`Rating peserta: ${BUSINESS.rating.average} / 5`, `Legalitas usaha: NIB ${BUSINESS.nib}`],
 };
 
 export const step2 = {
@@ -178,7 +183,7 @@ export const step2 = {
     q: 'Nomor telepon atau WhatsApp',
     prefix: '+62',
     placeholder: '812 3456 7890',
-    hint: 'Untuk menghubungi Anda bila ada yang perlu diklarifikasi. Kanal balasan: [dikonfirmasi klien].',
+    hint: 'Untuk menghubungi Anda bila ada yang perlu diklarifikasi. Kami membalas lewat email; WhatsApp bila nomor diisi.',
   },
   source: { q: 'Dari mana Anda mengenal Arunika?', placeholder: 'Silakan pilih' },
   back: 'Kembali ke Perjalanan Anda',
@@ -198,7 +203,7 @@ export const step2 = {
   after: {
     title: 'Setelah permintaan',
     titleI: 'terkirim',
-    text: 'Setelah terkirim, permintaan mendapat nomor permintaan dan berstatus Pending Review. Proposal dikirim dalam [estimasi dari klien]. Anda tidak membayar apa pun sebelum menyetujuinya.',
+    text: `Setelah terkirim, permintaan mendapat nomor permintaan dan berstatus Pending Review. Proposal dikirim dalam ${BUSINESS.sla.proposal}. Anda tidak membayar apa pun sebelum menyetujuinya.`,
   },
 };
 
@@ -242,7 +247,7 @@ export const confirm = {
   sent: 'Dikirim Sen, 23 Nov 2026. Salinan ringkasan dikirim ke email Anda.',
   eta: {
     eyebrow: 'Perkiraan respons',
-    title: 'Proposal dikirim dalam [ditentukan klien]',
+    title: `Proposal dikirim dalam ${BUSINESS.sla.proposal}`,
     text: 'Kami menghubungi Anda lewat email atau WhatsApp bila perlu klarifikasi.',
   },
   next: {
@@ -267,7 +272,7 @@ export const confirm = {
     },
     {
       state: 'next',
-      tag: 'Estimasi: [ditentukan klien]',
+      tag: `Estimasi: ${BUSINESS.sla.proposal}`,
       title: 'Proposal dikirim',
       text: 'Itinerary, fasilitas, dan harga final disusun khusus untuk Anda.',
     },
@@ -289,8 +294,8 @@ export const confirm = {
       ['Durasi', '4 hari 3 malam'],
       ['Peserta', '2 dewasa, 2 anak'],
       ['Anggaran', 'Dikosongkan'],
-      ['Nama', '[Nama peserta]'],
-      ['Email', '[email peserta]'],
+      ['Nama', 'Rahma Fitriani'],
+      ['Email', 'rahma@contoh.id'],
     ] as [string, string][],
   },
   actions: {

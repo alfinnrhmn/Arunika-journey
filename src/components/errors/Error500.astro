@@ -1,4 +1,5 @@
 ---
+import { BUSINESS } from '../../content/business';
 // Isi halaman 500 (gaya Red Dot). Statis dan tahan banting: tanpa data, tanpa database, tanpa detail galat,
 // jejak tumpukan, atau data pribadi. Hanya teks tetap dan tautan.
 import HFNavRD from '../hf/HFNavRD.astro';
@@ -18,7 +19,7 @@ const steps = [
   },
   {
     title: 'Perlu bantuan segera?',
-    text: 'Hubungi kami lewat WhatsApp [nomor: diisi klien] pada jam layanan [diisi klien]. Kami bantu langsung.',
+    text: `Hubungi kami lewat WhatsApp ${BUSINESS.whatsapp.display} pada jam layanan (${BUSINESS.serviceHours}). Kami bantu langsung.`,
     href: '/contact',
   },
 ];

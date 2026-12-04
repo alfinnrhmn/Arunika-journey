@@ -1,0 +1,198 @@
+---
+// Ulasan pelanggan: antrean pemeriksaan (tab Menunggu, Tampil, Disembunyikan, Semua), pencarian, paginasi. Ulasan
+// datang dari tautan email setelah perjalanan selesai (features/reviews). Izin `konten.kelola` dicek di server.
+import '../../../styles/pages/dashboard-reservasi.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Badge from '../../../components/dashboard/Badge.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import { stamp } from '../../../components/dashboard/lib';
+import { reviewFlash } from '../../../components/dashboard/review-flash';
+import {
+  listReviews,
+  parseReviewTab,
+  REVIEW_STATUS_LABEL,
+  REVIEW_TAB_LABEL,
+  REVIEW_TABS,
+} from '../../../features/reviews';
+import { guard } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'konten.kelola');
+if ('response' in g) return g.response;
+
+const params = Astro.url.searchParams;
+const tab = parseReviewTab(params.get('tab'));
+const q = (params.get('q') ?? '').trim().slice(0, 80);
+const pageRaw = Number.parseInt(params.get('hal') ?? '', 10);
+const flash = reviewFlash(params.get('hasil'), params.get('galat'));
+const { items, total, page, pageSize, counts } = await listReviews(getDb(), {
+  tab,
+  q,
+  page: Number.isFinite(pageRaw) ? pageRaw : 1,
+});
+const lastPage = Math.max(1, Math.ceil(total / pageSize));
+
+function listUrl(over: { tab?: string; hal?: number } = {}) {
+  const p = new URLSearchParams();
+  const t = over.tab ?? tab;
+  if (t !== 'menunggu') p.set('tab', t);
+  if (q) p.set('q', q);
+  if (over.hal && over.hal > 1) p.set('hal', String(over.hal));
+  const s = p.toString();
+  return `/dashboard/testimoni${s ? `?${s}` : ''}`;
+}
+const TONE = { pending: 'warn', verified: 'ok', hidden: 'neutral' } as const;
+const excerpt = (s: string) => (s.length > 140 ? `${s.slice(0, 140).trimEnd()}…` : s);
+const anyFilter = !!q;
+const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
+const to = Math.min(page * pageSize, total);
+---
+
+<Dashboard title="Testimoni" crumb={['Konten', 'Testimoni']} active="testimoni">
+  <div class="d-ph">
+    <div>
+      <h1>Testimoni</h1>
+      <p>
+        Ulasan dari pemesan yang perjalanannya selesai. Tautan ulasan dikirim otomatis lewat email;
+        ulasan tampil di situs setelah Anda menampilkannya.
+      </p>
+    </div>
+  </div>
+
+  {flash && (
+    <div class="d-flash" data-tone={flash.tone} role="status">
+      <Icon name={flash.tone === 'bad' ? 'alert' : 'check'} size={16} />
+      <span>{flash.text}</span>
+    </div>
+  )}
+
+  <form class="r-filters" method="get" action="/dashboard/testimoni">
+    {tab !== 'menunggu' && <input type="hidden" name="tab" value={tab} />}
+    <nav class="d-chips" aria-label="Status ulasan">
+      {REVIEW_TABS.map((t) => (
+        <a class="d-ch" href={listUrl({ tab: t })} aria-current={t === tab ? 'page' : undefined}>
+          <span>{REVIEW_TAB_LABEL[t]}</span>
+          <i>{counts[t]}</i>
+        </a>
+      ))}
+    </nav>
+    <div class="fl">
+      <div class="r-search">
+        <Icon name="search" size={16} />
+        <label class="d-sr" for="cari">
+          Cari ulasan
+        </label>
+        <input
+          class="r-in"
+          id="cari"
+          name="q"
+          type="search"
+          placeholder="Cari nama, isi, kode booking, atau paket"
+          maxlength="80"
+          value={q}
+        />
+      </div>
+      <button class="d-bt" type="submit">
+        Terapkan
+      </button>
+      {anyFilter && (
+        <a class="d-bt" data-tone="ghost" href={listUrl()}>
+          Hapus pencarian
+        </a>
+      )}
+    </div>
+  </form>
+
+  <section class="d-pn" aria-labelledby="judul-daftar">
+    <header>
+      <h2 id="judul-daftar">{REVIEW_TAB_LABEL[tab]}</h2>
+      <span class="d-help">Urut: terbaru</span>
+    </header>
+    {items.length === 0 ? (
+      <div class="d-empty">
+        <b>{anyFilter ? 'Tidak ada ulasan yang cocok' : 'Belum ada ulasan di sini'}</b>
+        {tab === 'menunggu' && !anyFilter
+          ? 'Ulasan baru muncul di sini setelah pelanggan mengisi tautan dari email.'
+          : 'Coba tab atau kata kunci lain.'}
+      </div>
+    ) : (
+      <>
+        <table class="d-tbl r-tbl">
+          <caption class="d-sr">Daftar ulasan</caption>
+          <colgroup>
+            <col />
+            <col style="width:110px" />
+            <col style="width:200px" />
+            <col style="width:150px" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Ulasan</th>
+              <th scope="col">Bintang</th>
+              <th scope="col">Paket</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((r) => (
+              <tr>
+                <th scope="row">
+                  <a class="rowlink" href={`/dashboard/testimoni/${r.id}`}>
+                    {r.authorName}
+                  </a>
+                  <span class="who">{excerpt(r.body)}</span>
+                </th>
+                <td>
+                  <span aria-hidden="true">{'★'.repeat(r.rating)}</span>
+                  <span class="d-sr">{r.rating} dari 5 bintang</span>
+                </td>
+                <td>
+                  {r.tripTitle ?? 'Private Trip'}
+                  {r.bookingCode && <span class="sub">{r.bookingCode}</span>}
+                </td>
+                <td>
+                  <Badge tone={TONE[r.status]} label={REVIEW_STATUS_LABEL[r.status]} />
+                  <span class="sub">{stamp(r.createdAt, true)}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div class="r-pager">
+          <span>
+            Menampilkan {from}-{to} dari {total}
+          </span>
+          {lastPage > 1 && (
+            <nav class="btns" aria-label="Halaman">
+              {page > 1 ? (
+                <a class="d-bt" href={listUrl({ hal: page - 1 })} rel="prev">
+                  Sebelumnya
+                </a>
+              ) : (
+                <span class="d-bt" aria-disabled="true">
+                  Sebelumnya
+                </span>
+              )}
+              <span class="d-bt" data-tone="ghost" aria-current="page">
+                Halaman {page} dari {lastPage}
+              </span>
+              {page < lastPage ? (
+                <a class="d-bt" href={listUrl({ hal: page + 1 })} rel="next">
+                  Berikutnya
+                </a>
+              ) : (
+                <span class="d-bt" aria-disabled="true">
+                  Berikutnya
+                </span>
+              )}
+            </nav>
+          )}
+        </div>
+      </>
+    )}
+  </section>
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>

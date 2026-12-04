@@ -2,11 +2,12 @@
  * Isi halaman landing Private Trip (/private-trip).
  *
  * SEMENTARA: berbentuk data statis (nanti diganti data dari server/CMS). Teks diambil dari rancangan Doop
- * (varian "Red Dot style"). Isian yang belum diketahui tetap berupa placeholder (`[estimasi dari klien]`,
- * `[dikonfirmasi klien]`, `[Nama keluarga]`, ...) dan JANGAN diganti karangan: nilai nyata datang dari klien.
+ * (varian "Red Dot style"). Nilai identitas, kontak, dan estimasi layanan diambil dari profil usaha CONTOH (content/business.ts); nama orang dan
+ * ulasan adalah contoh fiktif. Ganti di sana atau di sini saat dipakai usaha sungguhan.
  * `foto` adalah nama berkas di public/foto (tanpa .webp). Private Trip = Request a Quote: tidak ada
  * pembayaran langsung dan tidak ada harga otomatis di halaman ini.
  */
+import { BUSINESS } from './business';
 
 /** Halaman permintaan penawaran (dibuat terpisah). */
 export const ptRequestHref = '/private-trip/request';
@@ -69,7 +70,7 @@ export const ptSteps = {
     {
       n: '03',
       title: 'Terima proposal',
-      text: 'Itinerary, fasilitas, dan harga final dikirim dalam [estimasi dari klien]. Setujui atau minta revisi.',
+      text: `Itinerary, fasilitas, dan harga final dikirim dalam ${BUSINESS.sla.proposal}. Setujui atau minta revisi.`,
     },
     {
       n: '04',
@@ -151,7 +152,8 @@ export const ptPricing = {
   titleA: 'Tidak ada harga otomatis, hanya proposal yang',
   titleI: 'jelas',
   text: 'Karena setiap Private Trip berbeda, harga final tidak dihitung otomatis. Tim kami menyusun itinerary, fasilitas, durasi, dan harga final, lalu mengirimkannya sebagai proposal yang bisa Anda tinjau dan setujui sebelum membayar apa pun.',
-  basis: 'Basis hitung (per orang atau per rombongan): [dikonfirmasi klien].',
+  basis:
+    'Harga proposal adalah total untuk seluruh rombongan; kisaran anggaran di formulir dihitung per orang.',
   note: 'Anda tidak membayar apa pun sebelum menyetujui proposal. Pembayaran sesuai ketentuan di proposal.',
   listLabel: 'Hal yang memengaruhi harga proposal',
   rows: [
@@ -223,7 +225,7 @@ export const ptTestimonial = {
   titleB: 'yang berangkat',
   quote:
     'Kami datang membawa keinginan yang berantakan. Tim Arunika menatanya menjadi perjalanan yang pas untuk anak-anak dan orang tua kami.',
-  by: '[Nama keluarga], [Trip] · [Bulan tahun]',
+  by: 'Keluarga Santoso, Private Trip Wonosobo · Juli 2026',
   note: 'Ulasan terverifikasi (contoh). Contoh teks. Ulasan asli hanya dari peserta yang tercatat berangkat.',
   foto: 'wonosobo-keluarga-teh',
   alt: 'Satu keluarga berjalan di antara kebun teh berkabut',
@@ -241,7 +243,7 @@ export const ptFaq = {
     },
     {
       q: 'Berapa lama proposal dikirim?',
-      a: 'Estimasi: [estimasi dari klien]. Anda diberi tahu lewat email atau WhatsApp [dikonfirmasi klien] dan dapat mengecek status dengan nomor permintaan.',
+      a: `Estimasi: ${BUSINESS.sla.proposal}. Anda diberi tahu lewat email dan dapat mengecek status dengan nomor permintaan.`,
     },
     {
       q: 'Apakah mengirim permintaan berarti saya harus membayar?',
@@ -257,7 +259,7 @@ export const ptFaq = {
 export const ptCta = {
   titleA: 'Ceritakan',
   titleI: 'perjalananmu',
-  text: 'Kirim kebutuhan Anda hari ini. Permintaan Anda mendapat nomor permintaan, dan proposal dikirim dalam [estimasi dari klien].',
+  text: `Kirim kebutuhan Anda hari ini. Permintaan Anda mendapat nomor permintaan, dan proposal dikirim dalam ${BUSINESS.sla.proposal}.`,
   primary: { label: 'Request a Quote', href: ptRequestHref } satisfies PtLink,
   /** Nomor WhatsApp belum ada, jadi tautan menuju kanal di halaman Kontak (sama seperti Tentang Kami). */
   secondary: { label: 'Atau tanya via WhatsApp', href: '/contact#jalur' } satisfies PtLink,
