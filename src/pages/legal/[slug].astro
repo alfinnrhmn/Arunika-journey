@@ -1,15 +1,74 @@
 ---
-// Dokumen legal pada /legal/<slug>: syarat-ketentuan, kebijakan-privasi, pembatalan-refund, legalitas.
-// Isi dari src/content/legal.ts (nanti dari server). Slug tak dikenal: tampilkan halaman 404 (status 404).
+// Dokumen legal pada /legal/<slug>: syarat-ketentuan, kebijakan-privasi, pembatalan-refund (berversi, dari database
+// lewat features/legal; ?versi=N membuka versi tertentu) dan legalitas (profil usaha, statis). Slug atau versi tak
+// dikenal: halaman 404.
 import Public from '../../layouts/Public.astro';
 import '../../styles/pages/legal.css';
 import LegalDocument from '../../components/legal/LegalDocument.astro';
 import { getLegalDocument } from '../../content/legal';
+import { legalDate, legalTypeOfSlug, publicLegal, versionLabel } from '../../features/legal';
+import { getDb } from '../../server/db';
 
-const doc = getLegalDocument(Astro.params.slug ?? '');
+const slug = Astro.params.slug ?? '';
+const type = legalTypeOfSlug(slug);
+const rawVersion = Astro.url.searchParams.get('versi');
+const asked = rawVersion && /^\d{1,4}$/.test(rawVersion) ? Number(rawVersion) : undefined;
+
+let doc = type ? null : getLegalDocument(slug);
+let notice: { text: string; link?: { label: string; href: string } } | null = null;
+let history: {
+  label: string;
+  date: string;
+  note: string | null;
+  href: string;
+  state: 'current' | 'upcoming' | 'past' | 'shown';
+}[] = [];
+
+if (type) {
+  if (rawVersion !== null && asked === undefined) return Astro.rewrite('/404');
+  const found = await publicLegal(getDb(), type, { version: asked });
+  if (!found) return Astro.rewrite('/404');
+  doc = found.doc;
+  const base = `/legal/${slug}`;
+  if (found.upcoming) {
+    notice = {
+      text: `Anda membaca versi ${versionLabel(found.version)} yang baru berlaku mulai ${found.doc.effectiveDate}. Sampai saat itu yang berlaku adalah versi ${versionLabel(found.currentVersion)}.`,
+      link: { label: 'Baca versi yang berlaku', href: base },
+    };
+  } else if (!found.current) {
+    notice = {
+      text: `Anda membaca versi ${versionLabel(found.version)} yang sudah tidak berlaku. Versi ini disimpan sebagai arsip untuk reservasi yang menyetujuinya.`,
+      link: { label: 'Baca versi yang berlaku', href: base },
+    };
+  } else if (found.next) {
+    notice = {
+      text: `Versi baru (${versionLabel(found.next.version)}) berlaku mulai ${legalDate(found.next.effectiveAt)}.`,
+      link: { label: 'Baca versi baru', href: `${base}?versi=${found.next.version}` },
+    };
+  }
+  history =
+    found.history.length > 1
+      ? found.history.map((h) => ({
+          label: versionLabel(h.version),
+          date: legalDate(h.effectiveAt),
+          note: h.changeNote,
+          href: h.current ? base : `${base}?versi=${h.version}`,
+          state:
+            h.version === found.version
+              ? 'shown'
+              : h.current
+                ? 'current'
+                : h.upcoming
+                  ? 'upcoming'
+                  : 'past',
+        }))
+      : [];
+  // Versi selain yang berlaku tidak diindeks (isi hampir sama, bisa membingungkan hasil pencarian).
+  if (asked !== undefined && !found.current) Astro.response.headers.set('X-Robots-Tag', 'noindex');
+}
 if (!doc) return Astro.rewrite('/404');
 ---
 
 <Public title={`${doc.title} | Arunika Journey`} description={doc.description}>
-  <LegalDocument doc={doc} />
+  <LegalDocument doc={doc} notice={notice} history={history} />
 </Public>

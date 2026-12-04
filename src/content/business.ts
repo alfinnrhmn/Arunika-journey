@@ -66,6 +66,8 @@ export const BUSINESS = {
 
   legal: {
     effectiveDate: '1 Des 2026',
+    /** Tanggal yang sama (YYYY-MM-DD, WIB): tanggal berlaku versi awal dokumen legal saat dicatat ke database. */
+    effectiveIso: '2026-12-01',
     domicile: 'Pengadilan Negeri Sleman',
     disputeForum:
       'Badan Penyelesaian Sengketa Konsumen (BPSK) setempat atau Pengadilan Negeri Sleman',

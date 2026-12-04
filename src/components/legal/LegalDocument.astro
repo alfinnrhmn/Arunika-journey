@@ -17,8 +17,24 @@ import { stripInline } from './inline';
 
 interface Props {
   doc: LegalDocument;
+  /** Pemberitahuan versi (mis. "versi lama" atau "versi baru berlaku mulai ..."), dengan tautan opsional. */
+  notice?: { text: string; link?: { label: string; href: string } } | null;
+  /** Riwayat versi terbit (terbaru dulu), untuk bagian "Riwayat versi". */
+  history?: {
+    label: string;
+    date: string;
+    note: string | null;
+    href: string;
+    state: 'current' | 'upcoming' | 'past' | 'shown';
+  }[];
 }
-const { doc } = Astro.props;
+const { doc, notice = null, history = [] } = Astro.props;
+const STATE_LABEL = {
+  current: 'Berlaku',
+  upcoming: 'Akan berlaku',
+  past: 'Tidak berlaku lagi',
+  shown: 'Sedang dibaca',
+} as const;
 const rail = doc.variant === 'rail';
 const num = (n: number) => String(n).padStart(2, '0');
 const toc = doc.sections.map((s, i) => ({
@@ -137,6 +153,11 @@ const meta = [
         </details>
       </aside>
       <div class="lg-main">
+        {notice && (
+          <p class="lg-version-notice" role="note">
+            {notice.text} {notice.link && <a href={notice.link.href}>{notice.link.label}</a>}
+          </p>
+        )}
         {doc.summary && (
           <section class="lg-sum" aria-labelledby="lg-sum-h">
             <div class="eyebrow">{doc.summary.eyebrow}</div>
@@ -173,6 +194,32 @@ const meta = [
           </section>
         ))}
         {doc.note && <p class="lg-note lg-note-end">{doc.note}</p>}
+        {history.length > 0 && (
+          <section class="lg-history" aria-labelledby="lg-hist-h">
+            <div class="eyebrow">Riwayat versi</div>
+            <h2 id="lg-hist-h">
+              Versi <i>sebelumnya</i>
+            </h2>
+            <p>
+              Setiap reservasi mencatat versi yang disetujui pemesan. Versi lama tetap bisa dibaca
+              di sini.
+            </p>
+            <ol>
+              {history.map((h) => (
+                <li>
+                  <a href={h.href} aria-current={h.state === 'shown' ? 'page' : undefined}>
+                    <span class="v">Versi {h.label}</span>
+                    <span class="d">
+                      {h.state === 'upcoming' ? 'Berlaku mulai' : 'Berlaku sejak'} {h.date}
+                    </span>
+                    <span class="s">{STATE_LABEL[h.state]}</span>
+                  </a>
+                  {h.note && <p>{h.note}</p>}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
       </div>
     </div>
     {related.length > 0 && (

@@ -1540,3 +1540,70 @@
     min-height: 44px;
   }
 }
+
+/* ---- Versi dokumen (pemberitahuan dan riwayat) ---- */
+.lg-version-notice {
+  margin-bottom: 32px;
+  padding: 16px 20px;
+  background: var(--color-dawn-soft);
+  color: var(--color-dawn-deep);
+  font-size: 15px;
+  line-height: 23px;
+}
+.lg-version-notice a {
+  color: inherit;
+  text-decoration: underline;
+}
+.lg-history {
+  margin-top: 72px;
+  padding-top: 32px;
+  border-top: 1px solid var(--color-line);
+}
+.lg-history h2 {
+  margin-top: 10px;
+  font-size: 30px;
+  line-height: 36px;
+  color: var(--color-ink);
+}
+.lg-history > p {
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 23px;
+}
+.lg-history ol {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+}
+.lg-history li {
+  padding: 14px 0;
+  border-top: 1px solid var(--color-line);
+}
+.lg-history li a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.lg-history li a:hover .v,
+.lg-history li a[aria-current] .v {
+  text-decoration: underline;
+}
+.lg-history .v {
+  font-weight: 600;
+}
+.lg-history .d,
+.lg-history .s {
+  font-size: 14px;
+  color: var(--color-ink-2);
+}
+.lg-history .s {
+  margin-left: auto;
+}
+.lg-history li p {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 21px;
+}
