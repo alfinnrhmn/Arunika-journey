@@ -345,13 +345,18 @@ export const contactChannels = {
   ],
 } as const;
 
-/** Tampil di tempat formulir sampai penanganan server siap. */
-export const contactFormSoon = {
+/** Panel formulir Kontak: judul, dan teks setelah pesan terkirim atau gagal. */
+export const contactPanel = {
   eyebrow: 'Kirim pesan',
   titleA: 'Tulis',
   titleI: 'kepada kami',
-  note: 'Formulir segera tersedia, hubungi kami lewat kanal di samping.',
-  noteMobile: 'Formulir segera tersedia, hubungi kami lewat kanal di atas.',
+  sentTitle: 'Pesan Anda sudah terkirim.',
+  sentText: `Terima kasih. Kami membalas ke email Anda dalam ${BUSINESS.responseTime}. Salinan tanda terima juga kami kirim ke email tersebut.`,
+  sendAnother: 'Kirim pesan lain',
+  invalid: 'Ada isian yang perlu diperbaiki. Periksa kolom bertanda merah.',
+  tooMany:
+    'Terlalu banyak pesan dalam waktu singkat. Coba lagi nanti, atau hubungi kami lewat WhatsApp.',
+  failed: 'Pesan belum bisa dikirim. Coba lagi sebentar, atau hubungi kami lewat WhatsApp.',
 } as const;
 
 export const contactForm = {

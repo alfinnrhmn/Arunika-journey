@@ -1,0 +1,228 @@
+---
+// Detail pesan Kontak: isi pesan, kontak pengirim (balas lewat email atau WhatsApp di luar sistem), tautan ke booking
+// atau permintaan bila kode yang disebut memang ada, dan aksi Tandai sudah/belum dibalas serta Hapus (Owner). Aksi
+// POST ke /dashboard/kotak-masuk/[id]/aksi dan diputuskan di server. Izin `pesan.kelola` dicek di server.
+import '../../../styles/pages/dashboard-reservasi.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Badge from '../../../components/dashboard/Badge.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import {
+  inboxFlash,
+  initials,
+  safeBack,
+  stamp,
+  whatsappLink,
+} from '../../../components/dashboard/lib';
+import { getMessage, MESSAGE_STATUS_LABEL } from '../../../features/contact';
+import { can } from '../../../server/auth/permissions';
+import { guard, isUuid } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'pesan.kelola');
+if ('response' in g) return g.response;
+
+const id = Astro.params.id ?? '';
+const m = isUuid(id) ? await getMessage(getDb(), id) : null;
+const back = safeBack(Astro.url.searchParams.get('balik'), '/dashboard/kotak-masuk');
+const flash = inboxFlash(Astro.url.searchParams.get('hasil'), Astro.url.searchParams.get('galat'));
+if (!m) Astro.response.status = 404;
+
+const wa = m?.phone ? whatsappLink(m.phone) : null;
+const mailto = m
+  ? `mailto:${m.email}?subject=${encodeURIComponent(`Re: Pesan Anda ke Arunika Journey (${m.topic})`)}`
+  : '';
+const aksiUrl = m ? `/dashboard/kotak-masuk/${m.id}/aksi` : '';
+const canDelete = can(g.staff.role, 'pesan.hapus');
+const linkedHref = m?.linked
+  ? m.linked.kind === 'booking'
+    ? `/dashboard/reservasi/${m.linked.id}`
+    : `/dashboard/request/${m.linked.id}`
+  : null;
+---
+
+<Dashboard
+  title={m ? `Pesan dari ${m.name}` : 'Pesan tidak ditemukan'}
+  crumb={['Kotak Masuk', m ? m.name : 'Tidak ditemukan']}
+  active="kotak-masuk"
+>
+  <a class="r-back" href={back}>
+    <Icon name="arrow" size={14} /> Kembali ke Kotak Masuk
+  </a>
+
+  {flash && (
+    <div class="d-flash" data-tone={flash.tone} role="status">
+      <Icon name={flash.tone === 'bad' ? 'alert' : 'check'} size={16} />
+      <span>{flash.text}</span>
+    </div>
+  )}
+
+  {!m ? (
+    <section class="d-pn">
+      <div class="d-empty">
+        <b>Pesan tidak ditemukan</b>
+        Tautannya mungkin salah, atau pesan ini sudah dihapus.{' '}
+        <a class="ac" href={back}>
+          Kembali ke daftar
+        </a>
+      </div>
+    </section>
+  ) : (
+    <>
+      <div>
+        <div class="r-head">
+          <h1>{m.topic}</h1>
+          <Badge tone={m.status === 'new' ? 'warn' : 'ok'} label={MESSAGE_STATUS_LABEL[m.status]} />
+        </div>
+        <p class="r-sub">
+          {m.name} · diterima {stamp(m.createdAt, true)} WIB
+        </p>
+      </div>
+
+      <div class="d-cols">
+        <div class="d-stack">
+          <section class="d-pn" aria-labelledby="h-pesan">
+            <header>
+              <h2 id="h-pesan">Pesan</h2>
+            </header>
+            <p class="r-pn-body" style="white-space:pre-wrap;padding:16px 20px;line-height:1.6">
+              {m.message}
+            </p>
+          </section>
+
+          <section class="d-pn" aria-labelledby="h-rincian">
+            <header>
+              <h2 id="h-rincian">Rincian</h2>
+            </header>
+            <dl class="r-pn-body">
+              <div class="d-rw">
+                <dt>Topik</dt>
+                <dd>{m.topic}</dd>
+              </div>
+              <div class="d-rw">
+                <dt>Kode yang disebut</dt>
+                <dd class={m.bookingCode ? undefined : 'r-muted'}>
+                  {m.bookingCode ? (
+                    linkedHref ? (
+                      <a class="ac" href={linkedHref}>
+                        {m.bookingCode}
+                      </a>
+                    ) : (
+                      <>
+                        {m.bookingCode}
+                        <small>Kode ini tidak ditemukan di sistem</small>
+                      </>
+                    )
+                  ) : (
+                    'Tidak diisi'
+                  )}
+                </dd>
+              </div>
+              <div class="d-rw">
+                <dt>Diterima</dt>
+                <dd>{stamp(m.createdAt, true)} WIB</dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+
+        <div class="d-stack">
+          <section class="d-pn" aria-labelledby="h-kontak">
+            <header>
+              <h2 id="h-kontak">Pengirim</h2>
+            </header>
+            <div class="r-person">
+              <span class="d-av" aria-hidden="true">
+                {initials(m.name)}
+              </span>
+              <div>
+                <div class="nm">{m.name}</div>
+                <div class="rl">Pengunjung situs</div>
+              </div>
+            </div>
+            <dl class="r-pn-body">
+              <div class="d-rw">
+                <dt>Email</dt>
+                <dd>{m.email}</dd>
+              </div>
+              <div class="d-rw">
+                <dt>WhatsApp</dt>
+                <dd class={m.phone ? undefined : 'r-muted'}>{m.phone || 'Tidak diisi'}</dd>
+              </div>
+            </dl>
+            <div class="r-acts">
+              <a class="d-bt" data-tone="primary" href={mailto}>
+                Balas lewat email
+              </a>
+              {wa && (
+                <a class="d-bt" href={wa} target="_blank" rel="noopener noreferrer">
+                  Balas lewat WhatsApp
+                </a>
+              )}
+            </div>
+          </section>
+
+          <section class="d-pn" aria-labelledby="h-status">
+            <header>
+              <h2 id="h-status">Status</h2>
+            </header>
+            <dl class="r-pn-body">
+              <div class="d-rw">
+                <dt>Status</dt>
+                <dd>
+                  <Badge
+                    tone={m.status === 'new' ? 'warn' : 'ok'}
+                    label={MESSAGE_STATUS_LABEL[m.status]}
+                  />
+                </dd>
+              </div>
+              {m.status === 'replied' && m.repliedAt && (
+                <div class="d-rw">
+                  <dt>Dibalas</dt>
+                  <dd>
+                    {stamp(m.repliedAt, true)} WIB
+                    <small>oleh {m.repliedByName ?? 'staf yang sudah dihapus'}</small>
+                  </dd>
+                </div>
+              )}
+            </dl>
+            <p class="d-note">
+              Balasan dikirim dari email atau WhatsApp kantor. Setelah membalas, tandai pesan ini
+              agar tidak muncul lagi di antrean.
+            </p>
+            <div class="r-acts">
+              <form method="post" action={aksiUrl} data-once>
+                <input type="hidden" name="aksi" value={m.status === 'new' ? 'dibalas' : 'buka'} />
+                <input type="hidden" name="balik" value={back} />
+                <button
+                  class="d-bt"
+                  data-tone={m.status === 'new' ? 'primary' : undefined}
+                  type="submit"
+                >
+                  {m.status === 'new' ? 'Tandai sudah dibalas' : 'Tandai belum dibalas'}
+                </button>
+              </form>
+              {canDelete && (
+                <form
+                  method="post"
+                  action={aksiUrl}
+                  data-once
+                  data-confirm="Hapus pesan ini? Pesan yang dihapus tidak bisa dikembalikan."
+                >
+                  <input type="hidden" name="aksi" value="hapus" />
+                  <input type="hidden" name="balik" value={back} />
+                  <button class="d-bt" data-tone="danger" type="submit">
+                    Hapus pesan
+                  </button>
+                </form>
+              )}
+            </div>
+          </section>
+        </div>
+      </div>
+    </>
+  )}
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>

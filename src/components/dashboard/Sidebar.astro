@@ -14,10 +14,20 @@ interface Props {
   requests?: number;
   /** Jumlah permintaan akses (layar Masuk) menunggu keputusan Owner, untuk lencana menu Pengguna. */
   access?: number;
+  /** Pesan Kontak yang belum dibalas. */
+  messages?: number;
   /** Jumlah refund yang menunggu persetujuan atau transfer, untuk lencana menu Refund. */
   refunds?: number;
 }
-const { staff, active, awaiting = 0, requests = 0, access = 0, refunds = 0 } = Astro.props;
+const {
+  staff,
+  active,
+  awaiting = 0,
+  requests = 0,
+  access = 0,
+  refunds = 0,
+  messages = 0,
+} = Astro.props;
 const groups = navFor(staff.role);
 ---
 
@@ -53,6 +63,12 @@ const groups = navFor(staff.role);
                     <span class="c">
                       {refunds}
                       <span class="d-sr"> menunggu keputusan atau transfer</span>
+                    </span>
+                  )}
+                  {item.key === 'kotak-masuk' && messages > 0 && (
+                    <span class="c">
+                      {messages}
+                      <span class="d-sr"> pesan belum dibalas</span>
                     </span>
                   )}
                   {item.key === 'pengguna' && access > 0 && (

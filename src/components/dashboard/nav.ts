@@ -73,7 +73,13 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
         href: '/dashboard/refund',
         ability: 'pembayaran.verifikasi',
       },
-      { key: 'kotak-masuk', label: 'Kotak Masuk', icon: 'clock', ability: 'reservasi.kelola' },
+      {
+        key: 'kotak-masuk',
+        label: 'Kotak Masuk',
+        icon: 'clock',
+        href: '/dashboard/kotak-masuk',
+        ability: 'pesan.kelola',
+      },
     ],
   },
   {
