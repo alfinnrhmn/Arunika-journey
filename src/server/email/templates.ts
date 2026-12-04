@@ -339,6 +339,20 @@ const RENDERERS: Record<string, Renderer> = {
       },
     }),
 
+  review_invite: (p, site) =>
+    compose(`Bagaimana perjalanan ${str(p.paket) || 'Anda'}?`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        `Terima kasih sudah berangkat bersama kami di ${str(p.paket) || 'perjalanan ini'}. Kami ingin mendengar pengalaman Anda, yang menyenangkan maupun yang perlu kami perbaiki.`,
+        `Ulasan Anda diperiksa tim sebelum tampil di situs dan ditampilkan sebagaimana ditulis. Tautan ini khusus untuk reservasi Anda dan berlaku ${str(p.batas_hari) || '90'} hari setelah perjalanan.`,
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ['Paket', str(p.paket)],
+      ],
+      action: { label: 'Tulis ulasan', url: siteLink(site, p.link) },
+    }),
+
   booking_cancelled: (p, site) =>
     compose(`Booking ${str(p.kode_booking)} dibatalkan`, {
       greeting: hello(p.nama),

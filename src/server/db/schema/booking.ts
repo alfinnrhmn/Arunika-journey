@@ -67,6 +67,8 @@ export const bookings = pgTable(
     balanceDueDate: date('balance_due_date', { mode: 'string' }),
     /** Kapan pengingat pelunasan dikirim (sekali per booking). */
     balanceRemindedAt: tstz('balance_reminded_at'),
+    /** Kapan tautan ulasan dikirim (sekali per booking, setelah perjalanan selesai). */
+    reviewInvitedAt: tstz('review_invited_at'),
     /** Permintaan pembatalan dari pelanggan (booking Confirmed) yang menunggu keputusan admin; kosong bila tidak ada. */
     cancelRequestedAt: tstz('cancel_requested_at'),
     cancelRequestReason: text('cancel_request_reason'),

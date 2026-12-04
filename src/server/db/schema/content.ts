@@ -192,12 +192,22 @@ export const testimonials = pgTable(
     body: text('body').notNull(),
     rating: smallint('rating').notNull(),
     status: testimonialStatus('status').notNull().default('pending'),
+    /** Pelanggan menyetujui ulasannya ditampilkan di situs (wajib dari form ulasan). */
+    consentAt: tstz('consent_at'),
+    /** Pemeriksa terakhir (tampil atau sembunyikan) dan alasan bila disembunyikan. */
+    reviewedBy: uuid('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
+    reviewedAt: tstz('reviewed_at'),
+    hiddenReason: text('hidden_reason'),
     deletedAt: tstz('deleted_at'),
     ...timestamps(),
   },
   (t) => [
     check('testimonials_rating_range', sql`${t.rating} between 1 and 5`),
     index('testimonials_status_idx').on(t.status),
+    // Satu ulasan per booking (yang dihapus tidak dihitung).
+    uniqueIndex('testimonials_one_per_booking')
+      .on(t.bookingId)
+      .where(sql`${t.deletedAt} is null`),
   ],
 );
 
