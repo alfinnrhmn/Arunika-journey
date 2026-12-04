@@ -1,4 +1,7 @@
 ---
+// Halaman Kontak. GET menampilkan kanal dan formulir; POST (form HTML biasa, bekerja tanpa JavaScript) memvalidasi
+// dan menyimpan pesan lewat features/contact, lalu POST-Redirect-GET ke `?terkirim=1#pesan`. Galat dirender ulang
+// di halaman yang sama (422/429). Pemeriksaan asal, batas laju per IP, dan honeypot ada di sini; aturan di domain.
 import Public from '../layouts/Public.astro';
 import '../styles/pages/contact.css';
 import HFNavRD from '../components/hf/HFNavRD.astro';
@@ -6,16 +9,90 @@ import ContactHero from '../components/contact/ContactHero.astro';
 import ContactChannels from '../components/contact/ContactChannels.astro';
 import ContactRoutes from '../components/contact/ContactRoutes.astro';
 import ContactHelp from '../components/contact/ContactHelp.astro';
+import { contactPanel } from '../content/about';
+import { isContactError, parseContactInput, submitContactMessage } from '../features/contact';
+import { isSameOriginRequest } from '../server/auth/origin';
+import { getDb } from '../server/db';
+import { clientIp, rateLimit } from '../server/rate-limit';
+
+type Field = 'topik' | 'nama' | 'email' | 'whatsapp' | 'kode' | 'pesan';
+const FIELDS: Field[] = ['topik', 'nama', 'email', 'whatsapp', 'kode', 'pesan'];
+const LIMITS: Record<Field, number> = {
+  topik: 40,
+  nama: 120,
+  email: 200,
+  whatsapp: 40,
+  kode: 30,
+  pesan: 2200,
+};
+
+let values: Partial<Record<Field, string>> = {};
+let errors: Partial<Record<Field, string>> = {};
+let formError: string | undefined;
+const sent = Astro.request.method === 'GET' && Astro.url.searchParams.get('terkirim') === '1';
+
+if (Astro.request.method === 'POST') {
+  const url = Astro.url;
+  const siteOrigin = new URL(process.env.PUBLIC_SITE_URL ?? url.origin).origin;
+  if (!isSameOriginRequest(Astro.request, [url.origin, siteOrigin])) {
+    return new Response('Permintaan ditolak', { status: 403 });
+  }
+
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  const raw: Record<string, string> = {};
+  for (const k of FIELDS) {
+    const v = form?.get(k);
+    raw[k] = typeof v === 'string' ? v.slice(0, LIMITS[k]) : '';
+  }
+  values = raw;
+  const honeypot = form?.get('website');
+
+  const ip = clientIp(Astro.request);
+  if (typeof honeypot === 'string' && honeypot.trim()) {
+    // Bot: dijawab seperti berhasil, tanpa menyimpan apa pun.
+    return Astro.redirect('/contact?terkirim=1#pesan', 303);
+  }
+  if (!rateLimit(`contact:${ip}`, 10, 15 * 60_000).allowed) {
+    Astro.response.status = 429;
+    formError = contactPanel.tooMany;
+  } else {
+    try {
+      const input = parseContactInput(raw);
+      await submitContactMessage(getDb(), input, { ip });
+      return Astro.redirect('/contact?terkirim=1#pesan', 303);
+    } catch (e) {
+      if (isContactError(e) && e.code === 'invalid_input') {
+        Astro.response.status = 422;
+        errors = e.issues as Partial<Record<Field, string>>;
+        formError = contactPanel.invalid;
+      } else if (isContactError(e) && e.code === 'too_many_messages') {
+        Astro.response.status = 429;
+        formError = contactPanel.tooMany;
+      } else {
+        // Jangan membocorkan rincian; catat tanpa data pelanggan.
+        console.error('[contact] gagal menyimpan pesan:', e instanceof Error ? e.name : e);
+        Astro.response.status = 500;
+        formError = contactPanel.failed;
+      }
+    }
+  }
+  Astro.response.headers.set('Cache-Control', 'no-store');
+}
 ---
 
 <Public
   title="Hubungi Kami | Arunika Journey"
-  description="Hubungi tim Arunika Journey lewat WhatsApp atau email untuk pertanyaan jadwal, kuota, pembayaran, dan Private Trip. Tim kami membalas langsung, bukan bot."
+  description="Hubungi tim Arunika Journey lewat WhatsApp, email, atau formulir untuk pertanyaan jadwal, kuota, pembayaran, dan Private Trip. Tim kami membalas langsung, bukan bot."
 >
   <HFNavRD tone="solid" />
   <main class="ct">
     <ContactHero />
-    <ContactChannels />
+    <ContactChannels sent={sent} values={values} errors={errors} formError={formError} />
     <ContactRoutes />
     <ContactHelp />
   </main>

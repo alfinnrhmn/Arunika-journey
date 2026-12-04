@@ -36,6 +36,8 @@ export type BookingErrorCode =
   | 'payment_invalid'
   /** Pindah jadwal tidak sah (jadwal sama, paket berbeda, atau bukan Open Trip). */
   | 'move_invalid'
+  /** Batas pelunasan baru tidak sah (harus sesudah hari ini dan batas lama, tidak melewati hari berangkat). */
+  | 'due_invalid'
   /** Email yang sama untuk booking ini baru saja diantrekan; tunggu beberapa menit sebelum mengirim ulang. */
   | 'resend_too_soon';
 

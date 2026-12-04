@@ -1,0 +1,75 @@
+/* Form cerita Jurnal (dashboard). Dasar form (.j-form, .j-sec, .d-fd, .d-in, .d-ta) dari dashboard.css dan
+   dashboard-jadwal.css; pemilih foto (.t-pick-row, .t-thumb) dari dashboard-jadwal.css. */
+
+.jr-body {
+  min-height: 420px;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 14px;
+  line-height: 1.6;
+  resize: vertical;
+}
+.jr-help {
+  align-self: start;
+  padding: 14px 16px;
+  border: 1px solid var(--d-line, #e5e2dc);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--d-ink-2, #55524c);
+}
+.jr-help b {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--d-ink, #1d1b18);
+}
+.jr-help dl {
+  margin: 10px 0;
+}
+.jr-help dt {
+  margin-top: 8px;
+}
+.jr-help dd {
+  margin: 2px 0 0;
+}
+.jr-help code {
+  font-size: 12px;
+  word-break: break-all;
+}
+.jr-set {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.jr-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 6px 0 4px;
+}
+.jr-check {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.jr-check input {
+  margin-top: 2px;
+}
+.jr-note {
+  align-self: end;
+}
+.jr-status .r-acts {
+  padding: 16px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 1023px) {
+  .jr-help {
+    grid-column: 1 / -1;
+  }
+}

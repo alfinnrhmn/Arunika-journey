@@ -22,6 +22,7 @@ export const OPS_SCRIPTS = [
   'housekeeping',
   'send-outbox',
   'media-thumbs',
+  'media-upload-foto',
 ];
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));

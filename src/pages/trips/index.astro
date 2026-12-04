@@ -3,6 +3,7 @@ import Public from '../../layouts/Public.astro';
 import '../../styles/pages/trips-listing.css';
 import { getDb } from '../../server/db';
 import { listOpenTrips } from '../../features/trips/queries';
+import { publicReviews } from '../../features/reviews';
 import HFNavRD from '../../components/hf/HFNavRD.astro';
 import ListingHero from '../../components/trips/listing/ListingHero.astro';
 import ListingResults from '../../components/trips/listing/ListingResults.astro';
@@ -23,6 +24,8 @@ function parseLimit(raw: string | null): number {
 }
 const limit = parseLimit(Astro.url.searchParams.get('batas'));
 const { items, total } = await listOpenTrips(getDb(), { limit, offset: 0 });
+const reviews = await publicReviews(getDb(), { openOnly: true, limit: 6 });
+const photos = new Map(items.flatMap((t) => (t.photo ? [[t.id, t.photo] as const] : [])));
 // Kelipatan 12 terbesar yang masih <= 100 adalah 96.
 const nextLimit = limit + STEP <= MAX ? limit + STEP : null;
 const moreHref = items.length < total && nextLimit ? `/trips?batas=${nextLimit}` : null;
@@ -36,7 +39,7 @@ const moreHref = items.length < total && nextLimit ? `/trips?batas=${nextLimit}`
   <ListingHero />
   <ListingResults items={items} total={total} />
   <ListingLoadMore shown={items.length} total={total} moreHref={moreHref} />
-  <ListingTestimonial />
+  <ListingTestimonial reviews={reviews} photos={photos} />
   <ListingTeam />
   <ListingCta />
 </Public>

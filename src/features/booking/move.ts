@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { formatDateShort, todayInJakarta } from '../../lib/format';
+import { formatDateShort, formatRupiah, todayInJakarta } from '../../lib/format';
 import { writeAudit } from '../../server/audit';
 import type { getDb } from '../../server/db';
 import type { Executor } from '../../server/db/codes';
@@ -7,8 +7,9 @@ import { bookings, payments, tripSchedules, trips } from '../../server/db/schema
 import { queueEmail } from '../../server/outbox';
 import { holdSeats, releaseSeats } from '../schedules/quota';
 import { computeBalanceDueDate, paidAndRest } from './balance';
-import { REASON_MAX, REASON_MIN } from './cancel';
+import { REASON_MAX, REASON_MIN, requestRefundsWithin } from './cancel';
 import { BookingError } from './errors';
+import { planMove, type MovePlan, type MovePlanInput } from './move-plan';
 import { bookability } from './schedule';
 import { getBookingSettings } from './settings';
 
@@ -18,8 +19,9 @@ type Db = ReturnType<typeof getDb>;
  * Pindah jadwal oleh staf (izin `reservasi.kelola`, diperiksa pemanggil). Aturan bisnis:
  *  - Hanya booking Open Trip berstatus `pending_payment`, `confirmed`, atau `needs_attention` (DP masuk tetapi kursi habis:
  *    jalan keluar selain refund). Tujuan harus jadwal LAIN dari paket yang sama yang masih bisa dipesan dan cukup kursinya.
- *  - Harga, total, DP, dan kebijakan batal tetap yang dibekukan saat booking dibuat; selisih harga jadwal tidak ditagih
- *    atau dikembalikan. Pembayaran yang sudah masuk tidak berubah.
+ *  - Harga mengikuti jadwal tujuan (`planMove`, move-plan.ts): lebih mahal = selisih ditagih lewat pelunasan; lebih
+ *    murah = kelebihan bayar dikembalikan penuh lewat refund yang menunggu Owner. Pindah jadwal tanpa biaya.
+ *    Kebijakan batal tetap yang tercatat di booking; pembayaran yang sudah masuk tidak berubah.
  *  - Kursi jadwal tujuan ditahan atomik lebih dulu; baru kursi lama dilepas. Kedua baris jadwal dikunci berurutan
  *    menurut id agar dua pemindahan berlawanan arah tidak saling kunci mati.
  *  - Booking `confirmed` yang masih berutang mendapat batas pelunasan baru dari tanggal berangkat baru (pengingat diulang);
@@ -35,39 +37,86 @@ export interface MovableSchedule {
   departureDate: string;
   returnDate: string;
   left: number;
+  /** Harga per orang dewasa jadwal ini. */
+  price: number;
+  /** Harga booking bila dipindah ke jadwal ini (pratinjau; transaksi pindah menghitung ulang). */
+  plan: MovePlan;
 }
 
-/** Jadwal tujuan yang sah untuk sebuah booking: paket sama, terbuka, mendatang, cukup kursi. */
+type MovableBooking = Pick<
+  typeof bookings.$inferSelect,
+  | 'id'
+  | 'scheduleId'
+  | 'seatCount'
+  | 'status'
+  | 'priceLines'
+  | 'dpPercent'
+  | 'dpAmount'
+  | 'totalAmount'
+>;
+
+const planFor = (
+  booking: MovableBooking,
+  paid: number,
+  schedule: { priceOverride: number | null },
+  trip: { basePrice: number | null; childPrice: number | null },
+) => {
+  const unit = schedule.priceOverride ?? trip.basePrice;
+  if (unit === null) return null;
+  return planMove({
+    status: booking.status as MovePlanInput['status'],
+    priceLines: booking.priceLines,
+    total: booking.totalAmount,
+    dpPercent: booking.dpPercent,
+    dpAmount: booking.dpAmount,
+    paid: booking.status === 'pending_payment' ? 0 : paid,
+    adultUnitNew: unit,
+    childFollowsAdult: trip.childPrice === null,
+  });
+};
+
+/** Jadwal tujuan yang sah untuk sebuah booking: paket sama, terbuka, mendatang, cukup kursi; beserta harga barunya. */
 export async function listMovableSchedules(
   db: Executor,
-  booking: { scheduleId: string | null; seatCount: number },
+  booking: MovableBooking,
   now: Date = new Date(),
 ): Promise<MovableSchedule[]> {
   if (!booking.scheduleId) return [];
   const [current] = await db
-    .select({ tripId: tripSchedules.tripId })
+    .select({
+      tripId: tripSchedules.tripId,
+      basePrice: trips.basePrice,
+      childPrice: trips.childPrice,
+    })
     .from(tripSchedules)
+    .innerJoin(trips, eq(trips.id, tripSchedules.tripId))
     .where(eq(tripSchedules.id, booking.scheduleId));
   if (!current) return [];
+  const { paid } = await paidAndRest(db, booking.id, booking.totalAmount);
   const rows = await db
     .select({ schedule: tripSchedules })
     .from(tripSchedules)
     .where(and(eq(tripSchedules.tripId, current.tripId), eq(tripSchedules.status, 'open')))
     .orderBy(asc(tripSchedules.departureDate))
     .limit(100);
-  return rows
-    .filter(
-      (r) =>
-        r.schedule.id !== booking.scheduleId &&
-        bookability(r.schedule, now) === 'ok' &&
-        r.schedule.capacity - r.schedule.seatsTaken >= booking.seatCount,
-    )
-    .map((r) => ({
-      id: r.schedule.id,
-      departureDate: r.schedule.departureDate,
-      returnDate: r.schedule.returnDate,
-      left: r.schedule.capacity - r.schedule.seatsTaken,
-    }));
+  return rows.flatMap((r) => {
+    const ok =
+      r.schedule.id !== booking.scheduleId &&
+      bookability(r.schedule, now) === 'ok' &&
+      r.schedule.capacity - r.schedule.seatsTaken >= booking.seatCount;
+    const plan = ok ? planFor(booking, paid, r.schedule, current) : null;
+    if (!plan) return [];
+    return [
+      {
+        id: r.schedule.id,
+        departureDate: r.schedule.departureDate,
+        returnDate: r.schedule.returnDate,
+        left: r.schedule.capacity - r.schedule.seatsTaken,
+        price: (r.schedule.priceOverride ?? current.basePrice)!,
+        plan,
+      },
+    ];
+  });
 }
 
 export async function moveBookingWithin(
@@ -147,6 +196,16 @@ export async function moveBookingWithin(
       reason: can,
     });
   }
+  const [trip] = await tx
+    .select({ title: trips.title, basePrice: trips.basePrice, childPrice: trips.childPrice })
+    .from(trips)
+    .where(eq(trips.id, to.tripId));
+  const { paid } = await paidAndRest(tx, booking.id, booking.totalAmount);
+  const plan = trip ? planFor(booking, paid, to, trip) : null;
+  if (!trip || !plan) {
+    throw new BookingError('move_invalid', 'Harga jadwal tujuan belum ditentukan');
+  }
+
   const held = await holdSeats(tx, to.id, booking.seatCount);
   if (!held) {
     throw new BookingError('quota_insufficient', 'Kursi di jadwal tujuan tidak mencukupi', {
@@ -157,58 +216,103 @@ export async function moveBookingWithin(
   const holding = HOLDS_SEATS.has(booking.status);
   if (holding) await releaseSeats(tx, from.id, booking.seatCount);
 
-  // Status dan batas pelunasan mengikuti tanggal berangkat baru.
+  // Status dan pelunasan mengikuti tanggal berangkat dan total baru. Sudah membayar DP (Confirmed atau kursi habis):
+  // ada sisa = due dengan batas dari tanggal berangkat baru (pengingat diulang); lunas = paid.
   let status = booking.status;
   let balanceStatus = booking.balanceStatus;
   let balanceDueDate = booking.balanceDueDate;
   let balanceRemindedAt = booking.balanceRemindedAt;
-  const owesNow =
-    booking.status === 'confirmed' &&
-    (booking.balanceStatus === 'due' || booking.balanceStatus === 'overdue');
   const recovering = booking.status === 'needs_attention';
-  if (owesNow || recovering) {
-    const owes = owesNow || (await paidAndRest(tx, booking.id, booking.totalAmount)).rest > 0;
+  if (booking.status !== 'pending_payment') {
     status = 'confirmed';
-    balanceStatus = owes ? 'due' : null;
-    balanceDueDate = owes
-      ? computeBalanceDueDate({
-          departure: to.departureDate,
-          dueDays: (await getBookingSettings(tx)).balanceDueDays,
-          today: todayInJakarta(now),
-        })
-      : null;
-    balanceRemindedAt = null;
+    if (plan.rest > 0) {
+      balanceStatus = 'due';
+      balanceDueDate = computeBalanceDueDate({
+        departure: to.departureDate,
+        dueDays: (await getBookingSettings(tx)).balanceDueDays,
+        today: todayInJakarta(now),
+      });
+      balanceRemindedAt = null;
+    } else {
+      balanceStatus = booking.balanceStatus ? 'paid' : null;
+      balanceDueDate = null;
+      balanceRemindedAt = null;
+    }
   }
   await tx
     .update(bookings)
-    .set({ scheduleId: to.id, status, balanceStatus, balanceDueDate, balanceRemindedAt })
+    .set({
+      scheduleId: to.id,
+      status,
+      priceLines: plan.lines,
+      totalAmount: plan.total,
+      dpAmount: plan.dpAmount,
+      balanceStatus,
+      balanceDueDate,
+      balanceRemindedAt,
+    })
     .where(eq(bookings.id, booking.id));
+  if (booking.status === 'pending_payment' && plan.dpAmount !== booking.dpAmount) {
+    // Tagihan DP yang belum dibayar mengikuti DP baru.
+    await tx
+      .update(payments)
+      .set({ amount: plan.dpAmount })
+      .where(
+        and(
+          eq(payments.bookingId, booking.id),
+          eq(payments.kind, 'dp'),
+          eq(payments.status, 'pending'),
+        ),
+      );
+  }
+  const refunds = await requestRefundsWithin(tx, {
+    bookingId: booking.id,
+    code: booking.code,
+    amount: plan.refund,
+    reason: `Selisih harga pindah jadwal: ${reason}`,
+    percent: 100,
+    actorId: input.actorId,
+  });
 
   await writeAudit(tx, {
     actorId: input.actorId,
     action: 'booking.moved',
     entity: 'booking',
     entityId: booking.id,
-    before: { status: booking.status, scheduleId: from.id, departure: from.departureDate },
+    before: {
+      status: booking.status,
+      scheduleId: from.id,
+      departure: from.departureDate,
+      total: booking.totalAmount,
+    },
     after: {
       status,
       code: booking.code,
       scheduleId: to.id,
       departure: to.departureDate,
       seats: booking.seatCount,
+      total: plan.total,
+      refund: plan.refund,
       reason,
     },
   });
-  const [trip] = await tx.select({ title: trips.title }).from(trips).where(eq(trips.id, to.tripId));
   await queueEmail(tx, {
     template: 'booking_moved',
     to: booking.contactEmail,
     payload: {
       kode_booking: booking.code,
       nama: booking.contactName,
-      paket: trip?.title ?? '',
+      paket: trip.title,
       tanggal_lama: from.departureDate,
       tanggal_baru: to.departureDate,
+      ...(plan.difference !== 0
+        ? {
+            total_baru: formatRupiah(plan.total),
+            selisih: formatRupiah(Math.abs(plan.difference)),
+            arah: plan.difference > 0 ? 'naik' : 'turun',
+          }
+        : {}),
+      ...(plan.refund > 0 ? { refund: formatRupiah(plan.refund) } : {}),
       ...(balanceStatus === 'due' && balanceDueDate
         ? { jatuh_tempo: formatDateShort(balanceDueDate) }
         : {}),
@@ -220,6 +324,10 @@ export async function moveBookingWithin(
     from: from.departureDate,
     to: to.departureDate,
     recovered: recovering,
+    total: plan.total,
+    difference: plan.difference,
+    refund: plan.refund,
+    refunds,
   };
 }
 

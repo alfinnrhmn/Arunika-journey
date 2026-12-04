@@ -1,4 +1,5 @@
 ---
+import { BUSINESS } from '../../../content/business';
 // State "Kuota tidak mencukupi" (frame Doop lS0xlbyE5q). Dirender di URL yang sama dengan halaman yang
 // memicunya (HTTP 409). Tiga jalan keluar: kurangi peserta (mengirim form ke langkah 1, draf tetap),
 // pilih tanggal lain, atau Private Trip.
@@ -93,7 +94,7 @@ const pickHref = `/booking/${slug}/jadwal?peserta=${adults}&anak=${children}`;
 <div class="bf-note-foot">
   Masih ragu? Tanya kami lewat WhatsApp{' '}
   <WaTag href={whatsappHref} class:list={[{ 'bf-link': Boolean(whatsappHref) }]}>
-    [nomor: diisi klien]
+    {BUSINESS.whatsapp.display}
   </WaTag>
   dan kami bantu mencarikan jadwal yang pas.
 </div>

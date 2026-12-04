@@ -1,0 +1,28 @@
+---
+// Pratinjau draf dokumen legal, hanya untuk staf (di bawah /dashboard: wajib sesi, tidak di-cache atau diindeks).
+// Tampilan sama dengan /legal/<slug>.
+import Public from '../../../../layouts/Public.astro';
+import '../../../../styles/pages/legal.css';
+import LegalDocument from '../../../../components/legal/LegalDocument.astro';
+import { draftPreview, isLegalType, versionLabel } from '../../../../features/legal';
+import { guard } from '../../../../server/auth/guard';
+import { getDb } from '../../../../server/db';
+
+const g = guard(Astro.locals, 'legal.draf');
+if ('response' in g) return g.response;
+
+const type = Astro.params.type ?? '';
+if (!isLegalType(type)) return Astro.redirect('/dashboard/legal', 303);
+const preview = await draftPreview(getDb(), type);
+if (!preview) return Astro.redirect(`/dashboard/legal/${type}?galat=draf`, 303);
+---
+
+<Public title={`Pratinjau: ${preview.doc.title}`} description={preview.doc.description}>
+  <LegalDocument
+    doc={preview.doc}
+    notice={{
+      text: `Pratinjau draf versi ${versionLabel(preview.version)}. Hanya terlihat oleh tim; belum berlaku.`,
+      link: { label: 'Kembali ke editor', href: `/dashboard/legal/${type}` },
+    }}
+  />
+</Public>

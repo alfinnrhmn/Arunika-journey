@@ -9,19 +9,20 @@ import TextStep from '../../booking/status/TextStep.astro';
 import ContactBlock from './ContactBlock.astro';
 import { formatDateShort, formatRupiah } from '../../../lib/format';
 import type { ProposalView } from '../../../content/private-proposal';
-import { dateTimeText, durationText, peopleText } from './lib';
+import { dateTimeText, durationText, peopleText, proposalPdfHref } from './lib';
+import { PRIVATE_DP_DEADLINE_HOURS } from '../../../features/booking/private-policy';
 
 interface Props {
   view: ProposalView;
 }
 const { view } = Astro.props;
 const { request, proposal, content, dp } = view;
-const destination = request.destination ?? '[diisi klien]';
-const basis = content.priceBasis ?? '[dikonfirmasi klien]';
+const destination = request.destination ?? 'Tujuan sesuai permintaan';
+const basis = content.priceBasis ?? 'Harga total untuk seluruh rombongan';
 const dates =
   request.startDate && request.endDate
     ? `${formatDateShort(request.startDate)} sampai ${formatDateShort(request.endDate)}`
-    : '[diisi klien]';
+    : 'Tanggal sesuai permintaan';
 ---
 
 <section class="pp-hero" data-kind="approved">
@@ -71,12 +72,12 @@ const dates =
         <TextStep
           num="01"
           title="Tautan pembayaran DP"
-          desc="Admin mengirim tautan pembayaran DP lewat email dan WhatsApp dalam [ditentukan klien]."
+          desc="Admin mengirim tautan pembayaran DP lewat email paling lambat 1 hari kerja setelah proposal disetujui."
         />
         <TextStep
           num="02"
           title="Bayar DP"
-          desc={`DP ${formatRupiah(dp.amount)} dibayar sebelum batas waktu di tautan: [ditentukan klien].`}
+          desc={`DP ${formatRupiah(dp.amount)} dibayar dalam ${PRIVATE_DP_DEADLINE_HOURS} jam sejak tautan dikirim. Bila lewat, tautan kedaluwarsa dan Anda dapat meminta tautan baru.`}
         />
         <TextStep
           num="03"
@@ -107,7 +108,10 @@ const dates =
           <span>DP</span>
           <strong>{formatRupiah(dp.amount)}</strong>
         </div>
-        <p>Sisa {formatRupiah(dp.balance)} dilunasi sesuai jadwal pelunasan [diisi klien].</p>
+        <p>
+          Sisa {formatRupiah(dp.balance)} dilunasi sebelum tanggal mulai; batasnya tertera di
+          halaman booking setelah DP diverifikasi.
+        </p>
       </div>
     </div>
     <p class="pp-ppn">Harga sudah termasuk PPN</p>
@@ -122,7 +126,7 @@ const dates =
 
   <div class="pp-after">
     <HFArrowButton tone="dark" label="Cek status" href="/cek-status?tab=private" />
-    <ContactBlock tone="outline" waLabel="Hubungi lewat WhatsApp" />
+    <ContactBlock tone="outline" waLabel="Hubungi lewat WhatsApp" pdf={proposalPdfHref(view)} />
     <span class="pp-fine-inline">
       Pembatalan dan refund mengikuti{' '}
       <a href="/legal/pembatalan-refund">Kebijakan Batal dan Refund</a>

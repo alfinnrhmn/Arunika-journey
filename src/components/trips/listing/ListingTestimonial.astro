@@ -2,11 +2,50 @@
 // Karusel testimoni (desktop >= 1024; frame tablet/mobile tidak memuat bagian ini). Gerakannya sama dengan karusel
 // testimoni di Home: foto tersingkap dari kanan (clip-path), foto membesar-mengecil perlahan, kutipan naik
 // belakangan. Tanpa JS slide pertama tampil statis dan tombol tidak muncul (tidak ada kontrol palsu).
-import { foto } from '../../../lib/photo';
+// Ulasan terverifikasi (features/reviews) tampil bila sudah ada, dengan foto paketnya; bila belum ada satu pun,
+// karusel memakai ulasan contoh berlabel.
+import { foto, photoImg } from '../../../lib/photo';
+import type { PhotoRef } from '../../../features/media/thumb';
 import { LISTING_TESTIMONIALS } from '../../../content/listing-testimonials';
+import { quoteSize, type PublicReview } from '../../../features/reviews';
 import { photoSize } from '../photo-size';
 
-const slides = LISTING_TESTIMONIALS;
+interface Props {
+  reviews?: PublicReview[];
+  /** Foto paket menurut id trip (dari daftar Open Trip). */
+  photos?: Map<string, PhotoRef>;
+}
+const { reviews = [], photos = new Map() } = Astro.props;
+
+type Slide = {
+  quote: string;
+  who: string;
+  note: string;
+  alt: string;
+  img: { src: string; srcset?: string; sizes?: string; width: number; height: number };
+};
+const SIZES = '(min-width: 1024px) 40vw, 100vw';
+const fallback = (i: number) => LISTING_TESTIMONIALS[i % LISTING_TESTIMONIALS.length]!;
+const slides: Slide[] =
+  reviews.length > 0
+    ? reviews.map((r, i) => {
+        const p = r.tripId ? photos.get(r.tripId) : undefined;
+        const f = fallback(i);
+        return {
+          quote: r.body,
+          who: `${r.authorName}, ${r.tripTitle}${r.month ? ` · ${r.month}` : ''}`,
+          note: `${'★'.repeat(r.rating)} · Ulasan terverifikasi dari peserta yang berangkat.`,
+          alt: p ? `Foto paket ${r.tripTitle}` : f.alt,
+          img: p ? photoImg(p, SIZES) : { src: foto(f.photo), ...photoSize(f.photo) },
+        };
+      })
+    : LISTING_TESTIMONIALS.map((s) => ({
+        quote: s.quote,
+        who: s.who,
+        note: s.note,
+        alt: s.alt,
+        img: { src: foto(s.photo), ...photoSize(s.photo) },
+      }));
 const pad = (n: number) => String(n).padStart(2, '0');
 const arrow = (d: string) =>
   `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"></path></svg>`;
@@ -31,20 +70,15 @@ const arrow = (d: string) =>
         aria-hidden={i === 0 ? undefined : 'true'}
         data-tl-slide
       >
-        <div class="tl19">{s.quote}</div>
+        <div class="tl19" data-len={quoteSize(s.quote)}>
+          {s.quote}
+        </div>
         <div class="tl20">
           <b class="tl21">{s.who}</b>
           <span>{s.note}</span>
         </div>
         <div class="tl25">
-          <img
-            class="cover"
-            src={foto(s.photo)}
-            alt={s.alt}
-            {...photoSize(s.photo)}
-            loading="lazy"
-            decoding="async"
-          />
+          <img class="cover" {...s.img} alt={s.alt} loading="lazy" decoding="async" />
         </div>
       </div>
     ))}

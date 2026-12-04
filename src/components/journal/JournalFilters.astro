@@ -3,7 +3,6 @@
 // yang disaring di server; tidak ada JavaScript yang dibutuhkan. Pencarian dan urutan lain belum ada di server,
 // jadi tidak ditampilkan.
 import type { ListResult } from '../../content/journal';
-import { DESTINASI, TOPICS } from '../../content/journal';
 import { listHref } from './journal-url';
 
 interface Props {
@@ -12,7 +11,7 @@ interface Props {
 const { result } = Astro.props;
 const topik = result.topic?.slug ?? null;
 const dest = result.destinasi?.slug ?? null;
-const chips = TOPICS.filter((t) => t.showInFilter).sort((a, b) => a.position - b.position);
+const chips = result.topics;
 const active = !!(topik || dest);
 ---
 
@@ -59,7 +58,7 @@ const active = !!(topik || dest);
           <span class="jn-n">{result.destinasiCounts.semua}</span>
         </a>
       </li>
-      {DESTINASI.map((d) => (
+      {result.destinations.map((d) => (
         <li>
           <a
             class="jn-dest"

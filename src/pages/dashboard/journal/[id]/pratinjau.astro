@@ -1,0 +1,60 @@
+---
+// Pratinjau cerita Jurnal apa pun statusnya (draf, terjadwal, arsip), hanya untuk staf (di bawah /dashboard, jadi
+// middleware mewajibkan sesi dan respons tidak di-cache atau diindeks). Tampilan sama dengan /journal/<slug>.
+import Public from '../../../../layouts/Public.astro';
+import '../../../../styles/pages/journal.css';
+import HFNavRD from '../../../../components/hf/HFNavRD.astro';
+import ArticleHead from '../../../../components/journal/ArticleHead.astro';
+import ArticleBody from '../../../../components/journal/ArticleBody.astro';
+import JournalToc from '../../../../components/journal/JournalToc.astro';
+import JournalMeta from '../../../../components/journal/JournalMeta.astro';
+import JournalTrips from '../../../../components/journal/JournalTrips.astro';
+import JournalCta from '../../../../components/journal/JournalCta.astro';
+import { DEFAULT_CTA } from '../../../../content/journal';
+import { storyForPreview } from '../../../../features/journal/public';
+import { listOpenTrips } from '../../../../features/trips/queries';
+import { guard, isUuid } from '../../../../server/auth/guard';
+import { getDb } from '../../../../server/db';
+
+const g = guard(Astro.locals, 'konten.kelola');
+if ('response' in g) return g.response;
+
+const id = Astro.params.id ?? '';
+const db = getDb();
+const story = isUuid(id) ? await storyForPreview(db, id) : null;
+if (!story) return Astro.redirect('/dashboard/journal?galat=tidak-ditemukan', 303);
+
+let trips: Awaited<ReturnType<typeof listOpenTrips>>['items'] = [];
+if (story.tripSlugs?.length) {
+  const { items } = await listOpenTrips(db, { limit: 100 });
+  trips = story.tripSlugs
+    .map((s) => items.find((t) => t.slug === s))
+    .filter((t): t is (typeof items)[number] => !!t);
+}
+---
+
+<Public title={`Pratinjau: ${story.title}`} description={story.excerpt}>
+  <HFNavRD tone="solid" />
+  <main class="jn-main jn-detail">
+    <p class="jn-notice" role="note">
+      <b>Pratinjau.</b> Halaman ini hanya terlihat oleh tim.{' '}
+      <a href={`/dashboard/journal/${id}`}>Kembali ke form</a>
+    </p>
+    <ArticleHead story={story} />
+    <div class="jn-body">
+      <JournalToc story={story} />
+      <article class="jn-article" aria-label={story.title}>
+        <ArticleBody story={story} />
+      </article>
+      <JournalTrips trips={trips} />
+      <JournalMeta story={story} />
+    </div>
+    <JournalCta title={DEFAULT_CTA.title} em={DEFAULT_CTA.em} body={DEFAULT_CTA.body} />
+  </main>
+</Public>
+
+<script>
+  import '../../../../scripts/journal-article';
+  import { initParallax } from '../../../../lib/motion/parallax';
+  initParallax('[data-parallax]', '(min-width: 0px)');
+</script>

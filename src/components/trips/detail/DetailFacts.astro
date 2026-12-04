@@ -9,7 +9,7 @@ interface Props {
 }
 const { trip } = Astro.props;
 const next = trip.schedules.find((s) => s.bookable) ?? null;
-const meeting = trip.meetingPoint?.trim() || '[diisi klien]';
+const meeting = trip.meetingPoint?.trim() || 'Dikabari setelah booking';
 const capacity = trip.schedules[0]?.capacity ?? trip.maxParticipants;
 ---
 

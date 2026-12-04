@@ -1,8 +1,9 @@
 ---
+import { BUSINESS } from '../../../content/business';
 // Log Audit (frame Doop "Dashboard 30"): riwayat perubahan penting, hanya untuk Owner (`audit.lihat`, dicek di
 // server). Hanya membaca tabel append-only `audit_logs`; tidak ada aksi ubah atau hapus. Filter lewat GET (aktor,
 // aksi, entitas, rentang tanggal WIB) sehingga bekerja tanpa JavaScript; entri terpilih lewat `?entri=`.
-// Belum ada di model data: user agent (frame menampilkannya) dan lama penyimpanan (ditentukan klien).
+// Belum ada di model data: user agent (frame menampilkannya) dan lama penyimpanan (lihat Kebijakan Privasi).
 import '../../../styles/pages/dashboard-reservasi.css';
 import '../../../styles/pages/dashboard-jadwal.css';
 import '../../../styles/pages/dashboard-audit.css';
@@ -338,8 +339,8 @@ const selWhen = selected ? when(selected.at) : null;
         </div>
       )}
       <p class="d-note">
-        Log audit hanya bisa ditambah, tidak bisa diubah atau dihapus. Lama penyimpanan: [ditentukan
-        klien].
+        Log audit hanya bisa ditambah, tidak bisa diubah atau dihapus. Lama penyimpanan:{' '}
+        {BUSINESS.legal.retention.logs}.
       </p>
     </section>
   </div>

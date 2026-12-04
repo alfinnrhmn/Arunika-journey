@@ -60,6 +60,8 @@ const canStart = !!r && r.status === 'pending_review';
 const canCompose = !!r && (r.status === 'in_progress' || r.status === 'revision_requested');
 const versions = r ? await listProposalVersions(getDb(), r.id) : [];
 const hasDraft = versions.some((v) => v.status === 'draft');
+// PDF memuat proposal terkini yang sudah pernah dikirim (yang dilihat pelanggan), bukan draf.
+const hasSent = versions.some((v) => v.status !== 'draft' && v.status !== 'superseded');
 /** Booking terbaru dari proposal ini (ada setelah dikonversi; bisa Expired bila DP tidak masuk). */
 const booking = r ? await findBookingForRequest(getDb(), r.id) : null;
 const canConvert = !!r && r.status === 'approved';
@@ -244,15 +246,22 @@ const aksiUrl = r ? `/dashboard/request/${r.id}/aksi` : '';
                 </tbody>
               </table>
             )}
-            {canCompose && (
+            {(canCompose || hasSent) && (
               <div class="r-acts">
-                <a class="d-bt" data-tone="primary" href={`/dashboard/request/${r.id}/proposal`}>
-                  {hasDraft
-                    ? 'Lanjutkan draf proposal'
-                    : versions.length > 0
-                      ? 'Susun versi baru'
-                      : 'Susun proposal'}
-                </a>
+                {canCompose && (
+                  <a class="d-bt" data-tone="primary" href={`/dashboard/request/${r.id}/proposal`}>
+                    {hasDraft
+                      ? 'Lanjutkan draf proposal'
+                      : versions.length > 0
+                        ? 'Susun versi baru'
+                        : 'Susun proposal'}
+                  </a>
+                )}
+                {hasSent && (
+                  <a class="d-bt" href={`/dashboard/request/${r.id}/proposal.pdf`} download>
+                    Unduh PDF proposal
+                  </a>
+                )}
               </div>
             )}
           </section>

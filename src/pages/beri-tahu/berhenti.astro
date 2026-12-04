@@ -1,0 +1,127 @@
+---
+// Berhenti "Beri tahu saya" dari tautan di email pemberitahuan (?t=<token bertanda tangan>). GET hanya menampilkan
+// konfirmasi (pemindai tautan di kotak masuk tidak boleh menghapus apa pun); POST menghapus pendaftaran lalu
+// POST-Redirect-GET ke ?selesai=1 tanpa token. Keputusan ada di domain (features/waitlist). Halaman tidak diindeks,
+// tidak di-cache, dan tidak mengirim referer (token ada di URL).
+import Public from '../../layouts/Public.astro';
+import '../../styles/pages/errors.css';
+import HFNavRD from '../../components/hf/HFNavRD.astro';
+import HFArrowButton from '../../components/hf/HFArrowButton.astro';
+import { lookupUnsubscribe, unsubscribeWaitlist } from '../../features/waitlist';
+import { isSameOriginRequest } from '../../server/auth/origin';
+import { getDb } from '../../server/db';
+import { clientIp, rateLimit } from '../../server/rate-limit';
+
+Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+
+type View = 'konfirmasi' | 'selesai' | 'tidak-ada' | 'tidak-sah' | 'batas';
+let view: View = 'tidak-sah';
+let token = '';
+let tripTitle = '';
+
+if (Astro.request.method === 'POST') {
+  const siteOrigin = new URL(process.env.PUBLIC_SITE_URL ?? Astro.url.origin).origin;
+  if (!isSameOriginRequest(Astro.request, [Astro.url.origin, siteOrigin])) {
+    return new Response('Permintaan ditolak', { status: 403 });
+  }
+  if (!rateLimit(`waitlist-stop:${clientIp(Astro.request)}`, 20, 15 * 60_000).allowed) {
+    view = 'batas';
+    Astro.response.status = 429;
+  } else {
+    let form: FormData | null = null;
+    try {
+      form = await Astro.request.formData();
+    } catch {
+      form = null;
+    }
+    const t = form?.get('t');
+    const result = await unsubscribeWaitlist(getDb(), typeof t === 'string' ? t.slice(0, 200) : '');
+    if (result !== 'invalid') return Astro.redirect('/beri-tahu/berhenti?selesai=1', 303);
+    Astro.response.status = 400;
+  }
+} else if (Astro.url.searchParams.get('selesai') === '1') {
+  view = 'selesai';
+} else {
+  token = (Astro.url.searchParams.get('t') ?? '').slice(0, 200);
+  const found = token ? await lookupUnsubscribe(getDb(), token) : { status: 'invalid' as const };
+  if (found.status === 'found') {
+    view = 'konfirmasi';
+    tripTitle = found.tripTitle;
+  } else {
+    view = found.status === 'gone' ? 'tidak-ada' : 'tidak-sah';
+    if (found.status === 'invalid') Astro.response.status = 400;
+  }
+}
+
+const COPY: Record<View, { eyebrow: string; title: string; titleI: string; text: string }> = {
+  konfirmasi: {
+    eyebrow: 'Beri tahu saya',
+    title: 'Berhenti diberi',
+    titleI: 'tahu?',
+    text: `Email Anda akan dihapus dari daftar pemberitahuan jadwal ${tripTitle}. Anda tidak akan menerima email pemberitahuan untuk paket ini lagi, dan bisa mendaftar ulang kapan saja di halaman trip.`,
+  },
+  selesai: {
+    eyebrow: 'Beri tahu saya',
+    title: 'Email Anda sudah',
+    titleI: 'dihapus',
+    text: 'Anda tidak akan menerima pemberitahuan jadwal untuk paket ini lagi. Terima kasih sudah memberi tahu kami.',
+  },
+  'tidak-ada': {
+    eyebrow: 'Beri tahu saya',
+    title: 'Sudah tidak ada di',
+    titleI: 'daftar',
+    text: 'Email Anda sudah tidak ada di daftar pemberitahuan paket ini, jadi tidak ada lagi yang perlu dilakukan.',
+  },
+  'tidak-sah': {
+    eyebrow: 'Tautan tidak berlaku',
+    title: 'Tautan ini',
+    titleI: 'tidak bisa dipakai',
+    text: 'Tautannya mungkin terpotong saat disalin. Buka lagi tautan dari email pemberitahuan, atau hubungi kami agar email Anda kami hapus dari daftar.',
+  },
+  batas: {
+    eyebrow: 'Terlalu banyak percobaan',
+    title: 'Coba lagi',
+    titleI: 'sebentar lagi',
+    text: 'Kami menerima terlalu banyak permintaan dari jaringan Anda. Tunggu beberapa menit, lalu buka lagi tautan dari email.',
+  },
+};
+const c = COPY[view];
+---
+
+<Public
+  title="Berhenti diberi tahu | Arunika Journey"
+  description="Berhenti menerima pemberitahuan jadwal Arunika Journey."
+  noindex
+>
+  <HFNavRD tone="solid" />
+  <main class="er-page er-stop">
+    <div class="er-intro">
+      <div class="er-eyebrow">{c.eyebrow}</div>
+      <h1>
+        {c.title} <i>{c.titleI}</i>
+      </h1>
+      <p>{c.text}</p>
+      <div class="er-act">
+        {view === 'konfirmasi' ? (
+          <form method="post" action="/beri-tahu/berhenti">
+            <input type="hidden" name="t" value={token} />
+            <HFArrowButton tone="dark" label="Ya, hapus email saya" submit />
+          </form>
+        ) : (
+          <HFArrowButton tone="dark" label="Lihat jadwal Open Trip" href="/trips" />
+        )}
+        {view === 'tidak-sah' ? (
+          <a class="er-link" href="/contact">
+            Hubungi kami
+          </a>
+        ) : (
+          <a class="er-link" href="/">
+            Kembali ke beranda
+          </a>
+        )}
+      </div>
+    </div>
+  </main>
+</Public>

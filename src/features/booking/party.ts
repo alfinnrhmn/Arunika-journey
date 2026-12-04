@@ -7,20 +7,13 @@ import {
   bookingParticipants,
   bookings,
   payments,
-  refunds,
   tripSchedules,
   trips,
 } from '../../server/db/schema';
 import { queueEmail } from '../../server/outbox';
 import { holdSeats, releaseSeats } from '../schedules/quota';
 import { computeBalanceDueDate, paidAndRest } from './balance';
-import {
-  allocateRefund,
-  cancellationQuote,
-  REASON_MAX,
-  REASON_MIN,
-  refundableRows,
-} from './cancel';
+import { cancellationQuote, REASON_MAX, REASON_MIN, requestRefundsWithin } from './cancel';
 import { BookingError } from './errors';
 import { ADULT_LABEL, planPartyChange, type PartyPlan } from './party-plan';
 import { bookability } from './schedule';
@@ -267,31 +260,14 @@ export async function changePartySizeWithin(
     })
     .where(eq(bookingParticipants.bookingId, booking.id));
 
-  const created: { id: string; amount: number }[] = [];
-  if (plan.refund > 0) {
-    const split = allocateRefund(await refundableRows(tx, booking.id), plan.refund);
-    if (!split) throw new BookingError('refund_invalid', 'Nominal refund melebihi yang dibayar');
-    for (const part of split) {
-      const [r] = await tx
-        .insert(refunds)
-        .values({
-          paymentId: part.paymentId,
-          amount: part.amount,
-          reason: `Pengurangan peserta: ${reason}`,
-          percent,
-          requestedBy: input.actorId,
-        })
-        .returning({ id: refunds.id });
-      created.push({ id: r!.id, amount: part.amount });
-      await writeAudit(tx, {
-        actorId: input.actorId,
-        action: 'refund.requested',
-        entity: 'refund',
-        entityId: r!.id,
-        after: { status: 'pending_approval', code: booking.code, amount: part.amount, percent },
-      });
-    }
-  }
+  await requestRefundsWithin(tx, {
+    bookingId: booking.id,
+    code: booking.code,
+    amount: plan.refund,
+    reason: `Pengurangan peserta: ${reason}`,
+    percent,
+    actorId: input.actorId,
+  });
 
   await writeAudit(tx, {
     actorId: input.actorId,

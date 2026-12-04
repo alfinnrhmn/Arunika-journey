@@ -1,7 +1,7 @@
 /*
  * Halaman Kontak (/contact). Acuan: frame Doop "Contact / Kontak" Red Dot (desktop 1440, tablet 820, mobile 390).
  * Dasar = desktop (>= 1280); tablet (max-width: 1279px); mobile (max-width: 767px).
- * Termasuk gaya ContactForm.astro (formulir belum dipasang di halaman; lihat komponennya).
+ * Termasuk gaya ContactForm.astro (formulir di panel "Kirim pesan").
  */
 
 .ct {
@@ -153,7 +153,8 @@
   background: var(--color-bg);
   padding: 48px 56px 52px;
 }
-.ct-soon {
+/* Kotak pemberitahuan di panel: terkirim (bawaan) atau galat (data-tone="bad"). */
+.ct-note {
   margin-top: 28px;
   padding: 20px 22px;
   border-left: 2px solid var(--color-dawn);
@@ -162,8 +163,30 @@
   line-height: 26px;
   color: var(--color-ink-2);
 }
-.ct-soon-m {
-  display: none;
+.ct-note[data-tone='bad'] {
+  border-left-color: var(--color-status-full);
+}
+.ct-note b {
+  display: block;
+  color: var(--color-ink);
+  font-weight: 500;
+}
+.ct-note a {
+  display: inline-block;
+  margin-top: 10px;
+  color: var(--color-ink);
+  text-decoration: underline;
+}
+.ct-panel .ct-form {
+  margin-top: 32px;
+}
+/* Honeypot: tidak terlihat manusia; bot yang mengisinya diabaikan. */
+.ct-hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
 }
 
 /* ---------- Langsung ke tujuan ---------- */
@@ -259,7 +282,7 @@
   }
 }
 
-/* ---------- Formulir (belum dipasang) ---------- */
+/* ---------- Formulir ---------- */
 .ct-form {
   display: block;
 }
@@ -517,15 +540,9 @@
     margin: 48px 0 0;
     padding: 32px 20px 28px;
   }
-  .ct-soon {
+  .ct-note {
     margin-top: 24px;
     padding: 18px 18px;
-  }
-  .ct-soon-d {
-    display: none;
-  }
-  .ct-soon-m {
-    display: inline;
   }
   .ct-routes {
     margin: 64px 20px 0;

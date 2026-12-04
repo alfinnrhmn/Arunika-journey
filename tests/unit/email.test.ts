@@ -17,6 +17,7 @@ const SITE = 'https://arunika.example';
 describe('renderEmail', () => {
   const samples: Record<string, Record<string, unknown>> = {
     quote_request_received: { code: 'RQ-2611-0001', name: 'Sinta' },
+    contact_received: { name: 'Sinta', topic: 'Open Trip' },
     proposal_sent: {
       code: 'RQ-2611-0001',
       name: 'Sinta',
@@ -45,9 +46,17 @@ describe('renderEmail', () => {
       tanggal_baru: '2027-02-15',
       jatuh_tempo: '8 Feb 2027',
     },
+    review_invite: {
+      nama: 'Budi',
+      kode_booking: 'ARJ-2611-0003',
+      paket: 'Bromo Sunrise',
+      link: '/ulasan?t=abc.def',
+      batas_hari: 90,
+    },
     waitlist_schedule_open: {
       paket: 'Bromo Sunrise',
       link: '/trips/bromo-sunrise#pesan',
+      unsubscribe: '/beri-tahu/berhenti?t=abc.def',
     },
     booking_party_changed: {
       kode_booking: 'ARJ-2611-0003',
@@ -86,6 +95,13 @@ describe('renderEmail', () => {
       nama: 'Budi',
       sisa: 'Rp 1.400.000',
       jatuh_tempo: '2027-01-13',
+      batal_otomatis: '2027-01-16',
+    },
+    balance_extended: {
+      kode_booking: 'ARJ-2611-0003',
+      nama: 'Budi',
+      sisa: 'Rp 1.400.000',
+      jatuh_tempo: '2027-01-20',
     },
     staff_password_reset: {
       nama: 'Bagas',
@@ -183,6 +199,23 @@ describe('renderEmail', () => {
     expect(access.html).not.toContain('<script>');
     expect(access.html).not.toContain('<b>Calon</b>');
     expect(access.text).toContain('https://arunika.example/dashboard/pengguna');
+  });
+
+  it('pemberitahuan waitlist: tautan berhenti di kaki email; tanpa tautan atau tautan luar, kaki dilewati', () => {
+    const r = renderEmail('waitlist_schedule_open', samples.waitlist_schedule_open!, SITE)!;
+    expect(r.text).toContain(
+      `Berhenti dan hapus email saya dari daftar: ${SITE}/beri-tahu/berhenti?t=abc.def`,
+    );
+    expect(r.html).toContain(`href="${SITE}/beri-tahu/berhenti?t=abc.def"`);
+    for (const unsubscribe of [undefined, 'https://jahat.example/x']) {
+      const bare = renderEmail(
+        'waitlist_schedule_open',
+        { paket: 'Bromo', link: '/trips/b', unsubscribe },
+        SITE,
+      )!;
+      expect(bare.text).not.toContain('Berhenti');
+      expect(bare.html).not.toContain('jahat.example');
+    }
   });
 
   it('template tidak dikenal menghasilkan null (termasuk nama bawaan objek)', () => {

@@ -29,7 +29,7 @@ function priceHtml(p: ReturnType<typeof calcPrice>): string {
     `<div class="row"><span>Biaya tambahan</span><span>Tidak ada</span></div>` +
     `<div class="row total"><span>Total</span><strong>${formatRupiah(p.total)}</strong></div>` +
     `<div class="dp"><div class="row"><span>DP (${p.dpPercent}%)</span><strong>${formatRupiah(p.dp)}</strong></div>` +
-    `<p>Sisa ${formatRupiah(p.balance)} dilunasi sesuai jadwal pelunasan [diisi klien].</p></div>`
+    `<p>Sisa ${formatRupiah(p.balance)} dilunasi sebelum berangkat; batas pelunasan tertera di halaman booking setelah DP diverifikasi.</p></div>`
   );
 }
 

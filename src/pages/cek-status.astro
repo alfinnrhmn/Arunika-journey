@@ -1,4 +1,5 @@
 ---
+import { BUSINESS } from '../content/business';
 // Cek Status Booking (publik, tanpa akun). GET menampilkan form (prefill ?kode=); POST memverifikasi kode
 // DAN (email ATAU empat digit akhir WhatsApp). Verifikasi sukses = pemilik: token akses diterbitkan, dipasang
 // di cookie, dan pengunjung dialihkan ke halaman pesanan (pola POST-Redirect-GET). Gagal: pesan yang SAMA
@@ -304,7 +305,7 @@ const bad = problem === 'failed';
           </div>
           <div class="cs-submit">
             <span class="cs-wa-note">
-              Nomor tidak ketemu? Hubungi kami lewat WhatsApp [nomor: diisi klien].
+              Nomor tidak ketemu? Hubungi kami lewat WhatsApp {BUSINESS.whatsapp.display}.
             </span>
             <button class="cs-go" type="submit">
               <span class="l">Cek status</span>
@@ -454,7 +455,7 @@ const bad = problem === 'failed';
           </div>
           <div class="cs-submit">
             <span class="cs-wa-note">
-              Kode tidak ketemu? Hubungi kami lewat WhatsApp [nomor: diisi klien].
+              Kode tidak ketemu? Hubungi kami lewat WhatsApp {BUSINESS.whatsapp.display}.
             </span>
             <button class="cs-go" type="submit">
               <span class="l">Cek status</span>
@@ -509,8 +510,8 @@ const bad = problem === 'failed';
         <div>
           <div class="t">Email atau kode tidak juga ketemu?</div>
           <p>
-            Kirim nama pemesan dan tanggal perjalanan lewat WhatsApp [nomor: diisi klien]. Tim kami
-            membantu memeriksa pada jam layanan [diisi klien].
+            Kirim nama pemesan dan tanggal perjalanan lewat WhatsApp {BUSINESS.whatsapp.display}.
+            Tim kami membantu memeriksa pada jam layanan ({BUSINESS.serviceHours}).
           </p>
         </div>
         {whatsappHref && (

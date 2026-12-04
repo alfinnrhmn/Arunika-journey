@@ -1,4 +1,5 @@
 ---
+import { BUSINESS } from '../../../content/business';
 // Kartu pemesanan 440px. Dirender di server (tanpa JS tetap benar: tautan menuju langkah 1 dengan jadwal dan
 // jumlah awal); skrip booking-card.ts menambahkan pilihan jadwal, jumlah peserta, dan pratinjau harga memakai
 // `calcPrice` yang sama dengan server. Harga yang disimpan tetap dihitung server saat pembayaran dimulai.
@@ -20,10 +21,19 @@ interface Props {
   dpPercent?: number;
   /** Maksimal peserta per booking dari Pengaturan (bawaan 8). */
   maxParticipants?: number;
+  /** Lama penahanan kursi (batas bayar DP) dari Pengaturan, menit (bawaan 120). */
+  holdMinutes?: number;
   /** Kunci hasil formulir "Beri tahu saya" dari query (nilai tak dikenal diabaikan). */
   notifyResult?: string | null;
 }
-const { trip, dpPercent = 30, maxParticipants = 8, notifyResult = null } = Astro.props;
+const {
+  trip,
+  dpPercent = 30,
+  maxParticipants = 8,
+  holdMinutes = 120,
+  notifyResult = null,
+} = Astro.props;
+const holdText = holdMinutes % 60 === 0 ? `${holdMinutes / 60} jam` : `${holdMinutes} menit`;
 
 const NOTIFY_TEXT: Record<string, { ok: boolean; text: string }> = {
   ok: {
@@ -103,7 +113,7 @@ const WaTag = whatsappHref ? 'a' : 'span';
       <span class="td-book-per">/ orang</span>
     </div>
     <div class="td-book-note">
-      Harga per orang. DP {dpPercent}%. Penahanan kursi: [dikonfirmasi klien].
+      Harga per orang. DP {dpPercent}%. Kursi ditahan {holdText} selama Anda membayar DP.
     </div>
 
     {trip.schedules.length > 0 && (
@@ -253,7 +263,7 @@ const WaTag = whatsappHref ? 'a' : 'span';
     <div class="td-trust">
       <div>
         <HFIcon name="shield" size={20} />
-        <span>Legalitas usaha: [diisi klien]</span>
+        <span>Legalitas usaha: NIB {BUSINESS.nib}</span>
       </div>
       <div>
         <HFIcon name="file" size={20} />

@@ -77,6 +77,25 @@ describe('processOutbox', () => {
     expect(row.payload).toMatchObject({ code: 'RQ-2611-0001' });
   });
 
+  it('tautan berhenti Beri tahu saya ikut terkirim lalu dihapus dari payload', async () => {
+    await queueEmail(db(), {
+      template: 'waitlist_schedule_open',
+      to: 'wl@uji.example',
+      payload: {
+        paket: 'Bromo',
+        link: '/trips/bromo#pesan',
+        unsubscribe: '/beri-tahu/berhenti?t=ID.TANDA-RAHASIA',
+      },
+    });
+    const { transport, sent } = fake();
+    await run(transport);
+    expect(sent[0]!.text).toContain(`${SITE}/beri-tahu/berhenti?t=ID.TANDA-RAHASIA`);
+    const row = await rowOf('wl@uji.example');
+    expect(row.payload).not.toHaveProperty('unsubscribe');
+    expect(JSON.stringify(row.payload)).not.toContain('TANDA-RAHASIA');
+    expect(row.payload).toMatchObject({ paket: 'Bromo' });
+  });
+
   it('tidak mengirim dua kali: baris sent tidak diambil lagi', async () => {
     await proposalMail('b@uji.example');
     const { transport, sent } = fake();

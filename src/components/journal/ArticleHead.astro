@@ -1,14 +1,7 @@
 ---
 // Kepala detail cerita: jejak halaman, label topik, judul (satu-satunya h1), penulis/tanggal/lama baca, dan foto sampul.
 import type { Story } from '../../content/journal';
-import {
-  authorLabel,
-  dateLabel,
-  eyebrowLabel,
-  getTopic,
-  readLabel,
-  titleParts,
-} from '../../content/journal';
+import { authorLabel, dateLabel, eyebrowLabel, readLabel, titleParts } from '../../content/journal';
 import { jfoto } from './photo-dims';
 import { listHref } from './journal-url';
 
@@ -17,7 +10,7 @@ interface Props {
 }
 const { story } = Astro.props;
 const [pre, em, post] = titleParts(story);
-const topic = getTopic(story.topics[0]);
+const topic = story.topics.find((t) => t.showInFilter);
 ---
 
 <nav class="jn-crumbs jn-fade" style="--d: 0.05s" aria-label="Jejak halaman">
@@ -78,7 +71,7 @@ const topic = getTopic(story.topics[0]);
       <div>
         <img
           class="cover"
-          {...jfoto(story.cover.foto)}
+          {...jfoto(story.cover.foto, story.cover)}
           alt={story.cover.alt}
           fetchpriority="high"
           decoding="async"

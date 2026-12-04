@@ -364,6 +364,16 @@ const STATUS_TONE = {
               <header>
                 <h2 id="h-beritahu">Beri tahu saya</h2>
                 <span class="d-help">{waitlist.waiting} menunggu</span>
+                {waitlist.total > 0 && (
+                  <a
+                    class="d-bt"
+                    data-tone="ghost"
+                    href={`/dashboard/paket/${id}/beri-tahu.csv`}
+                    download
+                  >
+                    Unduh CSV
+                  </a>
+                )}
               </header>
               {waitlist.total === 0 ? (
                 <div class="d-empty">
@@ -409,7 +419,9 @@ const STATUS_TONE = {
               )}
               <p class="d-help j-stack">
                 Satu email dikirim otomatis ke yang menunggu saat paket punya jadwal yang bisa
-                dipesan; kursi tidak ditahan. Hapus pendaftar yang minta berhenti diberi tahu.
+                dipesan; kursi tidak ditahan. Email itu memuat tautan agar pelanggan bisa berhenti
+                sendiri; hapus manual pendaftar yang minta berhenti lewat WhatsApp atau email.
+                Unduhan CSV berisi email pelanggan dan tercatat di Log Audit.
                 {waitlist.total > waitlist.items.length &&
                   ` Menampilkan ${waitlist.items.length} dari ${waitlist.total}.`}
               </p>
