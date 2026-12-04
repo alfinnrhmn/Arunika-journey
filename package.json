@@ -26,6 +26,7 @@
     "user:create": "tsx --env-file-if-exists=.env scripts/create-user.ts",
     "housekeeping": "tsx --env-file-if-exists=.env scripts/housekeeping.ts",
     "media:thumbs": "tsx --env-file-if-exists=.env scripts/media-thumbs.ts",
+    "media:upload-foto": "tsx --env-file-if-exists=.env scripts/media-upload-foto.ts",
     "user:reset-2fa": "tsx --env-file-if-exists=.env scripts/reset-2fa.ts",
     "user:reset-link": "tsx --env-file-if-exists=.env scripts/reset-link.ts"
   },
