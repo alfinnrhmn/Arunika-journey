@@ -395,6 +395,23 @@ const RENDERERS: Record<string, Renderer> = {
       action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
     }),
 
+  balance_extended: (p, site) =>
+    compose(`Batas pelunasan booking ${str(p.kode_booking)} diperpanjang`, {
+      greeting: hello(p.nama),
+      paragraphs: [
+        'Tim kami memperpanjang batas pelunasan booking Anda. Buka halaman status booking untuk melihat rekening tujuan dan mengunggah bukti transfer.',
+      ],
+      facts: [
+        ['Kode booking', str(p.kode_booking)],
+        ['Sisa pelunasan', str(p.sisa)],
+        ['Batas pelunasan baru', str(p.jatuh_tempo) ? formatDateShort(str(p.jatuh_tempo)) : ''],
+      ],
+      action: {
+        label: 'Buka status booking',
+        url: siteLink(site, `/cek-status?kode=${encodeURIComponent(str(p.kode_booking))}`),
+      },
+    }),
+
   balance_reminder: (p, site) =>
     compose(`Pengingat pelunasan booking ${str(p.kode_booking)}`, {
       greeting: hello(p.nama),
@@ -418,6 +435,11 @@ const RENDERERS: Record<string, Renderer> = {
       greeting: hello(p.nama),
       paragraphs: [
         'Sisa pembayaran booking Anda sudah melewati batas pelunasan. Mohon segera lunasi, atau hubungi kami bila Anda memerlukan waktu tambahan agar tim dapat membantu.',
+        ...(str(p.batal_otomatis)
+          ? [
+              `Bila pelunasan belum kami terima sampai ${formatDateShort(str(p.batal_otomatis))}, booking dibatalkan otomatis dan pengembalian dana mengikuti kebijakan pembatalan.`,
+            ]
+          : []),
       ],
       facts: [
         ['Kode booking', str(p.kode_booking)],
