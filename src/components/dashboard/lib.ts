@@ -153,7 +153,7 @@ const CANCEL_RESULTS: Record<string, Flash> = {
   },
   dipindah: {
     tone: 'ok',
-    text: 'Jadwal reservasi dipindah. Kursi lama dilepas, kursi baru ditahan, dan pemesan diberi tahu lewat email.',
+    text: 'Jadwal reservasi dipindah. Kursi lama dilepas, kursi baru ditahan, harga mengikuti jadwal baru (refund selisih, bila ada, menunggu persetujuan Owner), dan pemesan diberi tahu lewat email.',
   },
   'batal-ditolak': {
     tone: 'ok',

@@ -580,13 +580,20 @@ if (detail && b) {
                       <select class="d-in" id="jadwal-tujuan" name="jadwal" required>
                         {targets.map((t) => (
                           <option value={t.id}>
-                            {dateWithDay(t.departureDate)} (sisa {t.left} kursi)
+                            {dateWithDay(t.departureDate)} · {formatRupiah(t.price)}/orang (sisa{' '}
+                            {t.left} kursi)
+                            {t.plan.difference > 0 &&
+                              ` · total naik ${formatRupiah(t.plan.difference)}`}
+                            {t.plan.difference < 0 &&
+                              ` · total turun ${formatRupiah(-t.plan.difference)}`}
+                            {t.plan.refund > 0 && `, refund ${formatRupiah(t.plan.refund)}`}
                           </option>
                         ))}
                       </select>
                       <span class="d-help">
-                        Harga, DP, dan pembayaran yang sudah masuk tidak berubah, berapa pun harga
-                        jadwal tujuan.
+                        Tanpa biaya pindah. Harga mengikuti jadwal tujuan: lebih mahal, selisihnya
+                        masuk sisa pelunasan; lebih murah, kelebihan bayar diajukan sebagai refund
+                        penuh (menunggu persetujuan Owner). DP yang sudah dibayar tidak berubah.
                         {b.status === 'needs_attention' &&
                           ' Booking ini menjadi Confirmed begitu kursi di jadwal tujuan didapat.'}
                       </span>

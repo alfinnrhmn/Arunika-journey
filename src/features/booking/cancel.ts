@@ -156,6 +156,54 @@ export async function cancellationQuote(
   };
 }
 
+/**
+ * Mengajukan refund `amount` atas pembayaran lunas sebuah booking (dibagi ke pembayaran terbaru dulu, satu baris per
+ * pembayaran), semuanya `pending_approval` menunggu Owner, dengan audit per baris. Dipakai pembatalan, ubah jumlah
+ * peserta, dan pindah jadwal. Gagal (`refund_invalid`) bila melebihi yang bisa direfund.
+ */
+export async function requestRefundsWithin(
+  tx: Executor,
+  input: {
+    bookingId: string;
+    code: string;
+    amount: number;
+    reason: string;
+    percent: number | null;
+    actorId: string | null;
+  },
+): Promise<{ id: string; amount: number }[]> {
+  if (input.amount <= 0) return [];
+  const split = allocateRefund(await refundableRows(tx, input.bookingId), input.amount);
+  if (!split) throw new BookingError('refund_invalid', 'Nominal refund melebihi yang dibayar');
+  const created: { id: string; amount: number }[] = [];
+  for (const part of split) {
+    const [r] = await tx
+      .insert(refunds)
+      .values({
+        paymentId: part.paymentId,
+        amount: part.amount,
+        reason: input.reason,
+        percent: input.percent,
+        requestedBy: input.actorId,
+      })
+      .returning({ id: refunds.id });
+    created.push({ id: r!.id, amount: part.amount });
+    await writeAudit(tx, {
+      actorId: input.actorId,
+      action: 'refund.requested',
+      entity: 'refund',
+      entityId: r!.id,
+      after: {
+        status: 'pending_approval',
+        code: input.code,
+        amount: part.amount,
+        percent: input.percent,
+      },
+    });
+  }
+  return created;
+}
+
 /** Usulan refund untuk booking menurut id; null bila booking tidak ada. */
 export async function cancellationQuoteById(
   tx: Executor,
@@ -267,31 +315,14 @@ export async function cancelBookingWithin(
   const seats = HOLDS_SEATS.has(booking.status) && booking.scheduleId;
   if (seats) await releaseSeats(tx, booking.scheduleId!, booking.seatCount);
 
-  const created: { id: string; amount: number }[] = [];
-  if (amount > 0) {
-    const split = allocateRefund(await refundableRows(tx, booking.id), amount);
-    if (!split) throw new BookingError('refund_invalid', 'Nominal refund melebihi yang dibayar');
-    for (const part of split) {
-      const [r] = await tx
-        .insert(refunds)
-        .values({
-          paymentId: part.paymentId,
-          amount: part.amount,
-          reason,
-          percent,
-          requestedBy: input.actorId,
-        })
-        .returning({ id: refunds.id });
-      created.push({ id: r!.id, amount: part.amount });
-      await writeAudit(tx, {
-        actorId: input.actorId,
-        action: 'refund.requested',
-        entity: 'refund',
-        entityId: r!.id,
-        after: { status: 'pending_approval', code: booking.code, amount: part.amount, percent },
-      });
-    }
-  }
+  const created = await requestRefundsWithin(tx, {
+    bookingId: booking.id,
+    code: booking.code,
+    amount,
+    reason,
+    percent,
+    actorId: input.actorId,
+  });
 
   await tx
     .update(bookings)
