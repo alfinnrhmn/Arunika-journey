@@ -1,4 +1,5 @@
 ---
+import { BUSINESS } from '../../../content/business';
 // Proposal kedaluwarsa: harga lama dicoret dan tidak berlaku, isi lama diredupkan, tidak ada tindakan
 // setuju. "Minta proposal baru" belum tersambung ke backend, jadi diganti kontak WhatsApp (ContactBlock).
 import HFBadge from '../../hf/HFBadge.astro';
@@ -15,7 +16,7 @@ interface Props {
 }
 const { view } = Astro.props;
 const { request, proposal, content } = view;
-const destination = request.destination ?? '[diisi klien]';
+const destination = request.destination ?? 'Tujuan sesuai permintaan';
 ---
 
 <section class="pp-hero" data-kind="expired">
@@ -126,7 +127,7 @@ const destination = request.destination ?? '[diisi klien]';
         <TextStep
           num="02"
           title="Kami cek ulang"
-          desc="Harga, tanggal, dan ketersediaan diperbarui. Estimasi: [estimasi dari klien]."
+          desc={`Harga, tanggal, dan ketersediaan diperbarui. Estimasi: ${BUSINESS.sla.proposal}.`}
         />
         <TextStep
           num="03"

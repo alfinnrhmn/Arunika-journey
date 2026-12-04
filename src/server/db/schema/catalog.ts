@@ -182,7 +182,7 @@ export const tripSchedules = pgTable(
     capacity: integer('capacity').notNull(),
     /** Kuota minimum; di bawahnya operator dapat membatalkan jadwal. */
     minParticipants: integer('min_participants').notNull().default(1),
-    /** Tutup otomatis H-n sebelum keberangkatan (angka dari klien). */
+    /** Tutup otomatis H-n sebelum keberangkatan (diatur per paket). */
     bookingCutoffDays: integer('booking_cutoff_days').notNull().default(0),
     seatsTaken: integer('seats_taken').notNull().default(0),
     /** Menimpa harga dasar paket untuk jadwal ini (mis. musim liburan). */

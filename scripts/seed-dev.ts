@@ -228,7 +228,7 @@ const BROMO = {
   description:
     'Pengantar dua hari yang terjangkau ke kawasan Bromo: menginap di lodge hangat, berburu matahari terbit dari Penanjakan, melintasi lautan pasir dengan jip 4×4, dan berjalan ke tepi kawah bersama pemandu lokal yang menemani Anda sepanjang perjalanan.',
   meetingPoint:
-    'Stasiun Malang Kota, penjemputan pukul 21.30 WIB. Titik kumpul alternatif dan nomor kontak pemandu: [diisi klien].',
+    'Stasiun Malang Kota, penjemputan pukul 21.30 WIB. Titik kumpul alternatif: Stasiun Malang Kotabaru; nomor kontak pemandu dikirim lewat email H-1.',
   itinerary: [
     {
       day: 1,
@@ -293,7 +293,7 @@ const BROMO = {
     {
       question: 'Bagaimana jika cuaca buruk?',
       answer:
-        'Bila matahari terbit tidak terlihat karena cuaca, pemandu tetap menjalankan rute dan menyesuaikan waktu. Ketentuan perubahan jadwal oleh operator: [ditentukan klien].',
+        'Bila matahari terbit tidak terlihat karena cuaca, pemandu tetap menjalankan rute dan menyesuaikan waktu. Bila jadwal diubah operator, Anda dapat memilih pindah jadwal atau refund penuh.',
     },
     {
       question: 'Apakah ada menu khusus?',
@@ -377,7 +377,9 @@ try {
         durationDays: t.days,
         nights: t.nights,
         basePrice: t.price,
-        meetingPoint: isBromo ? BROMO.meetingPoint : '[diisi klien]',
+        meetingPoint: isBromo
+          ? BROMO.meetingPoint
+          : 'Dikabari lewat email setelah booking (contoh)',
         difficulty: isBromo ? 'ringan sampai sedang' : null,
         badge: t.badge ?? null,
         summary: isBromo

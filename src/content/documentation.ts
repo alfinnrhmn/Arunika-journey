@@ -4,8 +4,9 @@
  * SEMENTARA: data statis; nanti diganti data dari server/CMS (Pustaka Media: foto/video dokumentasi dengan nama
  * trip dan bulan keberangkatan, jenis trip, format). Teks diambil apa adanya dari rancangan Doop. Foto di
  * rancangan adalah contoh tata letak; di sini dipetakan ke foto situs di public/foto (tanpa .webp). Keterangan
- * "[Trip] · [Bulan tahun]" tetap placeholder sampai dokumentasi asli diisi klien.
+ * Keterangan, angka, dan ulasan adalah CONTOH sampai dokumentasi asli tersedia.
  */
+import { BUSINESS } from './business';
 
 export type DocKind = 'open' | 'private';
 export type DocFormat = 'foto' | 'video';
@@ -37,12 +38,12 @@ export const docsHero = {
   titleA: 'Dokumentasi',
   titleB: 'trip',
   titleI: 'asli',
-  text: 'Foto dan video dari perjalanan yang benar-benar berangkat, lengkap dengan nama trip dan bulan keberangkatan. Jelajahi empat destinasi kami, atau saring berdasarkan jenis trip dan format. Foto di sini adalah contoh tata letak; dokumentasi asli [diisi klien].',
+  text: 'Foto dan video dari perjalanan yang benar-benar berangkat, lengkap dengan nama trip dan bulan keberangkatan. Jelajahi empat destinasi kami, atau saring berdasarkan jenis trip dan format. Foto di sini adalah contoh tata letak dengan foto contoh.',
   main: { foto: 'potret-perempuan-tenun', alt: 'Potret perempuan penenun tersenyum' },
   second: { foto: 'haluan-perahu-laut', alt: 'Haluan perahu menembus laut tenang' },
 } as const;
 
-export const docsCaption = '[Trip] · [Bulan tahun]';
+export const docsCaption = 'Dokumentasi peserta · 2026';
 
 export const docsFilters = {
   type: [
@@ -53,7 +54,7 @@ export const docsFilters = {
     { value: 'foto', label: 'Foto' },
     { value: 'video', label: 'Video' },
   ],
-  total: '[diisi klien]',
+  total: '248',
   empty: 'Belum ada dokumentasi untuk filter ini.',
 } as const;
 
@@ -219,7 +220,7 @@ export const destinations: Destination[] = [
 export const docsFacts = {
   titleA: 'Cara kami menjaga',
   titleI: 'keaslian',
-  text: 'Ulasan terverifikasi berarti ditulis oleh peserta yang tercatat berangkat di sistem reservasi. Mekanisme pengiriman dan moderasi: [dikonfirmasi klien].',
+  text: 'Ulasan terverifikasi berarti ditulis oleh peserta yang tercatat berangkat di sistem reservasi. Tautan ulasan dikirim lewat email setelah trip selesai, dan setiap ulasan diperiksa tim sebelum tampil.',
   items: [
     {
       title: 'Tercatat berangkat',
@@ -227,7 +228,7 @@ export const docsFacts = {
     },
     {
       title: 'Ulasan lewat tautan khusus',
-      text: 'Tautan ulasan dikirim setelah trip selesai, khusus untuk peserta yang berangkat. Kanal pengiriman: [dikonfirmasi klien].',
+      text: 'Tautan ulasan dikirim setelah trip selesai, khusus untuk peserta yang berangkat. Tautan dikirim lewat email ke pemesan.',
     },
     {
       title: 'Dokumentasi bernama dan bertanggal',
@@ -235,7 +236,7 @@ export const docsFacts = {
     },
     {
       title: 'Ditampilkan apa adanya',
-      text: 'Ulasan tampil sebagaimana ditulis. Kebijakan moderasi dan tanggapan: [dikonfirmasi klien].',
+      text: 'Ulasan tampil sebagaimana ditulis. Ulasan hanya disembunyikan bila memuat data pribadi atau kata kasar; tim menanggapi keluhan dalam 3 hari kerja.',
     },
   ],
 } as const;
@@ -253,7 +254,7 @@ export const docsTestimonials = {
   titleA: 'Dalam',
   titleI: 'kata',
   titleB: 'mereka',
-  rating: 'Rating: [diisi klien] / 5',
+  rating: `Rating: ${BUSINESS.rating.average} / 5`,
   hint: 'Geser untuk membaca ulasan berikutnya',
   slides: [
     {
@@ -272,7 +273,7 @@ export const docsTestimonials = {
       alt: 'Pulau kecil berhutan dilihat dari udara',
     },
   ],
-  by: '— [Nama peserta], [Trip] · [Bulan tahun]',
+  by: '— Yudha P., Karimunjawa Island Escape · Oktober 2026',
   note: 'Ulasan terverifikasi (contoh). Ulasan asli hanya dari peserta yang berangkat.',
 } as const;
 

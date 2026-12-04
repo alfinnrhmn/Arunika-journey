@@ -1,4 +1,5 @@
 ---
+import { BUSINESS } from '../../content/business';
 import { fi } from './dims';
 import HFIcon from '../hf/HFIcon.astro';
 ---
@@ -21,7 +22,7 @@ import HFIcon from '../hf/HFIcon.astro';
             keberangkatan. Saya bahkan bisa cek sisa kursi dan membayar DP sendiri.
           </p>
           <div class="tn">
-            <div class="tn1">— [Nama peserta], [Trip] · [Bulan tahun]</div>
+            <div class="tn1">— Nadia K., Bromo Sunrise Experience · Agustus 2026</div>
             <div class="tn2">Contoh teks. Ulasan asli hanya dari peserta yang berangkat.</div>
           </div>
         </div>
@@ -41,7 +42,7 @@ import HFIcon from '../hf/HFIcon.astro';
             merasa diburu jadwal.
           </p>
           <div class="tn">
-            <div class="tn1">— [Nama peserta], [Trip] · [Bulan tahun]</div>
+            <div class="tn1">— Bagus W., Dieng Golden Sunrise · Agustus 2026</div>
             <div class="tn2">Contoh teks. Ulasan asli hanya dari peserta yang berangkat.</div>
           </div>
         </div>
@@ -61,7 +62,7 @@ import HFIcon from '../hf/HFIcon.astro';
             terasa dibuat khusus untuk keluarga kami.
           </p>
           <div class="tn">
-            <div class="tn1">— [Nama peserta], [Trip] · [Bulan tahun]</div>
+            <div class="tn1">— Keluarga Santoso, Wonosobo Family Trip · Juli 2026</div>
             <div class="tn2">Contoh teks. Ulasan asli hanya dari peserta yang berangkat.</div>
           </div>
         </div>
@@ -81,7 +82,7 @@ import HFIcon from '../hf/HFIcon.astro';
             rebutan tempat berdiri.
           </p>
           <div class="tn">
-            <div class="tn1">— [Nama peserta], [Trip] · [Bulan tahun]</div>
+            <div class="tn1">— Laras A., Ijen Blue Fire Sunrise · September 2026</div>
             <div class="tn2">Contoh teks. Ulasan asli hanya dari peserta yang berangkat.</div>
           </div>
         </div>
@@ -101,7 +102,7 @@ import HFIcon from '../hf/HFIcon.astro';
             sejak awal.
           </p>
           <div class="tn">
-            <div class="tn1">— [Nama peserta], [Trip] · [Bulan tahun]</div>
+            <div class="tn1">— Yudha P., Karimunjawa Island Escape · Oktober 2026</div>
             <div class="tn2">Contoh teks. Ulasan asli hanya dari peserta yang berangkat.</div>
           </div>
         </div>
@@ -155,7 +156,9 @@ import HFIcon from '../hf/HFIcon.astro';
               <HFIcon name={'star'} size={'16'} />
               <HFIcon name={'star'} size={'16'} />
             </div>
-            <div class="hp68">Rating: [diisi klien] / 5</div>
+            <div class="hp68">
+              Rating: {BUSINESS.rating.average} / 5 dari {BUSINESS.rating.count} ulasan
+            </div>
           </div>
         </div>
       </div>

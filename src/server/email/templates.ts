@@ -9,7 +9,7 @@ import { formatDateShort } from '../../lib/format';
  *  - Tautan di payload HARUS berupa jalur relatif situs sendiri ("/pesanan/..."); selain itu dibuang, jadi payload
  *    yang salah tidak bisa mengarahkan pelanggan ke situs lain. Tautan bertoken hanya ada di payload sampai email
  *    terkirim (lihat sender.ts yang menghapusnya).
- *  - Tidak menjanjikan hal yang belum ditentukan klien (nomor WhatsApp, jadwal pelunasan, kebijakan batal).
+ *  - Tidak menjanjikan hal di luar aturan yang berlaku (jadwal pelunasan dan kebijakan batal dari domain booking).
  */
 export interface RenderedEmail {
   subject: string;

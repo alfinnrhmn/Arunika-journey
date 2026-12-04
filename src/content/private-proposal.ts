@@ -264,13 +264,13 @@ const content: ProposalContent = {
   stays: [
     {
       kicker: 'Malam 1 dan 2 · Hotel bintang 3',
-      name: '[Nama akomodasi]',
+      name: 'Omah Kebun Prawirotaman (contoh)',
       description: 'Dekat pusat kota, kolam renang kecil, sarapan buffet.',
       facts: '2 kamar keluarga, 2 malam, sarapan termasuk',
     },
     {
       kicker: 'Alternatif · Homestay',
-      name: '[Nama akomodasi alternatif]',
+      name: 'Griya Joglo Kotagede (contoh)',
       description: 'Rumah joglo dengan halaman, bila Anda ingin suasana kampung.',
       facts: 'Bisa diganti tanpa mengubah itinerary',
     },

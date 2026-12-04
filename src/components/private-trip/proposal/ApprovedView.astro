@@ -17,12 +17,12 @@ interface Props {
 }
 const { view } = Astro.props;
 const { request, proposal, content, dp } = view;
-const destination = request.destination ?? '[diisi klien]';
-const basis = content.priceBasis ?? '[dikonfirmasi klien]';
+const destination = request.destination ?? 'Tujuan sesuai permintaan';
+const basis = content.priceBasis ?? 'Harga total untuk seluruh rombongan';
 const dates =
   request.startDate && request.endDate
     ? `${formatDateShort(request.startDate)} sampai ${formatDateShort(request.endDate)}`
-    : '[diisi klien]';
+    : 'Tanggal sesuai permintaan';
 ---
 
 <section class="pp-hero" data-kind="approved">

@@ -2,8 +2,8 @@
  * CERITA CONTOH untuk halaman Journal (/journal dan /journal/<slug>).
  *
  * Semua isi di sini adalah data sementara yang disalin dari rancangan (frame Doop "Journal" dan "Detail
- * Journal"); tanda kurung siku ([Nama penulis], [Tanggal terbit], [Isi cerita ...]) adalah placeholder yang
- * memang belum diisi klien. NANTI modul ini diganti data dari server (CMS): tabel `posts`, `topics`, `tags`,
+ * Journal"); nama penulis, tanggal, dan isi adalah CONTOH (fiktif); tanda kurung siku
+ * ([Isi cerita ...]) menandai isi yang belum ditulis. NANTI modul ini diganti data dari server (CMS): tabel `posts`, `topics`, `tags`,
  * `post_tags`, dan `media` di src/server/db/schema/content.ts. Bentuk data di bawah sengaja mengikuti tabel itu
  * supaya penggantiannya cukup di satu tempat (fungsi `listStories`, `getStory`, dan kawan-kawannya).
  *
@@ -14,7 +14,7 @@
  *                                       cerita (mis. "Destinasi · Alam"); skema saat ini hanya satu topik per
  *                                       post, jadi label tambahan di sini nantinya menjadi `tags`/`post_tags`.
  * - `Story.destinasi`                -> tag destinasi (tags.slug), tidak ada kolom khusus di skema
- * - `Story.publishedAt`              -> posts.published_at (null = placeholder "[Tanggal terbit]")
+ * - `Story.publishedAt`              -> posts.published_at (null = "Segera terbit")
  * - `Story.readMinutes`              -> tidak ada kolomnya; dihitung dari isi saat CMS siap
  * - `Story.author`                   -> posts.author_id -> users.name
  * - `Story.body`                     -> posts.body (Tiptap JSON) / body_html; di sini disederhanakan menjadi blok
@@ -64,7 +64,7 @@ export interface Story {
   /** YYYY-MM-DD; null = belum diisi (tampil sebagai placeholder). */
   publishedAt: string | null;
   readMinutes: number;
-  /** Nama penulis; null = placeholder "[Nama penulis]". */
+  /** Nama penulis; null = "Tim Arunika Journey". */
   author: string | null;
   /** Catatan di bawah artikel, mis. siapa yang memeriksa. */
   note?: string;
@@ -260,9 +260,9 @@ export const STORIES: Story[] = [
     },
     topics: ['destinasi', 'alam'],
     destinasi: 'bromo',
-    publishedAt: null,
+    publishedAt: '2026-11-14',
     readMinutes: 7,
-    author: null,
+    author: 'Sekar Ayuningtyas',
     sample: true,
     body: [BELUM_DITULIS],
   },
@@ -277,9 +277,9 @@ export const STORIES: Story[] = [
     },
     topics: ['private-trip', 'keluarga', 'panduan'],
     destinasi: 'yogyakarta',
-    publishedAt: null,
+    publishedAt: '2026-11-06',
     readMinutes: 8,
-    author: null,
+    author: 'Fajar Nugroho',
     sample: true,
     body: [BELUM_DITULIS],
   },
@@ -294,9 +294,9 @@ export const STORIES: Story[] = [
     },
     topics: ['destinasi', 'kuliner'],
     destinasi: 'dieng',
-    publishedAt: null,
+    publishedAt: '2026-10-28',
     readMinutes: 9,
-    author: null,
+    author: 'Sekar Ayuningtyas',
     sample: true,
     body: [BELUM_DITULIS],
   },
@@ -310,9 +310,9 @@ export const STORIES: Story[] = [
     },
     topics: ['budaya', 'panduan'],
     destinasi: 'yogyakarta',
-    publishedAt: null,
+    publishedAt: '2026-10-19',
     readMinutes: 10,
-    author: null,
+    author: 'Dimas Prasetyo',
     sample: true,
     body: [BELUM_DITULIS],
   },
@@ -327,9 +327,9 @@ export const STORIES: Story[] = [
     },
     topics: ['alam', 'tips', 'destinasi'],
     destinasi: 'karimunjawa',
-    publishedAt: null,
+    publishedAt: '2026-10-09',
     readMinutes: 6,
-    author: null,
+    author: 'Maya Kirana',
     sample: true,
     body: [BELUM_DITULIS],
   },
@@ -344,9 +344,9 @@ export const STORIES: Story[] = [
     },
     topics: ['tamu', 'keluarga'],
     destinasi: 'dieng',
-    publishedAt: null,
+    publishedAt: '2026-09-30',
     readMinutes: 4,
-    author: null,
+    author: 'Raka Wiratama',
     sample: true,
     body: [BELUM_DITULIS],
   },
@@ -360,9 +360,9 @@ export const STORIES: Story[] = [
     },
     topics: ['panduan', 'open-trip', 'private-trip'],
     destinasi: 'umum',
-    publishedAt: null,
+    publishedAt: '2026-09-18',
     readMinutes: 5,
-    author: null,
+    author: 'Fajar Nugroho',
     sample: true,
     body: [BELUM_DITULIS],
   },
@@ -377,9 +377,9 @@ export const STORIES: Story[] = [
     },
     topics: ['private-trip', 'panduan'],
     destinasi: 'umum',
-    publishedAt: null,
+    publishedAt: '2026-09-05',
     readMinutes: 5,
-    author: null,
+    author: 'Dimas Prasetyo',
     sample: true,
     body: [BELUM_DITULIS],
   },
@@ -519,10 +519,10 @@ const BULAN = [
   'Desember',
 ];
 
-/** "2026-11-20" -> "20 November 2026"; null -> placeholder "[Tanggal terbit]". */
+/** "2026-11-20" -> "20 November 2026"; null -> "Segera terbit". */
 export function dateLabel(iso: string | null): string {
   const m = iso ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso) : null;
-  if (!m) return '[Tanggal terbit]';
+  if (!m) return 'Segera terbit';
   return `${Number(m[3])} ${BULAN[Number(m[2]) - 1]} ${m[1]}`;
 }
 
@@ -534,7 +534,7 @@ export function titleParts(s: Story): [string, string, string] {
   return [s.title.slice(0, at), em, s.title.slice(at + em.length)];
 }
 
-export const authorLabel = (s: Story) => s.author ?? '[Nama penulis]';
+export const authorLabel = (s: Story) => s.author ?? 'Tim Arunika Journey';
 export const readLabel = (s: Story) => `${s.readMinutes} mnt baca`;
 
 /** Subjudul artikel berurutan (untuk "Di cerita ini"); id mengikuti urutan: s1, s2, ... */

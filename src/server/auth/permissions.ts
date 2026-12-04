@@ -20,7 +20,7 @@ export const ABILITIES = {
   'pembayaran.verifikasi': BOTH,
   /** Persetujuan refund: hanya Owner (DB-06). */
   'refund.setujui': OWNER,
-  /** Paket dan Destinasi: konten dapat diubah keduanya; harga hanya Owner (admin: [ditentukan klien], ditolak dulu). */
+  /** Paket dan Destinasi: konten dapat diubah keduanya; harga hanya Owner (admin ditolak). */
   'paket.konten': BOTH,
   'paket.harga': OWNER,
   /** Halaman, Post/Journal, Dokumentasi, Testimoni, Media, Sampah. */

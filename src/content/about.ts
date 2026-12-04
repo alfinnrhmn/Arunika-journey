@@ -3,9 +3,11 @@
  *
  * SEMENTARA: berbentuk data statis; nanti diganti data dari server/CMS (profil perusahaan, tim, ulasan,
  * kanal kontak). Teks diambil apa adanya dari rancangan Doop. Isian yang belum diketahui tetap berupa
- * placeholder (`[diisi klien]`, `[Nama]`, ...) dan JANGAN diganti karangan: nilai nyata datang dari klien.
+ * data contoh. Nilai identitas, kontak, dan estimasi layanan diambil dari profil usaha CONTOH (content/business.ts); nama orang dan
+ * ulasan adalah contoh fiktif. Ganti di sana atau di sini saat dipakai usaha sungguhan.
  * `foto` adalah nama berkas di public/foto (tanpa .webp).
  */
+import { BUSINESS } from './business';
 
 export interface AboutLink {
   label: string;
@@ -104,14 +106,14 @@ export const aboutTeam = {
   titleA: 'Kenali tim',
   titleI: 'Arunika',
   text: 'Profil tim membantu Anda tahu siapa yang menyusun dan mendampingi perjalanan Anda.',
-  /** Foto, nama, dan jabatan diisi klien. `tone` memilih warna latar placeholder. */
+  /** Nama dan jabatan CONTOH (fiktif). `tone` memilih warna latar siluet. */
   members: [
-    { name: '[Nama]', role: '[Jabatan]', tone: 'a' },
-    { name: '[Nama]', role: '[Jabatan]', tone: 'b' },
-    { name: '[Nama]', role: '[Jabatan]', tone: 'c' },
-    { name: '[Nama]', role: '[Jabatan]', tone: 'a' },
-    { name: '[Nama]', role: '[Jabatan]', tone: 'b' },
-    { name: '[Nama]', role: '[Jabatan]', tone: 'c' },
+    { name: 'Andini Pratama', role: 'Pendiri dan Direktur', tone: 'a' },
+    { name: 'Raka Wiratama', role: 'Kepala Operasional', tone: 'b' },
+    { name: 'Sekar Ayuningtyas', role: 'Perancang Private Trip', tone: 'c' },
+    { name: 'Fajar Nugroho', role: 'Pemandu Senior Bromo dan Ijen', tone: 'a' },
+    { name: 'Maya Kirana', role: 'Layanan Pelanggan', tone: 'b' },
+    { name: 'Dimas Prasetyo', role: 'Dokumentasi dan Konten', tone: 'c' },
   ],
   note: 'Foto, nama, dan jabatan tim diisi oleh klien. Ilustrasi di atas adalah placeholder.',
   noteMobile:
@@ -166,7 +168,7 @@ export const aboutLegal = {
     {
       icon: 'shield',
       title: 'Legalitas usaha',
-      text: 'Nomor izin usaha dan profil perusahaan dapat diperiksa. Izin: [diisi klien].',
+      text: `Nomor izin usaha dan profil perusahaan dapat diperiksa. NIB ${BUSINESS.nib}.`,
     },
     {
       icon: 'file',
@@ -192,8 +194,8 @@ export const aboutDocs = {
   hand: 'Bukti nyata',
   titleA: 'Dokumentasi trip',
   titleI: 'asli',
-  note: 'Contoh tata letak. Foto asli dari tim dan peserta: [diisi klien].',
-  caption: '[Trip] · [Bulan tahun]',
+  note: 'Contoh tata letak dengan foto contoh.',
+  caption: 'Bromo Sunrise Experience · Agustus 2026',
   items: [
     { foto: 'jembatan-kayu-mangrove', alt: 'Dokumentasi 1: jembatan kayu di hutan mangrove' },
     { foto: 'jogja-gerbang-bata', alt: 'Dokumentasi 2: gerbang bata tua di Yogyakarta' },
@@ -218,7 +220,7 @@ export const aboutFaq = {
     },
     {
       q: 'Apakah harga sudah termasuk semuanya?',
-      a: 'Harga dihitung per orang. Fasilitas dan eksklusi tertulis di halaman trip; total, DP, dan biaya tambahan (bila ada: [diisi klien]) terlihat sebelum Anda membayar.',
+      a: 'Harga dihitung per orang. Fasilitas dan eksklusi tertulis di halaman trip; total, DP, dan biaya tambahan (bila ada, misalnya kamar single atau penjemputan di luar titik kumpul) terlihat sebelum Anda membayar.',
     },
     {
       q: 'Bagaimana jika trip dibatalkan atau saya perlu mengubah jadwal?',
@@ -226,11 +228,11 @@ export const aboutFaq = {
     },
     {
       q: 'Siapa yang akan mendampingi saya selama perjalanan?',
-      a: 'Profil tim dan pendamping perjalanan: [diisi klien]. Titik kumpul dan informasi keselamatan ada di halaman setiap trip.',
+      a: 'Profil tim ada di halaman ini; setiap rombongan didampingi pemandu lokal bersertifikat. Titik kumpul dan informasi keselamatan ada di halaman setiap trip.',
     },
     {
       q: 'Apakah pembayaran dan data saya aman?',
-      a: 'Metode pembayaran: [dikonfirmasi klien]. Pengelolaan data pribadi dijelaskan di Kebijakan Privasi.',
+      a: `Metode pembayaran: ${BUSINESS.paymentMethods}. Pengelolaan data pribadi dijelaskan di Kebijakan Privasi.`,
     },
   ],
 } as const;
@@ -241,22 +243,22 @@ export const aboutTestimonials = {
   items: [
     {
       text: 'Semua jelas dari awal: harga, jadwal, dan apa yang termasuk. Tidak ada kejutan di hari keberangkatan.',
-      by: '[Nama peserta], [Trip] · [Bulan tahun]',
+      by: 'Nadia K., Bromo Sunrise Experience · Agustus 2026',
     },
     {
       text: 'Saya bisa cek sisa kursi dan bayar DP sendiri tanpa chat admin. Sesederhana itu.',
-      by: '[Nama peserta], [Trip] · [Bulan tahun]',
+      by: 'Bagus W., Dieng Golden Sunrise · Agustus 2026',
     },
     {
       text: 'Pemandunya sabar dan tahu banyak cerita. Foto di website sama persis dengan yang kami alami.',
-      by: '[Nama peserta], [Trip] · [Bulan tahun]',
+      by: 'Laras A., Ijen Blue Fire Sunrise · September 2026',
     },
     {
       text: 'Tim Arunika menyusun semuanya dengan sabar sehingga kami bisa menikmati perjalanan tanpa rasa was-was.',
-      by: '[Nama keluarga], Private Trip · [Bulan tahun]',
+      by: 'Keluarga Santoso, Private Trip · Juli 2026',
     },
   ],
-  rating: 'Ulasan terverifikasi (contoh) · Rating rata-rata: [diisi klien]',
+  rating: `Ulasan terverifikasi (contoh) · Rating rata-rata: ${BUSINESS.rating.average} dari ${BUSINESS.rating.count} ulasan`,
   note: 'Contoh teks. Ulasan asli hanya dari peserta yang tercatat berangkat.',
 } as const;
 
@@ -310,7 +312,7 @@ export const contactHero = {
   text: 'Tim kami membalas langsung, bukan bot. Ceritakan rencana Anda atau kendala yang sedang dihadapi, dan kami bantu dari sana.',
 } as const;
 
-/** Kanal kontak. Nilai `[…: diisi klien]` adalah placeholder; email dari footer situs. */
+/** Kanal kontak dari profil usaha (content/business.ts). */
 export const contactChannels = {
   eyebrow: 'Jalur langsung',
   titleA: 'Pilih cara yang',
@@ -319,7 +321,7 @@ export const contactChannels = {
     {
       icon: 'chat',
       key: 'WhatsApp',
-      value: '[nomor: diisi klien]',
+      value: BUSINESS.whatsapp.display,
       text: 'Jalur tercepat untuk pertanyaan jadwal, kuota, dan kendala pembayaran.',
     },
     {
@@ -331,13 +333,13 @@ export const contactChannels = {
     {
       icon: 'clock',
       key: 'Jam layanan',
-      value: '[hari dan jam: diisi klien]',
+      value: BUSINESS.serviceHours,
       text: 'Pesan di luar jam layanan dibalas pada hari kerja berikutnya.',
     },
     {
       icon: 'pin',
       key: 'Kantor',
-      value: '[alamat: diisi klien]',
+      value: BUSINESS.address,
       text: 'Kunjungan ke kantor dengan janji temu lebih dulu.',
     },
   ],
@@ -363,7 +365,7 @@ export const contactForm = {
     label: 'Pesan Anda',
     placeholder: 'Ceritakan pertanyaan atau rencana perjalanan Anda',
   },
-  note: 'Kami membalas dalam [waktu respons: diisi klien]. Data Anda hanya dipakai untuk menjawab pesan ini.',
+  note: `Kami membalas dalam ${BUSINESS.responseTime}. Data Anda hanya dipakai untuk menjawab pesan ini.`,
   submit: 'Kirim pesan',
 } as const;
 

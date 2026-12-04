@@ -3,13 +3,14 @@
  *
  * SEMENTARA: bentuk data ini meniru baris tabel `legal_documents` (slug, title, version, effectiveDate,
  * sections). Nanti diganti data dari server (CMS) tanpa mengubah komponen di `src/components/legal/**`.
- * Isi diambil apa adanya dari frame desain; bagian yang belum diputuskan klien tetap berupa
- * `[diisi klien]` / `[ditentukan klien]` dan angka contoh tetap berlabel contoh. JANGAN mengisi
- * placeholder, nomor izin, persentase refund, nama, alamat, atau tanggal dengan karangan sendiri.
+ * Isi diambil dari frame desain. Identitas usaha, kontak, rekening, dan estimasi layanan diambil dari profil usaha
+ * CONTOH (content/business.ts); aturan bisnis (refund, DP, pelunasan) bawaan umum yang ditetapkan pemilik. Saat dipakai
+ * usaha sungguhan, ganti profil usaha dan tinjau ulang teks pasal di sini.
  *
  * Penanda teks (diurai aman di komponen, tanpa HTML mentah):
  *   **tebal**   *miring*   [teks tautan](/jalur)
  */
+import { BUSINESS } from './business';
 
 export type BadgeTone = 'ok' | 'pending' | 'full' | 'default';
 
@@ -93,7 +94,7 @@ export interface LegalDocument {
   lead: string;
   /** Nomor versi. Kosong untuk dokumen tanpa tabel meta (Legalitas). */
   version?: string;
-  /** Teks apa adanya dari desain; "[ditentukan klien]" sampai klien memutuskan. */
+  /** Tanggal berlaku (teks tampil); dari profil usaha. */
   effectiveDate?: string;
   /** Teks apa adanya dari desain; nanti dari kolom `updated_at`. */
   updatedAt?: string;
@@ -135,7 +136,7 @@ export const legalDocuments: LegalDocument[] = [
     eyebrow: 'Dokumen legal',
     lead: 'Aturan yang berlaku saat Anda memesan Open Trip atau Private Trip di Arunika Journey, dari kuota dan pembayaran sampai tanggung jawab kedua pihak.',
     version: '1.0',
-    effectiveDate: '[ditentukan klien]',
+    effectiveDate: BUSINESS.legal.effectiveDate,
     updatedAt: '23 Nov 2026',
     summary: {
       eyebrow: 'Ringkasan singkat',
@@ -157,7 +158,7 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '1.1',
-            text: '**Arunika Journey** atau **Kami** adalah penyelenggara perjalanan wisata domestik yang mengoperasikan situs ini. Nama badan usaha dan nomor izin usaha: [diisi klien].',
+            text: `**Arunika Journey** atau **Kami** adalah penyelenggara perjalanan wisata domestik yang mengoperasikan situs ini, dijalankan oleh ${BUSINESS.legalName}, NIB ${BUSINESS.nib}.`,
           },
           {
             type: 'clause',
@@ -266,7 +267,7 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '4.3',
-            text: 'Biaya tambahan, misalnya tarif Peserta anak, kamar single, atau penjemputan di luar titik kumpul, ditampilkan dalam ringkasan pesanan **sebelum** Pemesan membayar. Tidak ada biaya yang baru muncul setelah pembayaran. Tarif Peserta anak: [ditentukan klien].',
+            text: `Biaya tambahan, misalnya tarif Peserta anak, kamar single, atau penjemputan di luar titik kumpul, ditampilkan dalam ringkasan pesanan **sebelum** Pemesan membayar. Tidak ada biaya yang baru muncul setelah pembayaran. Peserta anak (${BUSINESS.childAge}) membayar tarif anak yang tertera di halaman trip, atau tarif dewasa bila trip tidak mencantumkannya.`,
           },
           {
             type: 'clause',
@@ -276,7 +277,7 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '4.5',
-            text: 'Pembayaran dilakukan hanya ke rekening atau metode yang tertera di halaman booking resmi Arunika Journey: [diisi klien].',
+            text: `Pembayaran dilakukan hanya ke rekening atau metode yang tertera di halaman booking resmi Arunika Journey: ${BUSINESS.paymentMethods}. Kami tidak pernah meminta transfer ke rekening pribadi.`,
           },
         ],
       },
@@ -339,7 +340,7 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '7.1',
-            text: 'Kami dapat membatalkan suatu jadwal bila kuota minimum tidak terpenuhi, terjadi cuaca ekstrem atau bencana, kawasan ditutup, atau keselamatan Peserta tidak dapat dijamin. Batas kuota minimum dan batas waktu pemberitahuan: [ditentukan klien].',
+            text: `Kami dapat membatalkan suatu jadwal bila kuota minimum tidak terpenuhi, terjadi cuaca ekstrem atau bencana, kawasan ditutup, atau keselamatan Peserta tidak dapat dijamin. Kuota minimum ${BUSINESS.minimumQuota}; pembatalan karena kuota diberitahukan paling lambat ${BUSINESS.sla.scheduleCancelNotice} sebelum berangkat.`,
           },
           {
             type: 'clause',
@@ -370,7 +371,7 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '8.3',
-            text: 'Cakupan asuransi tiap trip tercantum pada bagian Termasuk dan Tidak termasuk di halaman detail. Detail polis dan mitra asuransi: [diisi klien].',
+            text: `Cakupan asuransi tiap trip tercantum pada bagian Termasuk dan Tidak termasuk di halaman detail. ${BUSINESS.insurance}.`,
           },
           {
             type: 'clause',
@@ -407,17 +408,17 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '10.1',
-            text: 'Keluhan disampaikan lewat [kanal pengaduan: diisi klien] dengan menyertakan kode booking. Kami menanggapi dalam [ditentukan klien].',
+            text: `Keluhan disampaikan lewat ${BUSINESS.legal.complaintChannel} dengan menyertakan kode booking. Kami menanggapi dalam ${BUSINESS.sla.complaint}.`,
           },
           {
             type: 'clause',
             no: '10.2',
-            text: 'Perselisihan diselesaikan lebih dulu secara musyawarah. Bila tidak tercapai kesepakatan, penyelesaian ditempuh melalui [forum penyelesaian sengketa: diisi klien].',
+            text: `Perselisihan diselesaikan lebih dulu secara musyawarah. Bila tidak tercapai kesepakatan, penyelesaian ditempuh melalui ${BUSINESS.legal.disputeForum}.`,
           },
           {
             type: 'clause',
             no: '10.3',
-            text: 'Syarat dan Ketentuan ini tunduk pada hukum Republik Indonesia. Domisili hukum: [diisi klien].',
+            text: `Syarat dan Ketentuan ini tunduk pada hukum Republik Indonesia. Domisili hukum: ${BUSINESS.legal.domicile}.`,
           },
           {
             type: 'clause',
@@ -446,7 +447,7 @@ export const legalDocuments: LegalDocument[] = [
     eyebrow: 'Dokumen legal',
     lead: 'Data apa yang kami kumpulkan saat Anda memesan perjalanan, untuk apa kami memakainya, siapa yang menerimanya, dan apa hak Anda atas data tersebut.',
     version: '1.0',
-    effectiveDate: '[ditentukan klien]',
+    effectiveDate: BUSINESS.legal.effectiveDate,
     updatedAt: '23 Nov 2026',
     summary: {
       eyebrow: 'Ringkasan singkat',
@@ -460,8 +461,7 @@ export const legalDocuments: LegalDocument[] = [
       ],
       note: 'Ringkasan ini hanya alat bantu baca. Yang mengikat adalah teks lengkap pasal di bawah.',
     },
-    intro:
-      'Kebijakan ini menjelaskan bagaimana Arunika Journey ("Kami") memproses data pribadi Pemesan dan Peserta sebagai pengendali data pribadi, sesuai Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi. Nama badan usaha: [diisi klien].',
+    intro: `Kebijakan ini menjelaskan bagaimana Arunika Journey ("Kami") memproses data pribadi Pemesan dan Peserta sebagai pengendali data pribadi, sesuai Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi. Nama badan usaha: ${BUSINESS.legalName}.`,
     sections: [
       {
         id: 'data-dikumpulkan',
@@ -480,7 +480,7 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '1.3',
-            text: '**Data pembayaran.** Nominal dan tanggal pembayaran, nama bank pengirim, dan bukti transfer yang Anda unggah. Kami tidak menyimpan nomor kartu. Bila ada penyedia pembayaran digital: [diisi klien].',
+            text: `**Data pembayaran.** Nominal dan tanggal pembayaran, nama bank pengirim, dan bukti transfer yang Anda unggah. Kami tidak menyimpan nomor kartu. Penyedia pembayaran digital: ${BUSINESS.providers.payment}.`,
           },
           {
             type: 'clause',
@@ -559,12 +559,12 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '4.1',
-            text: '**Penyedia pembayaran** untuk memproses dan memverifikasi pembayaran: [nama penyedia: diisi klien].',
+            text: `**Penyedia pembayaran** untuk memproses dan memverifikasi pembayaran: ${BUSINESS.providers.payment}.`,
           },
           {
             type: 'clause',
             no: '4.2',
-            text: '**Penyedia layanan email** untuk mengirim konfirmasi, pengingat, dan notifikasi status: [nama penyedia: diisi klien].',
+            text: `**Penyedia layanan email** untuk mengirim konfirmasi, pengingat, dan notifikasi status: ${BUSINESS.providers.email}.`,
           },
           {
             type: 'clause',
@@ -574,7 +574,7 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '4.4',
-            text: '**Penyedia hosting dan analitik** yang menjalankan situs. Bila server berada di luar Indonesia, kami memastikan tingkat pelindungan yang setara sesuai UU Pelindungan Data Pribadi. Lokasi server: [diisi klien].',
+            text: `**Penyedia hosting dan analitik** yang menjalankan situs. Bila server berada di luar Indonesia, kami memastikan tingkat pelindungan yang setara sesuai UU Pelindungan Data Pribadi. Lokasi server: ${BUSINESS.providers.hosting}.`,
           },
           {
             type: 'clause',
@@ -607,11 +607,20 @@ export const legalDocuments: LegalDocument[] = [
             type: 'table',
             head: ['Jenis data', 'Masa simpan'],
             rows: [
-              ['Data pemesan dan peserta\nnama, kontak, kode booking', '[ditentukan klien]'],
-              ['Bukti pembayaran\nuntuk pembukuan dan perpajakan', '[ditentukan klien]'],
-              ['Permintaan Private Trip yang tidak berlanjut', '[ditentukan klien]'],
-              ['Data kesehatan dan kontak darurat', '[ditentukan klien]'],
-              ['Log teknis dan data analitik', '[ditentukan klien]'],
+              [
+                'Data pemesan dan peserta\nnama, kontak, kode booking',
+                BUSINESS.legal.retention.bookingData,
+              ],
+              [
+                'Bukti pembayaran\nuntuk pembukuan dan perpajakan',
+                BUSINESS.legal.retention.paymentProof,
+              ],
+              [
+                'Permintaan Private Trip yang tidak berlanjut',
+                BUSINESS.legal.retention.staleRequests,
+              ],
+              ['Data kesehatan dan kontak darurat', BUSINESS.legal.retention.healthData],
+              ['Log teknis dan data analitik', BUSINESS.legal.retention.logs],
             ],
           },
           {
@@ -654,7 +663,7 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '6.2',
-            text: '**Cara mengajukan.** Kirim permintaan ke [kontak pelindungan data: diisi klien] dengan menyebut kode booking dan email Pemesan. Kami memverifikasi identitas Anda lebih dulu, lalu menanggapi dalam [ditentukan klien].',
+            text: `**Cara mengajukan.** Kirim permintaan ke ${BUSINESS.privacyEmail} dengan menyebut kode booking dan email Pemesan. Kami memverifikasi identitas Anda lebih dulu, lalu menanggapi dalam ${BUSINESS.sla.dataRequest}.`,
           },
           {
             type: 'clause',
@@ -680,7 +689,7 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '7.3',
-            text: '**Cookie analitik.** Mengukur halaman yang dilihat, asal kunjungan, dan langkah booking tempat pengunjung berhenti. Hanya aktif setelah Anda menyetujui lewat spanduk cookie. Alat analitik yang dipakai: [diisi klien].',
+            text: `**Cookie analitik.** Mengukur halaman yang dilihat, asal kunjungan, dan langkah booking tempat pengunjung berhenti. Hanya aktif setelah Anda menyetujui lewat spanduk cookie. Alat analitik yang dipakai: ${BUSINESS.providers.analytics}.`,
           },
           {
             type: 'clause',
@@ -739,10 +748,10 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'rows',
             items: [
-              { k: 'Penanggung jawab', v: '[diisi klien]' },
-              { k: 'Email', v: '[diisi klien]' },
-              { k: 'WhatsApp', v: '[diisi klien]' },
-              { k: 'Alamat', v: '[diisi klien]' },
+              { k: 'Penanggung jawab', v: BUSINESS.responsiblePerson },
+              { k: 'Email', v: BUSINESS.privacyEmail },
+              { k: 'WhatsApp', v: BUSINESS.whatsapp.display },
+              { k: 'Alamat', v: BUSINESS.address },
             ],
           },
           {
@@ -772,7 +781,7 @@ export const legalDocuments: LegalDocument[] = [
     eyebrow: 'Dokumen legal',
     lead: 'Apa yang terjadi pada pembayaran Anda bila rencana berubah, baik karena Anda membatalkan, memindahkan jadwal, maupun karena kami yang membatalkan trip.',
     version: '1.0',
-    effectiveDate: '[ditentukan klien]',
+    effectiveDate: BUSINESS.legal.effectiveDate,
     updatedAt: '23 Nov 2026',
     summary: {
       eyebrow: 'Ringkasan singkat',
@@ -951,12 +960,12 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '6.2',
-            text: 'Bila kami membatalkan karena keadaan kahar, Pemesan memilih pindah jadwal atau menerima pengembalian sebesar pembayaran dikurangi biaya pihak ketiga yang tidak dapat ditarik kembali. Kami menunjukkan rincian biayanya secara tertulis. Ketentuan rinci: [ditentukan klien].',
+            text: `Bila kami membatalkan karena keadaan kahar, Pemesan memilih pindah jadwal atau menerima pengembalian sebesar pembayaran dikurangi biaya pihak ketiga yang tidak dapat ditarik kembali. Kami menunjukkan rincian biayanya secara tertulis paling lambat 7 hari sejak pembatalan.`,
           },
           {
             type: 'clause',
             no: '6.3',
-            text: 'Pembatalan karena sakit atau urusan pribadi bukan keadaan kahar dan mengikuti Pasal 2. Pengecualian dengan surat dokter: [ditentukan klien].',
+            text: `Pembatalan karena sakit atau urusan pribadi bukan keadaan kahar dan mengikuti Pasal 2. Dengan surat keterangan dokter, Pemesan dapat memilih pindah jadwal tanpa biaya sebagai ganti pembatalan.`,
           },
         ],
       },
@@ -999,7 +1008,7 @@ export const legalDocuments: LegalDocument[] = [
               },
               {
                 title: 'Kirim pengajuan',
-                text: 'Lewat halaman [Kontak](/contact) atau [kanal pengajuan: diisi klien]. Sertakan nama peserta, pilihan Anda (batal atau pindah jadwal), dan alasan singkat.',
+                text: `Lewat halaman [Kontak](/contact), email ${BUSINESS.email}, atau WhatsApp ${BUSINESS.whatsapp.display}. Sertakan nama peserta, pilihan Anda (batal atau pindah jadwal), dan alasan singkat. Booking yang belum dibayar dapat dibatalkan sendiri di halaman [Cek Status](/cek-status).`,
               },
               {
                 title: 'Terima perhitungan tertulis',
@@ -1027,7 +1036,7 @@ export const legalDocuments: LegalDocument[] = [
               },
               {
                 k: 'Metode',
-                v: 'Transfer ke rekening atas nama Pemesan. Metode lain: [diisi klien].',
+                v: 'Transfer ke rekening atas nama Pemesan. Rekening atas nama orang lain hanya dengan persetujuan tertulis Pemesan.',
               },
               {
                 k: 'Biaya transfer',
@@ -1076,20 +1085,20 @@ export const legalDocuments: LegalDocument[] = [
         blocks: [
           {
             type: 'lede',
-            text: 'Nama badan usaha, nomor izin, dan alamat terdaftar dicantumkan apa adanya, supaya Anda bisa mencocokkannya sendiri sebelum membayar. Isian bertanda [diisi klien] menunggu dokumen resmi dari pemilik usaha.',
+            text: 'Nama badan usaha, nomor izin, dan alamat terdaftar dicantumkan apa adanya, supaya Anda bisa mencocokkannya sendiri sebelum membayar. Data pada halaman ini adalah CONTOH untuk studi kasus.',
           },
           {
             type: 'details',
             title: 'Data badan usaha',
             items: [
-              { k: 'Nama badan usaha', v: '[diisi klien]' },
-              { k: 'Bentuk usaha', v: '[diisi klien]' },
-              { k: 'Nomor Induk Berusaha (NIB)', v: '[diisi klien]' },
-              { k: 'Izin usaha pariwisata', v: '[diisi klien]' },
-              { k: 'Alamat terdaftar', v: '[diisi klien]' },
-              { k: 'Penanggung jawab', v: '[diisi klien]' },
-              { k: 'Keanggotaan asosiasi', v: '[diisi klien]' },
-              { k: 'Dokumen diperiksa terakhir', v: '[diisi klien]' },
+              { k: 'Nama badan usaha', v: BUSINESS.legalName },
+              { k: 'Bentuk usaha', v: BUSINESS.entityForm },
+              { k: 'Nomor Induk Berusaha (NIB)', v: BUSINESS.nib },
+              { k: 'Izin usaha pariwisata', v: BUSINESS.tourismLicense },
+              { k: 'Alamat terdaftar', v: BUSINESS.address },
+              { k: 'Penanggung jawab', v: BUSINESS.responsiblePerson },
+              { k: 'Keanggotaan asosiasi', v: BUSINESS.association },
+              { k: 'Dokumen diperiksa terakhir', v: BUSINESS.documentsCheckedAt },
             ],
           },
           {
@@ -1103,28 +1112,28 @@ export const legalDocuments: LegalDocument[] = [
               {
                 icon: 'file',
                 title: 'Salinan izin usaha',
-                meta: 'PDF · [diisi klien]',
+                meta: 'PDF · contoh, belum diunggah',
                 badge: 'Menunggu dokumen',
                 tone: 'pending',
               },
               {
                 icon: 'file',
                 title: 'Salinan NIB',
-                meta: 'PDF · [diisi klien]',
+                meta: 'PDF · contoh, belum diunggah',
                 badge: 'Menunggu dokumen',
                 tone: 'pending',
               },
               {
                 icon: 'shield',
                 title: 'Asuransi perjalanan',
-                meta: 'PDF · [diisi klien]',
+                meta: 'PDF · contoh, belum diunggah',
                 badge: 'Menunggu dokumen',
                 tone: 'pending',
               },
               {
                 icon: 'file',
                 title: 'Profil perusahaan',
-                meta: 'PDF · [diisi klien]',
+                meta: 'PDF · contoh, belum diunggah',
                 badge: 'Menunggu dokumen',
                 tone: 'pending',
               },
@@ -1159,7 +1168,7 @@ export const legalDocuments: LegalDocument[] = [
               },
               {
                 title: 'Informasi keselamatan',
-                text: 'Titik kumpul dan informasi keselamatan tercantum di halaman setiap trip. Kontak darurat selama perjalanan: [diisi klien].',
+                text: `Titik kumpul dan informasi keselamatan tercantum di halaman setiap trip. Kontak darurat selama perjalanan: ${BUSINESS.emergencyContact}.`,
               },
               {
                 title: 'Data pribadi terjaga',
@@ -1229,9 +1238,9 @@ export const legalDocuments: LegalDocument[] = [
             type: 'checklist',
             items: [
               'Titik kumpul dan jam berkumpul tercantum di setiap trip',
-              'Kontak darurat selama perjalanan: [diisi klien]',
-              'Briefing keselamatan sebelum berangkat: [dikonfirmasi klien]',
-              'Asuransi perjalanan (termasuk atau tidak, dan cakupannya): [diisi klien]',
+              `Kontak darurat selama perjalanan: ${BUSINESS.emergencyContact}`,
+              'Briefing keselamatan oleh pemandu di titik kumpul sebelum berangkat',
+              `Asuransi perjalanan: ${BUSINESS.insurance}`,
             ],
           },
           {
@@ -1248,15 +1257,17 @@ export const legalDocuments: LegalDocument[] = [
         blocks: [
           {
             type: 'lede',
-            text: 'Dokumen di halaman ini diperiksa dan diperbarui oleh tim Arunika. Tanggal pemeriksaan terakhir tercantum di bagian Identitas usaha: [diisi klien].',
+            text: `Dokumen di halaman ini diperiksa dan diperbarui oleh tim Arunika. Tanggal pemeriksaan terakhir tercantum di bagian Identitas usaha: ${BUSINESS.documentsCheckedAt}.`,
           },
           {
             type: 'lede',
-            text: 'Jika Anda ragu dengan dokumen yang ditampilkan, hubungi kami untuk meminta salinan. Kanal dan jam layanan: [dikonfirmasi klien].',
+            text: `Jika Anda ragu dengan dokumen yang ditampilkan, hubungi kami untuk meminta salinan lewat email ${BUSINESS.email} atau WhatsApp ${BUSINESS.whatsapp.display} (${BUSINESS.serviceHours}).`,
           },
           {
             type: 'details',
-            items: [{ k: 'Kontak resmi', v: 'Email atau WhatsApp [dikonfirmasi klien]' }],
+            items: [
+              { k: 'Kontak resmi', v: `${BUSINESS.email} · WhatsApp ${BUSINESS.whatsapp.display}` },
+            ],
           },
           { type: 'button', label: 'Minta salinan lewat halaman Kontak', href: '/contact' },
         ],
@@ -1289,20 +1300,20 @@ export const legalDocuments: LegalDocument[] = [
             items: [
               {
                 q: 'Apakah Arunika Journey berizin?',
-                a: 'Nomor izin usaha dan dokumen pendukung ditampilkan di bagian Identitas usaha pada halaman ini. Nomor izin: [diisi klien].',
+                a: `Nomor izin usaha dan dokumen pendukung ditampilkan di bagian Identitas usaha pada halaman ini. NIB ${BUSINESS.nib}; ${BUSINESS.tourismLicense}.`,
                 open: true,
               },
               {
                 q: 'Bagaimana DP saya dilindungi?',
-                a: 'DP dibayar lewat website. Reservasi berstatus Pending Payment sampai pembayaran terverifikasi, lalu menjadi Confirmed. Metode pembayaran dan mekanisme verifikasi: [dikonfirmasi klien].',
+                a: `DP dibayar lewat website. Reservasi berstatus Pending Payment sampai pembayaran terverifikasi, lalu menjadi Confirmed. ${BUSINESS.paymentMethods}; bukti transfer diunggah di halaman booking dan diverifikasi tim dalam ${BUSINESS.sla.paymentVerification}.`,
               },
               {
                 q: 'Apakah ada asuransi perjalanan?',
-                a: 'Informasi asuransi (termasuk atau tidak, penyedia, dan cakupan): [diisi klien].',
+                a: `${BUSINESS.insurance}.`,
               },
               {
                 q: 'Bagaimana jika saya ragu dengan dokumen yang ditampilkan?',
-                a: 'Hubungi kami lewat WhatsApp untuk meminta salinan dokumen. Kanal dan jam layanan: [dikonfirmasi klien].',
+                a: `Hubungi kami lewat WhatsApp ${BUSINESS.whatsapp.display} atau email ${BUSINESS.email} untuk meminta salinan dokumen (${BUSINESS.serviceHours}).`,
               },
               {
                 q: 'Di mana saya bisa melihat dokumentasi trip dan ulasan peserta?',
