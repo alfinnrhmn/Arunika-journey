@@ -19,3 +19,10 @@ condition = "AND"
 paths = ['''^tests/integration/''']
 regexTarget = "secret"
 regexes = ['''^(sandi|salah|tebak)-[a-z0-9-]+$''']
+
+[[allowlists]]
+description = "Kunci HMAC palsu tes unit tautan berhenti waitlist (bukan rahasia server)"
+condition = "AND"
+paths = ['''^tests/unit/waitlist-unsubscribe\.test\.ts$''']
+regexTarget = "match"
+regexes = ['''rahasia-uji-bukan-sungguhan-0123456789abcdef''']
