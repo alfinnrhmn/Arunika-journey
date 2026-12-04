@@ -128,7 +128,13 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
         ability: 'konten.kelola',
         href: '/dashboard/testimoni',
       },
-      { key: 'legal', label: 'Dokumen Legal', icon: 'filecheck', ability: 'legal.draf' },
+      {
+        key: 'legal',
+        label: 'Dokumen Legal',
+        icon: 'filecheck',
+        ability: 'legal.draf',
+        href: '/dashboard/legal',
+      },
       {
         key: 'media',
         label: 'Pustaka Media',

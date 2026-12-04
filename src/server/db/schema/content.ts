@@ -222,8 +222,11 @@ export const legalDocuments = pgTable(
     body: text('body').notNull(),
     status: legalDocStatus('status').notNull().default('draft'),
     effectiveAt: tstz('effective_at'),
+    /** Penerbit; kosong hanya untuk versi awal yang diambil dari teks bawaan situs. */
     publishedBy: uuid('published_by').references(() => users.id, { onDelete: 'set null' }),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    /** Ringkasan perubahan versi ini (wajib saat terbit; tampil di riwayat versi publik). */
+    changeNote: text('change_note'),
     ...timestamps(),
   },
   (t) => [
@@ -231,7 +234,11 @@ export const legalDocuments = pgTable(
     check('legal_documents_version_positive', sql`${t.version} > 0`),
     check(
       'legal_documents_published_recorded',
-      sql`${t.status} <> 'published' or (${t.effectiveAt} is not null and ${t.publishedBy} is not null)`,
+      sql`${t.status} <> 'published' or ${t.effectiveAt} is not null`,
     ),
+    // Satu draf per jenis dokumen.
+    uniqueIndex('legal_documents_one_draft')
+      .on(t.type)
+      .where(sql`${t.status} = 'draft'`),
   ],
 );

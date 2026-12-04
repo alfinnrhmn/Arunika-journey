@@ -1,0 +1,376 @@
+---
+// Satu dokumen legal: editor draf (teks bertanda, features/legal/body.ts), pratinjau, terbitkan (Owner, dengan catatan
+// perubahan dan tanggal berlaku), buang draf, dan riwayat versi beserta jumlah reservasi yang menyetujuinya.
+// POST `aksi` = simpan | buang | terbitkan, diputuskan di server; berhasil -> 303 ke halaman ini dengan kunci tetap.
+import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-jadwal.css';
+import '../../../styles/pages/dashboard-journal.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Badge from '../../../components/dashboard/Badge.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import { stamp } from '../../../components/dashboard/lib';
+import {
+  CHANGE_NOTE_MAX,
+  MAX_EFFECTIVE_DAYS,
+  discardLegalDraft,
+  editableText,
+  ensureLegalBaseline,
+  isLegalError,
+  isLegalType,
+  legalDate,
+  legalDetail,
+  publishLegalDraft,
+  saveLegalDraft,
+  versionLabel,
+} from '../../../features/legal';
+import { todayInJakarta } from '../../../lib/format';
+import { can } from '../../../server/auth/permissions';
+import { guard } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'legal.draf');
+if ('response' in g) return g.response;
+
+const type = Astro.params.type ?? '';
+if (!isLegalType(type)) return Astro.redirect('/dashboard/legal', 303);
+const db = getDb();
+const self = `/dashboard/legal/${type}`;
+const owner = can(g.staff.role, 'legal.terbit');
+
+let issues: Record<string, string> = {};
+let notice: string | null = null;
+let postedText: string | null = null;
+let posted = { catatan: '', berlaku: '' };
+
+if (Astro.request.method === 'POST') {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  const s = (k: string, max: number) => {
+    const v = form?.get(k);
+    return typeof v === 'string' ? v.slice(0, max) : '';
+  };
+  const aksi = s('aksi', 20);
+  try {
+    if (aksi === 'simpan') {
+      postedText = s('isi', 130_000);
+      const r = await saveLegalDraft(db, { type, actorId: g.staff.id, text: postedText });
+      return Astro.redirect(`${self}?hasil=${r.changed ? 'disimpan' : 'sama'}`, 303);
+    }
+    if (aksi === 'buang') {
+      await discardLegalDraft(db, { type, actorId: g.staff.id });
+      return Astro.redirect(`${self}?hasil=dibuang`, 303);
+    }
+    if (aksi === 'terbitkan') {
+      posted = { catatan: s('catatan', CHANGE_NOTE_MAX + 50), berlaku: s('berlaku', 12) };
+      await publishLegalDraft(db, {
+        type,
+        actorId: g.staff.id,
+        role: g.staff.role,
+        changeNote: posted.catatan,
+        effectiveDate: posted.berlaku,
+      });
+      return Astro.redirect(`${self}?hasil=terbit`, 303);
+    }
+    return Astro.redirect(`${self}?galat=aksi`, 303);
+  } catch (e) {
+    if (!isLegalError(e)) throw e;
+    if (e.code === 'no_draft') return Astro.redirect(`${self}?galat=draf`, 303);
+    if (e.code === 'forbidden') {
+      Astro.response.status = 403;
+      notice = 'Hanya Owner yang bisa menerbitkan dokumen legal.';
+    } else {
+      issues = e.issues;
+      Astro.response.status = 422;
+      notice =
+        aksi === 'terbitkan'
+          ? 'Belum diterbitkan. Perbaiki isian yang ditandai merah.'
+          : 'Draf belum tersimpan. Perbaiki isi yang ditandai merah.';
+    }
+  }
+}
+
+await ensureLegalBaseline(db);
+const d = await legalDetail(db, type);
+const text = postedText ?? (await editableText(db, type));
+const RESULTS: Record<string, string> = {
+  disimpan: 'Draf tersimpan.',
+  sama: 'Tidak ada perubahan pada draf.',
+  dibuang: 'Draf dibuang.',
+  terbit: 'Versi baru diterbitkan.',
+};
+const ERRORS: Record<string, string> = {
+  draf: 'Tidak ada draf. Mungkin sudah diterbitkan atau dibuang orang lain.',
+  aksi: 'Aksi tidak dikenal. Tidak ada yang diubah.',
+};
+const hasil = Astro.url.searchParams.get('hasil') ?? '';
+const galat = Astro.url.searchParams.get('galat') ?? '';
+const flash = notice
+  ? null
+  : Object.hasOwn(ERRORS, galat)
+    ? { tone: 'bad', text: ERRORS[galat]! }
+    : Object.hasOwn(RESULTS, hasil)
+      ? { tone: 'ok', text: RESULTS[hasil]! }
+      : null;
+const today = todayInJakarta();
+const e = (k: string) => issues[k];
+---
+
+<Dashboard title={d.title} crumb={['Konten', 'Dokumen Legal', d.title]} active="legal">
+  <a class="r-back" href="/dashboard/legal">
+    <Icon name="arrow" size={14} /> Kembali ke Dokumen Legal
+  </a>
+  <div class="d-ph">
+    <div>
+      <div class="r-head">
+        <h1>{d.title}</h1>
+        {d.draft && <Badge tone="warn" label={`Draf versi ${versionLabel(d.draft.version)}`} />}
+      </div>
+      <p>
+        {d.current
+          ? `Berlaku: versi ${versionLabel(d.current.version)} sejak ${legalDate(d.current.effectiveAt!)}.`
+          : 'Belum ada versi berlaku.'}{' '}
+        Menyimpan membuat atau memperbarui draf versi{' '}
+        {versionLabel(d.draft?.version ?? d.nextVersion)}; situs tidak berubah sampai draf
+        diterbitkan.
+      </p>
+    </div>
+    <div class="btns">
+      <a class="d-bt" data-tone="ghost" href={`/legal/${d.slug}`} target="_blank" rel="noopener">
+        Lihat di situs
+      </a>
+      {d.draft && (
+        <a class="d-bt" href={`${self}/pratinjau`} target="_blank" rel="noopener">
+          Pratinjau draf
+        </a>
+      )}
+    </div>
+  </div>
+
+  {flash && (
+    <div class="d-flash" data-tone={flash.tone} role="status">
+      <Icon name={flash.tone === 'bad' ? 'alert' : 'check'} size={16} />
+      <span>{flash.text}</span>
+    </div>
+  )}
+  {notice && (
+    <div class="d-flash" data-tone="bad" role="alert">
+      <Icon name="alert" size={16} />
+      <span>{notice}</span>
+    </div>
+  )}
+
+  <form class="j-form" method="post" action={self} data-once>
+    <input type="hidden" name="aksi" value="simpan" />
+    <section class="d-pn" aria-labelledby="h-isi">
+      <header>
+        <h2 id="h-isi">
+          Isi {d.draft ? `draf versi ${versionLabel(d.draft.version)}` : 'versi berikutnya'}
+        </h2>
+      </header>
+      <div class="j-sec">
+        <div class="d-fd two">
+          <label for="isi">Teks dokumen</label>
+          <textarea
+            class="d-ta jr-body"
+            id="isi"
+            name="isi"
+            rows="30"
+            spellcheck="true"
+            aria-invalid={e('isi') ? 'true' : undefined}
+            aria-describedby="isi-bantuan"
+          >{text}</textarea>
+          {e('isi') && <span class="j-err">{e('isi')}</span>}
+        </div>
+        <div class="jr-help" id="isi-bantuan">
+          <b>Cara menulis</b>
+          <p>Baris sejenis yang berurutan menjadi satu blok; baris kosong memisahkan blok.</p>
+          <dl>
+            <dt>
+              <code>* teks</code>
+            </dt>
+            <dd>Butir "Ringkasan singkat" (sebelum pasal pertama)</dd>
+            <dt>
+              <code># Judul | Label {'{#jangkar}'}</code>
+            </dt>
+            <dd>
+              Pasal baru. Label daftar isi dan jangkar tautan opsional; jangan ubah jangkar yang
+              sudah dipakai tautan.
+            </dd>
+            <dt>
+              <code>1.1 teks</code>
+            </dt>
+            <dd>Butir pasal</dd>
+            <dt>
+              <code>[Confirmed|ok] teks</code>
+            </dt>
+            <dd>Status berlencana (ok, pending, full, default)</dd>
+            <dt>
+              <code>- Kunci: nilai</code>
+            </dt>
+            <dd>Baris kunci-nilai</dd>
+            <dt>
+              <code>| A | #B |</code>
+            </dt>
+            <dd>
+              Tabel; baris pertama judul kolom, <code>#</code> = kolom angka, <code>//</code> =
+              pindah baris di sel. Opsional di atasnya: <code>Tabel: keterangan</code>
+            </dd>
+            <dt>
+              <code>1) Judul | teks</code>
+            </dt>
+            <dd>Langkah berurutan</dd>
+            <dt>
+              <code>Catatan: teks</code>
+            </dt>
+            <dd>Catatan kecil</dd>
+          </dl>
+          <p>
+            Di dalam teks: <code>**tebal**</code>, <code>*miring*</code>,{' '}
+            <code>[tautan](/contact)</code>.
+          </p>
+        </div>
+      </div>
+    </section>
+    <div class="j-acts">
+      <button class="d-bt" data-tone="primary" type="submit">
+        Simpan draf
+      </button>
+    </div>
+  </form>
+
+  {d.draft && (
+    <section class="d-pn" aria-labelledby="h-terbit">
+      <header>
+        <h2 id="h-terbit">Terbitkan draf versi {versionLabel(d.draft.version)}</h2>
+      </header>
+      {owner ? (
+        <form
+          class="j-sec"
+          method="post"
+          action={self}
+          data-once
+          data-confirm="Terbitkan versi ini? Versi yang sudah terbit tidak bisa diubah."
+        >
+          <input type="hidden" name="aksi" value="terbitkan" />
+          <div class="d-fd two">
+            <label for="catatan">Catatan perubahan</label>
+            <input
+              class="d-in"
+              id="catatan"
+              name="catatan"
+              type="text"
+              required
+              maxlength={CHANGE_NOTE_MAX}
+              placeholder="Mis. Masa pengajuan refund diperjelas di Pasal 2."
+              value={posted.catatan}
+              aria-invalid={e('catatan') ? 'true' : undefined}
+            />
+            {e('catatan') ? (
+              <span class="j-err">{e('catatan')}</span>
+            ) : (
+              <span class="d-help">Tampil di riwayat versi di situs.</span>
+            )}
+          </div>
+          <div class="d-fd">
+            <label for="berlaku">Berlaku mulai (WIB)</label>
+            <input
+              class="d-in"
+              id="berlaku"
+              name="berlaku"
+              type="date"
+              min={today}
+              value={posted.berlaku || today}
+              aria-invalid={e('berlaku') ? 'true' : undefined}
+            />
+            {e('berlaku') ? (
+              <span class="j-err">{e('berlaku')}</span>
+            ) : (
+              <span class="d-help">
+                Hari ini = langsung berlaku. Paling jauh {MAX_EFFECTIVE_DAYS} hari.
+              </span>
+            )}
+          </div>
+          {e('isi') && <span class="j-err wide">{e('isi')}</span>}
+          <div class="wide r-acts">
+            <button class="d-bt" data-tone="primary" type="submit">
+              Terbitkan
+            </button>
+          </div>
+        </form>
+      ) : (
+        <p class="d-note">Draf siap ditinjau. Minta Owner menerbitkannya dari halaman ini.</p>
+      )}
+      <form
+        class="r-acts"
+        method="post"
+        action={self}
+        data-once
+        data-confirm="Buang draf ini? Isinya hilang dan tidak bisa dikembalikan."
+      >
+        <input type="hidden" name="aksi" value="buang" />
+        <button class="d-bt" data-tone="danger" type="submit">
+          Buang draf
+        </button>
+      </form>
+    </section>
+  )}
+
+  <section class="d-pn" aria-labelledby="h-riwayat">
+    <header>
+      <h2 id="h-riwayat">Riwayat versi</h2>
+      <span class="d-help">Versi terbit tidak bisa diubah atau dihapus.</span>
+    </header>
+    <table class="d-tbl r-tbl">
+      <caption class="d-sr">Riwayat versi{d.title}</caption>
+      <colgroup>
+        <col style="width:120px" />
+        <col />
+        <col style="width:200px" />
+        <col style="width:130px" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th scope="col">Versi</th>
+          <th scope="col">Catatan perubahan</th>
+          <th scope="col">Berlaku</th>
+          <th scope="col">Disetujui</th>
+        </tr>
+      </thead>
+      <tbody>
+        {d.history.map((h) => (
+          <tr>
+            <th scope="row">
+              <a
+                class="rowlink"
+                href={`/legal/${d.slug}?versi=${h.version}`}
+                target="_blank"
+                rel="noopener"
+              >
+                {versionLabel(h.version)}
+              </a>
+              {h.current && <span class="sub">Berlaku</span>}
+              {h.upcoming && <span class="sub">Terjadwal</span>}
+            </th>
+            <td>
+              {h.changeNote ?? '-'}
+              <span class="sub">oleh {h.publishedByName}</span>
+            </td>
+            <td>
+              {h.upcoming ? 'mulai' : 'sejak'} {legalDate(h.effectiveAt)}
+              <span class="sub">{stamp(h.effectiveAt, true)} WIB</span>
+            </td>
+            <td>{h.bookings} reservasi</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </section>
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>

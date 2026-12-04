@@ -120,6 +120,13 @@
       "when": 1796365959177,
       "tag": "0016_panoramic_shaman",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796368123255,
+      "tag": "0017_cuddly_invisible_woman",
+      "breakpoints": true
     }
   ]
 }

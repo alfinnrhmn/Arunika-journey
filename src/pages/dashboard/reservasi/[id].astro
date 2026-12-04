@@ -39,6 +39,7 @@ import {
 } from '../../../features/booking';
 import { addDaysIso } from '../../../features/quotes/proposal-schemas';
 import { refundsOfBooking } from '../../../features/refunds';
+import { LEGAL_DOCS, LEGAL_TYPES, versionLabel } from '../../../features/legal';
 import { formatDuration, formatRupiah, todayInJakarta } from '../../../lib/format';
 import { guard } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
@@ -461,6 +462,32 @@ if (detail && b) {
               <div class="d-rw">
                 <dt>Pembayaran</dt>
                 <dd>{paymentSummary}</dd>
+              </div>
+              <div class="d-rw">
+                <dt>Dokumen disetujui</dt>
+                <dd>
+                  {b.legalAcceptance ? (
+                    <>
+                      {LEGAL_TYPES.map((t, i) => (
+                        <>
+                          {i > 0 && ', '}
+                          <a
+                            href={`/legal/${LEGAL_DOCS[t].slug}?versi=${b.legalAcceptance![t]}`}
+                            target="_blank"
+                            rel="noopener"
+                          >
+                            {LEGAL_DOCS[t].short} {versionLabel(b.legalAcceptance![t])}
+                          </a>
+                        </>
+                      ))}
+                      <small>
+                        disetujui {stamp(new Date(b.legalAcceptance.acceptedAt), true)} WIB
+                      </small>
+                    </>
+                  ) : (
+                    <span class="r-muted">Tidak tercatat (reservasi dibuat staf)</span>
+                  )}
+                </dd>
               </div>
               {b.status === 'pending_payment' && b.holdExpiresAt && (
                 <div class="d-rw">
