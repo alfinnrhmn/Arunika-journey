@@ -2,6 +2,7 @@ import { getDb } from '../../server/db';
 import { emailRuntime, processOutbox } from '../../server/email';
 import { expireStaleProposals } from '../quotes/proposal';
 import { sweepBalances } from './balance';
+import { sweepOverdueCancellations } from './cancel';
 import { expireHolds } from './expire';
 import { purgeExpiredDrafts } from './draft';
 import { notifyWaitlist } from '../waitlist';
@@ -29,6 +30,8 @@ export function maybeHousekeep(intervalMs = 30_000): void {
       await expireStaleProposals(db);
       // Pelunasan: tandai lewat jatuh tempo, kirim pengingat, dan selesaikan perjalanan yang sudah berakhir.
       await sweepBalances(db);
+      // Pelunasan tidak masuk sampai batas + masa tenggang: dibatalkan, refund menurut kebijakan (menunggu Owner).
+      await sweepOverdueCancellations(db);
       // Waitlist "Beri tahu saya": pendaftar diberi tahu sekali saat paketnya punya jadwal yang bisa dipesan.
       await notifyWaitlist(db);
       // Email dari antrean outbox (bila pengirim dikonfigurasi; produksi tanpa kunci membiarkannya menunggu).

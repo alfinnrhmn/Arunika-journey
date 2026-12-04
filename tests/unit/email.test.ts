@@ -87,6 +87,13 @@ describe('renderEmail', () => {
       nama: 'Budi',
       sisa: 'Rp 1.400.000',
       jatuh_tempo: '2027-01-13',
+      batal_otomatis: '2027-01-16',
+    },
+    balance_extended: {
+      kode_booking: 'ARJ-2611-0003',
+      nama: 'Budi',
+      sisa: 'Rp 1.400.000',
+      jatuh_tempo: '2027-01-20',
     },
     staff_password_reset: {
       nama: 'Bagas',

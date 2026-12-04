@@ -1,12 +1,13 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { formatRupiah, todayInJakarta } from '../../lib/format';
+import { formatDateShort, formatRupiah, todayInJakarta } from '../../lib/format';
+import { addDaysIso } from '../quotes/proposal-schemas';
 import { writeAudit } from '../../server/audit';
 import type { getDb } from '../../server/db';
 import type { Executor } from '../../server/db/codes';
 import { bookings, cancellationPolicies, payments, refunds } from '../../server/db/schema';
 import { queueEmail } from '../../server/outbox';
 import { releaseSeats } from '../schedules/quota';
-import { departureOf } from './balance';
+import { departureOf, OVERDUE_CANCEL_GRACE_DAYS } from './balance';
 import {
   DEFAULT_TIERS,
   daysBetween,
@@ -40,7 +41,8 @@ export const REASON_MAX = 500;
 const CANCELLABLE = ['pending_payment', 'confirmed', 'needs_attention'] as const;
 const HOLDS_SEATS = new Set(['pending_payment', 'confirmed']);
 
-export type CancelMode = 'staff' | 'customer' | 'schedule';
+/** `overdue`: dibatalkan sistem karena pelunasan lewat batas + masa tenggang (lihat `sweepOverdueCancellations`). */
+export type CancelMode = 'staff' | 'customer' | 'schedule' | 'overdue';
 
 export interface RefundQuote {
   /** Tanggal berangkat; kosong (Private Trip tanpa tanggal) berarti persentase tidak bisa dihitung. */
@@ -271,6 +273,13 @@ export async function cancelBookingWithin(
     );
   }
 
+  if (
+    input.mode === 'overdue' &&
+    !(booking.status === 'confirmed' && booking.balanceStatus === 'overdue')
+  ) {
+    // Diperiksa ulang di bawah kunci: pelunasan bisa saja baru dicatat atau batasnya diperpanjang.
+    throw new BookingError('invalid_state', 'Booking ini tidak lagi lewat batas pelunasan');
+  }
   const quote = await cancellationQuote(tx, booking, now);
   if (input.mode === 'customer' && quote.refundable > 0) {
     // Uang sudah masuk: bukan keputusan pelanggan sendiri.
@@ -357,11 +366,59 @@ export async function cancelBookingWithin(
       nama: booking.contactName,
       oleh: input.mode === 'customer' ? 'anda' : 'tim',
       // Alasan hanya diteruskan untuk pembatalan jadwal; catatan staf lain bersifat internal.
-      ...(input.mode === 'schedule' ? { alasan: reason } : {}),
+      ...(input.mode === 'schedule' || input.mode === 'overdue' ? { alasan: reason } : {}),
       ...(amount > 0 ? { refund: formatRupiah(amount) } : {}),
     },
   });
   return { code: booking.code, refund: amount, refunds: created, releasedSeats: !!seats };
+}
+
+/**
+ * Pembatalan otomatis booking yang pelunasannya tidak masuk: Confirmed, `overdue`, dan batasnya sudah lewat lebih dari
+ * `OVERDUE_CANCEL_GRACE_DAYS` hari. Refund mengikuti kebijakan batal (dengan batas H-7 biasanya 0%: DP hangus), tetap
+ * menunggu persetujuan Owner. Booking dengan bukti bayar yang belum diverifikasi dilewati (staf memutuskannya dulu).
+ * Tiap booking transaksi sendiri; yang gagal dilewati tanpa menghentikan yang lain. Staf dapat mencegahnya dengan
+ * memperpanjang batas pelunasan.
+ */
+export async function sweepOverdueCancellations(db: Db, now: Date = new Date()): Promise<number> {
+  const today = todayInJakarta(now);
+  const limit = addDaysIso(today, -OVERDUE_CANCEL_GRACE_DAYS);
+  const rows = await db
+    .select({ id: bookings.id, due: bookings.balanceDueDate })
+    .from(bookings)
+    .where(
+      and(
+        eq(bookings.status, 'confirmed'),
+        eq(bookings.balanceStatus, 'overdue'),
+        sql`${bookings.balanceDueDate} < ${limit}::date`,
+        sql`not exists (select 1 from payments p where p.booking_id = "bookings"."id" and p.status = 'needs_verification')`,
+      ),
+    )
+    .limit(50);
+  let cancelled = 0;
+  for (const r of rows) {
+    try {
+      await db.transaction((tx) =>
+        cancelBookingWithin(
+          tx,
+          {
+            bookingId: r.id,
+            actorId: null,
+            mode: 'overdue',
+            reason: `Pelunasan belum diterima sampai batas ${formatDateShort(r.due!)} dan masa tenggang ${OVERDUE_CANCEL_GRACE_DAYS} hari`,
+          },
+          now,
+        ),
+      );
+      cancelled++;
+    } catch (e) {
+      // Status berubah di tengah jalan (BookingError) itu wajar; galat lain dicatat tanpa menahan booking berikutnya.
+      if (!(e instanceof BookingError)) {
+        console.error('[booking] batal otomatis gagal:', r.id, e instanceof Error ? e.message : e);
+      }
+    }
+  }
+  return cancelled;
 }
 
 /** Pembatalan oleh staf (izin `reservasi.kelola`, diperiksa pemanggil). Booking Confirmed dengan uang masuk membuat refund. */

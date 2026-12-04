@@ -151,6 +151,10 @@ const CANCEL_RESULTS: Record<string, Flash> = {
     tone: 'ok',
     text: 'Jumlah peserta diubah: kursi, total, dan tagihan disesuaikan, dan pemesan diberi tahu lewat email. Bila ada refund, pengajuannya menunggu persetujuan Owner.',
   },
+  diperpanjang: {
+    tone: 'ok',
+    text: 'Batas pelunasan diperpanjang. Pengingat akan dikirim ulang dan pemesan diberi tahu lewat email.',
+  },
   dipindah: {
     tone: 'ok',
     text: 'Jadwal reservasi dipindah. Kursi lama dilepas, kursi baru ditahan, harga mengikuti jadwal baru (refund selisih, bila ada, menunggu persetujuan Owner), dan pemesan diberi tahu lewat email.',
@@ -197,6 +201,10 @@ const CANCEL_ERRORS: Record<string, Flash> = {
   pindah: {
     tone: 'bad',
     text: 'Jadwal tidak dipindah: pilih jadwal lain dari paket yang sama yang masih terbuka dan cukup kursinya. Tidak ada yang diubah.',
+  },
+  batas: {
+    tone: 'bad',
+    text: 'Batas tidak diperpanjang: tanggal harus sesudah hari ini dan batas lama, dan tidak melewati hari berangkat. Tidak ada yang diubah.',
   },
   kuota: {
     tone: 'bad',
@@ -270,6 +278,8 @@ export function eventLabel(action: string): string {
       return 'Reservasi kedaluwarsa';
     case 'booking.balance_overdue':
       return 'Pelunasan melewati jatuh tempo';
+    case 'booking.balance_extended':
+      return 'Batas pelunasan diperpanjang';
     case 'booking.completed':
       return 'Perjalanan selesai';
     case 'booking.created_manual':

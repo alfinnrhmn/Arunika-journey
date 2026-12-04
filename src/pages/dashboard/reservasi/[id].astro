@@ -35,9 +35,11 @@ import {
   resendKindOf,
   partyChangeable,
   REASON_MAX,
+  OVERDUE_CANCEL_GRACE_DAYS,
 } from '../../../features/booking';
+import { addDaysIso } from '../../../features/quotes/proposal-schemas';
 import { refundsOfBooking } from '../../../features/refunds';
-import { formatDuration, formatRupiah } from '../../../lib/format';
+import { formatDuration, formatRupiah, todayInJakarta } from '../../../lib/format';
 import { guard } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
 
@@ -77,6 +79,18 @@ const movable =
   !b.cancelRequestedAt &&
   !awaiting;
 const targets = movable && b ? await listMovableSchedules(db, b, now) : [];
+// Perpanjang batas pelunasan: Confirmed yang masih berutang. Lewat tempo + masa tenggang = batal otomatis.
+const extendable =
+  !!b && b.status === 'confirmed' && (b.balanceStatus === 'due' || b.balanceStatus === 'overdue');
+const autoCancelOn =
+  b?.balanceStatus === 'overdue' && b.balanceDueDate
+    ? addDaysIso(b.balanceDueDate, OVERDUE_CANCEL_GRACE_DAYS + 1)
+    : null;
+const extendMin = b
+  ? [addDaysIso(todayInJakarta(now), 1), b.balanceDueDate ? addDaysIso(b.balanceDueDate, 1) : '']
+      .sort()
+      .at(-1)!
+  : '';
 const editable = !!b && (STAFF_EDITABLE_STATUSES as readonly string[]).includes(b.status);
 const selfPath = b ? `/dashboard/reservasi/${b.id}` : '';
 const resendKind = b ? resendKindOf(b, now) : null;
@@ -301,7 +315,14 @@ if (detail && b) {
                   <dt>Batas pelunasan</dt>
                   <dd>
                     {b.balanceDueDate ? dateWithDay(b.balanceDueDate) : 'Belum ditentukan'}
-                    {b.balanceStatus === 'overdue' && <small>Lewat tempo, belum lunas</small>}
+                    {b.balanceStatus === 'overdue' && (
+                      <small>
+                        Lewat tempo, belum lunas.
+                        {autoCancelOn &&
+                          b.status === 'confirmed' &&
+                          ` Dibatalkan otomatis mulai ${dateWithDay(autoCancelOn)} bila belum lunas.`}
+                      </small>
+                    )}
                   </dd>
                 </div>
               )}
@@ -564,6 +585,44 @@ if (detail && b) {
               <a class="d-bt" href={`${selfPath}/jumlah`}>
                 Ubah jumlah peserta
               </a>
+            )}
+            {extendable && (
+              <details class="r-cancel">
+                <summary class="d-bt">Perpanjang batas pelunasan</summary>
+                <form method="post" action={`${selfPath}/perpanjang`} data-once>
+                  <div class="d-fd">
+                    <label for="batas-baru">Batas pelunasan baru</label>
+                    <input
+                      class="d-in"
+                      type="date"
+                      id="batas-baru"
+                      name="batas"
+                      required
+                      min={extendMin}
+                      max={schedule?.departureDate ?? undefined}
+                    />
+                    <span class="d-help">
+                      Sesudah batas lama dan tidak melewati hari berangkat. Status kembali menunggu
+                      pelunasan, pengingat dikirim ulang, dan pemesan diberi tahu lewat email.
+                    </span>
+                  </div>
+                  <div class="d-fd">
+                    <label for="alasan-perpanjang">Alasan (catatan internal)</label>
+                    <textarea
+                      class="d-ta"
+                      id="alasan-perpanjang"
+                      name="alasan"
+                      rows="2"
+                      required
+                      minlength="3"
+                      maxlength={REASON_MAX}
+                    ></textarea>
+                  </div>
+                  <button class="d-bt" data-tone="primary" type="submit">
+                    Perpanjang batas
+                  </button>
+                </form>
+              </details>
             )}
             {movable && (
               <details class="r-cancel">
