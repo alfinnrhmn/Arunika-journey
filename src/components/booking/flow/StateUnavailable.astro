@@ -1,4 +1,5 @@
 ---
+import { BUSINESS } from '../../../content/business';
 // State "Tanggal tidak tersedia" (frame Doop Zyfs4lwofL), dirender di URL yang sama (HTTP 409). Data yang
 // sudah diisi tetap ada di draf server; formulir ini hanya mengganti tanggalnya lewat langkah 1
 // (`updateParty` mempertahankan data pemesan dan nama peserta).
@@ -112,7 +113,7 @@ const WaTag = whatsappHref ? 'a' : 'span';
 <div class="bf-note-foot">
   Masih ragu? Tanya kami lewat WhatsApp{' '}
   <WaTag href={whatsappHref} class:list={[{ 'bf-link': Boolean(whatsappHref) }]}>
-    [nomor: diisi klien]
+    {BUSINESS.whatsapp.display}
   </WaTag>
   dan kami bantu mencarikan jadwal yang pas.
 </div>

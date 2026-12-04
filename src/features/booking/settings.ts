@@ -1,10 +1,11 @@
 import { inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Executor } from '../../server/db/codes';
+import { BUSINESS } from '../../content/business';
 import { settings } from '../../server/db/schema';
 
 /**
- * Pengaturan booking dari tabel `settings` (SY-02). Angka dari klien belum final, jadi setiap nilai punya
+ * Pengaturan booking dari tabel `settings` (SY-02). Setiap nilai punya
  * bawaan; nilai yang rusak (salah tipe atau di luar batas) diabaikan dan memakai bawaan, tidak pernah
  * membuat halaman error.
  */
@@ -25,7 +26,7 @@ export interface BookingSettings {
   draftHours: number;
   /** Pelunasan jatuh tempo berapa hari sebelum berangkat. Bawaan 7 hari (H-7). */
   balanceDueDays: number;
-  /** Rekening tujuan transfer manual. Kosong sampai klien mengisinya. */
+  /** Rekening tujuan transfer manual. Bawaan: rekening contoh di profil usaha (content/business.ts). */
   manualAccounts: ManualAccount[];
 }
 
@@ -35,7 +36,7 @@ export const DEFAULT_BOOKING_SETTINGS: BookingSettings = {
   maxParticipants: 8,
   draftHours: 24,
   balanceDueDays: 7,
-  manualAccounts: [],
+  manualAccounts: BUSINESS.bankAccounts.map((a) => ({ ...a })),
 };
 
 const KEYS = {

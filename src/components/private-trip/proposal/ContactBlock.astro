@@ -1,5 +1,6 @@
 ---
-// Blok tindakan yang BISA jalan tanpa backend: tautan WhatsApp (hanya bila nomor sudah diisi klien) dan cetak
+import { BUSINESS } from '../../../content/business';
+// Blok tindakan yang BISA jalan tanpa backend: tautan WhatsApp (nomor dari profil usaha) dan cetak
 // browser. Setujui, Minta revisi, dan Unduh PDF sengaja tidak ada: TITIK SAMBUNG BE ada di
 // src/content/private-proposal.ts (endpoint persetujuan, pengiriman revisi, PDF server).
 import HFArrowButton from '../../hf/HFArrowButton.astro';
@@ -23,7 +24,7 @@ const { lead, waLabel = 'Hubungi lewat WhatsApp', print = true, tone = 'dark' } 
     <HFArrowButton tone={tone} label={waLabel} href={whatsappHref} />
   ) : (
     <p class="ph">
-      Hubungi kami lewat WhatsApp <b>[nomor: diisi klien]</b>.
+      Hubungi kami lewat WhatsApp <b>{BUSINESS.whatsapp.display}</b>.
     </p>
   )}
   {print && (

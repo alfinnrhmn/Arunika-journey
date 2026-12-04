@@ -1,4 +1,5 @@
 ---
+import { BUSINESS } from '../../../content/business';
 // Frame "Pembayaran sedang diverifikasi": linimasa tiga langkah, pesan "tidak perlu membayar ulang", dan
 // tautan ganti bukti (membuka form yang sama; hanya selama hold berlaku, karena server menolak setelahnya).
 import SectionHead from './SectionHead.astro';
@@ -33,7 +34,7 @@ const amount = view.payment?.amount ?? view.dpAmount;
       state="current"
       when="Sedang berjalan"
       title="Verifikasi oleh tim"
-      desc="Estimasi waktu verifikasi: [ditentukan klien]. Anda diberi tahu lewat email."
+      desc={`Estimasi waktu verifikasi: ${BUSINESS.sla.paymentVerification}. Anda diberi tahu lewat email.`}
     />
     <TrackStep
       state="todo"
@@ -52,8 +53,8 @@ const amount = view.payment?.amount ?? view.dpAmount;
   <div>
     <b>Tidak perlu membayar ulang.</b>{' '}
     {priv ? 'Booking Anda tetap berlaku' : 'Kursi Anda tetap tertahan'} selama bukti diperiksa. Jika
-    verifikasi melewati [batas waktu ditentukan klien], tim kami menghubungi Anda lewat email atau
-    WhatsApp.
+    verifikasi melewati {BUSINESS.sla.paymentVerificationLimit}, tim kami menghubungi Anda lewat
+    email atau WhatsApp.
   </div>
 </div>
 

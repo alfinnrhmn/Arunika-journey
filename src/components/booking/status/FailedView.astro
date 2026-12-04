@@ -1,4 +1,5 @@
 ---
+import { BUSINESS } from '../../../content/business';
 // Frame "Pembayaran belum berhasil": dipakai untuk booking `expired`. Penyebabnya dua: hold berakhir tanpa
 // bukti, atau bukti ditolak admin (payment.status = rejected). Alasan penolakan hanya ada di email; halaman
 // ini tidak mengarang alasan. Kursi sudah dilepas, jadi satu-satunya jalan ke depan adalah memesan ulang.
@@ -100,6 +101,7 @@ const priv = view.type === 'private';
   )}
 </div>
 <p class="bs-fine">
-  Sudah membayar tetapi masih melihat pesan ini? Hubungi kami lewat WhatsApp [nomor: diisi klien]
+  Sudah membayar tetapi masih melihat pesan ini? Hubungi kami lewat WhatsApp{' '}
+  {BUSINESS.whatsapp.display}
   dengan kode booking <b>{view.code}</b>.
 </p>

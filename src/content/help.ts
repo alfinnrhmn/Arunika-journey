@@ -3,11 +3,12 @@
  *
  * SEMENTARA: data statis dari frame desain. Nanti diganti data dari server (CMS: tabel FAQ dan halaman
  * bantuan) tanpa mengubah komponen di `src/components/help/**`. Teks diambil apa adanya; angka contoh
- * tetap berlabel contoh dan nilai yang belum diputuskan klien tetap `[ditentukan klien]` / `[diisi klien]`.
+ * tetap berlabel contoh; identitas, kontak, dan estimasi diambil dari profil usaha contoh (content/business.ts).
  * JANGAN mengisi placeholder dengan karangan sendiri.
  *
  * Penanda teks dalam string (diurai aman, tanpa HTML mentah): **tebal**  *miring*  [teks](/jalur)
  */
+import { BUSINESS } from './business';
 
 export type FaqCategory = 'umum' | 'open' | 'private' | 'bayar';
 
@@ -46,7 +47,7 @@ export const faqs: FaqItem[] = [
   {
     category: 'private',
     q: 'Berapa lama proposal Private Trip dikirim?',
-    a: 'Tim kami meninjau permintaan Anda dan mengirim proposal dalam [estimasi waktu: diisi klien]. Anda bisa memantau statusnya di halaman [Cek Status](/cek-status) dengan nomor permintaan dan email.',
+    a: `Tim kami meninjau permintaan Anda dan mengirim proposal dalam ${BUSINESS.sla.proposal}. Anda bisa memantau statusnya di halaman [Cek Status](/cek-status) dengan nomor permintaan dan email.`,
   },
   {
     category: 'open',
@@ -56,7 +57,7 @@ export const faqs: FaqItem[] = [
   {
     category: 'bayar',
     q: 'Metode pembayaran apa saja yang tersedia?',
-    a: 'Transfer bank dan metode lain yang berlaku: [diisi klien]. Setelah membayar, unggah bukti transfer pada halaman booking agar tim dapat memverifikasi lebih cepat.',
+    a: `${BUSINESS.paymentMethods}. Setelah membayar, unggah bukti transfer pada halaman booking agar tim dapat memverifikasi lebih cepat.`,
   },
   {
     category: 'umum',
@@ -66,7 +67,7 @@ export const faqs: FaqItem[] = [
   {
     category: 'umum',
     q: 'Apakah perjalanan sudah termasuk asuransi?',
-    a: 'Cakupan asuransi pada setiap trip tercantum di bagian Termasuk dan Tidak termasuk pada halaman detail trip. Detail polis dan mitra asuransi: [diisi klien].',
+    a: `Cakupan asuransi pada setiap trip tercantum di bagian Termasuk dan Tidak termasuk pada halaman detail trip. ${BUSINESS.insurance}.`,
   },
 ];
 
@@ -154,11 +155,11 @@ export const paymentRows: { k: string; v: string; note: string }[] = [
     v: '2 jam sejak pembayaran dimulai',
     note: 'Lewat dari batas ini, kuota dilepas dan booking menjadi Expired. Private Trip: 3 x 24 jam sejak tautan DP dikirim.',
   },
-  { k: 'Metode', v: 'Transfer bank', note: 'Rekening tujuan dan metode lain: [diisi klien].' },
+  { k: 'Metode', v: 'Transfer bank', note: 'Rekening tujuan tertera di halaman booking Anda.' },
   {
     k: 'Verifikasi',
     v: 'Manual oleh tim',
-    note: 'Unggah bukti transfer. Verifikasi selesai dalam [estimasi: diisi klien] pada jam layanan.',
+    note: `Unggah bukti transfer. Verifikasi selesai dalam ${BUSINESS.sla.paymentVerification}.`,
   },
   {
     k: 'Bukti pembayaran',
@@ -215,7 +216,7 @@ export const refundNote =
 export const terms: { title: string; text: string }[] = [
   {
     title: 'Peran Arunika Journey',
-    text: 'Arunika Journey merancang dan menyelenggarakan perjalanan wisata. Legalitas dan nomor izin usaha: [diisi klien].',
+    text: `${BUSINESS.legalName} merancang dan menyelenggarakan perjalanan wisata. NIB ${BUSINESS.nib}; ${BUSINESS.tourismLicense}.`,
   },
   {
     title: 'Booking dan konfirmasi',

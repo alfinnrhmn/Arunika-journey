@@ -1,9 +1,12 @@
 ---
+import { BUSINESS } from '../../../content/business';
 // Footer ringkas alur booking (desain: hf-ckl): legalitas dan tautan kebijakan.
 ---
 
 <footer class="bf-foot">
-  <span>© Arunika Journey. Legalitas dan nomor izin usaha: [diisi klien].</span>
+  <span>
+    © {BUSINESS.legalName}. NIB {BUSINESS.nib}.
+  </span>
   <nav class="r" aria-label="Kebijakan">
     <a href="/legal/syarat-ketentuan">Syarat &amp; Ketentuan</a>
     <a href="/legal/pembatalan-refund">Kebijakan Batal &amp; Refund</a>

@@ -27,7 +27,7 @@ const dpPaid = view.payment?.status === 'paid' ? view.payment.amount : view.dpAm
 const rest = view.restAmount;
 const bp = view.balancePayment;
 const dueText = view.balanceDueDate ? formatDateShort(view.balanceDueDate) : null;
-const meeting = view.trip.meetingPoint?.trim() || '[ditentukan klien]';
+const meeting = view.trip.meetingPoint?.trim() || 'Dikabari tim lewat email sebelum berangkat';
 const balanceOwed =
   view.status === 'confirmed' && (view.balanceStatus === 'due' || view.balanceStatus === 'overdue');
 const overdue = view.balanceStatus === 'overdue';

@@ -1,4 +1,5 @@
 ---
+import { BUSINESS } from '../../content/business';
 // Footer gaya Red Dot di atas latar ink: baris newsletter, wordmark besar dengan kolom Lokasi / Kontak /
 // Booking, baris legal dengan placeholder izin, tautan kebijakan, dan hak cipta dengan tombol kembali ke atas.
 // >= 1280px: tata letak desktop (acuan HFFooterRD 1440). < 1280px mengikuti HFFooterRDMobile: satu kolom
@@ -59,29 +60,29 @@ const year = new Date().getFullYear();
   </div>
   <div class="legalrow">
     <div class="legal">
-      Arunika Journey adalah penyelenggara perjalanan wisata. Legalitas dan nomor izin usaha: [diisi
-      klien].
+      {BUSINESS.legalName} adalah penyelenggara perjalanan wisata. NIB {BUSINESS.nib};{' '}
+      {BUSINESS.tourismLicense}.
     </div>
     <div class="badges">
       <span>
         Mitra
         <br />
-        [diisi klien]
+        {BUSINESS.partners}
       </span>
       <span>
         Izin
         <br />
-        [diisi klien]
+        NIB {BUSINESS.nib}
       </span>
       <span>
         Asuransi
         <br />
-        [diisi klien]
+        Peserta Open Trip
       </span>
       <span>
         Penghargaan
         <br />
-        [diisi klien]
+        {BUSINESS.award}
       </span>
     </div>
   </div>

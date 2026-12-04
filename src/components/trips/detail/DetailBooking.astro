@@ -1,4 +1,5 @@
 ---
+import { BUSINESS } from '../../../content/business';
 // Kartu pemesanan 440px. Dirender di server (tanpa JS tetap benar: tautan menuju langkah 1 dengan jadwal dan
 // jumlah awal); skrip booking-card.ts menambahkan pilihan jadwal, jumlah peserta, dan pratinjau harga memakai
 // `calcPrice` yang sama dengan server. Harga yang disimpan tetap dihitung server saat pembayaran dimulai.
@@ -262,7 +263,7 @@ const WaTag = whatsappHref ? 'a' : 'span';
     <div class="td-trust">
       <div>
         <HFIcon name="shield" size={20} />
-        <span>Legalitas usaha: [diisi klien]</span>
+        <span>Legalitas usaha: NIB {BUSINESS.nib}</span>
       </div>
       <div>
         <HFIcon name="file" size={20} />

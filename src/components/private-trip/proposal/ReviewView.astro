@@ -1,4 +1,5 @@
 ---
+import { BUSINESS } from '../../../content/business';
 // Proposal menunggu persetujuan (dan varian "revisi diminta"): hero, empat angka ringkas, itinerary,
 // fasilitas, akomodasi, rincian harga, syarat, status; kartu harga di kolom kanan (desktop) atau di atas
 // isi (tablet dan mobile). Tombol Setujui dan Minta revisi memakai form POST ke
@@ -27,7 +28,7 @@ interface Props {
 const { view, kind } = Astro.props;
 const { request, proposal, content, dp } = view;
 const revision = kind === 'revision';
-const basis = content.priceBasis ?? '[dikonfirmasi klien]';
+const basis = content.priceBasis ?? 'Harga total untuk seluruh rombongan';
 const dayWord = (n: number) => `Hari ${n}`;
 const track = [
   {
@@ -96,8 +97,8 @@ const track = [
       <div>
         <p>
           <b>Permintaan revisi Anda sudah kami terima.</b> Versi baru kami kirim setelah revisi
-          dikerjakan, estimasi [estimasi dari klien]. Harga pada proposal ini belum dikunci dan bisa
-          berubah di versi baru. Belum ada pembayaran.
+          dikerjakan, estimasi {BUSINESS.sla.proposal}. Harga pada proposal ini belum dikunci dan
+          bisa berubah di versi baru. Belum ada pembayaran.
         </p>
         {proposal.revisionNote && (
           <blockquote class="pp-quote">
@@ -210,8 +211,8 @@ const track = [
       <p class="pp-shield">
         <HFIcon name="shield" size={16} />
         <span>
-          <b>Belum ada pembayaran sebelum Anda menyetujui.</b> Kebijakan pembatalan: [dikonfirmasi
-          klien].
+          <b>Belum ada pembayaran sebelum Anda menyetujui.</b> Kebijakan pembatalan: mengikuti{' '}
+          <a href="/legal/pembatalan-refund">Kebijakan Pembatalan dan Refund</a>.
         </span>
       </p>
     </div>
@@ -220,7 +221,7 @@ const track = [
   <dl class="pp-stats" aria-label="Ringkasan perjalanan">
     <div class="pp-stat">
       <dt>Destinasi</dt>
-      <dd>{request.destination ?? '[diisi klien]'}</dd>
+      <dd>{request.destination ?? 'Tujuan belum ditentukan'}</dd>
       <dd class="n">{content.destinationNote}</dd>
     </div>
     <div class="pp-stat">
@@ -336,7 +337,7 @@ const track = [
         {content.stays.map((s) => (
           <article class="pp-stay">
             <div class="im" aria-hidden="true">
-              <span>Foto akomodasi: [diisi klien]</span>
+              <span>Foto akomodasi menyusul</span>
             </div>
             <span class="k">{s.kicker}</span>
             <h3>{s.name}</h3>
@@ -396,7 +397,7 @@ const track = [
           <summary>Perubahan itinerary</summary>
           <div class="bd">
             Perubahan setelah persetujuan dibahas dengan admin dan dapat memengaruhi harga.
-            [Dikonfirmasi klien]
+            Perubahan yang menambah biaya dikirim sebagai proposal revisi dan baru berlaku setelah Anda menyetujuinya.
           </div>
         </details>
       </div>

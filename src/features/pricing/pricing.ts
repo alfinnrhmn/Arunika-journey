@@ -3,7 +3,7 @@
  * island, jadi hasilnya harus identik di keduanya. Tanpa float: semua rupiah bilangan bulat.
  *
  * - total = jumlah peserta x harga; harga SUDAH termasuk PPN, tidak ada baris pajak terpisah.
- * - Anak memakai `childPrice`; bila belum ditentukan klien, anak membayar harga dewasa.
+ * - Anak memakai `childPrice`; bila paket tidak mencantumkannya, anak membayar harga dewasa.
  * - DP = persentase dari total, dibulatkan KE ATAS ke kelipatan Rp 1.000, dan tidak pernah melebihi total.
  */
 
@@ -12,7 +12,7 @@ export const DP_ROUNDING_STEP = 1_000;
 export interface PriceInput {
   /** Harga per orang dewasa (IDR, termasuk PPN). */
   unitPrice: number;
-  /** Harga per anak; kosong = sama dengan dewasa (harga anak belum ditentukan klien). */
+  /** Harga per anak; kosong = sama dengan dewasa. */
   childPrice?: number | null;
   adults: number;
   children?: number;
