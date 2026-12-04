@@ -42,6 +42,9 @@ services:
       R2_BUCKET_PRIVATE: ${R2_BUCKET_PRIVATE:-}
       R2_BUCKET_MEDIA: ${R2_BUCKET_MEDIA:-}
       PUBLIC_MEDIA_BASE: ${PUBLIC_MEDIA_BASE:-}
+      # Cloudflare Turnstile di form publik; kosong = mati (lihat .env.release.example).
+      TURNSTILE_SITE: ${TURNSTILE_SITE:-}
+      TURNSTILE_SECRET: ${TURNSTILE_SECRET:-}
     volumes:
       # Bukti bayar dan foto Pustaka Media (driver local). Ikut backup.sh.
       - uploads:/app/uploads

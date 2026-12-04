@@ -2,11 +2,12 @@ import type { APIRoute } from 'astro';
 import { isSameOriginRequest } from '../../../server/auth/origin';
 import { getDb } from '../../../server/db';
 import { clientIp, rateLimit } from '../../../server/rate-limit';
+import { turnstileFormError } from '../../../server/turnstile';
 import { joinWaitlist, WaitlistError } from '../../../features/waitlist';
 
 /**
  * Formulir "Beri tahu saya" di halaman trip (form HTML biasa, bekerja tanpa JavaScript). POST-Redirect-GET ke halaman trip
- * dengan kunci tetap `?beri-tahu=ok|email|setuju|batas|buka` (teks dipetakan di halaman, nilai lain diabaikan). Keputusan
+ * dengan kunci tetap `?beri-tahu=ok|email|setuju|batas|buka|verifikasi` (teks dipetakan di halaman, nilai lain diabaikan). Keputusan
  * ada di domain (features/waitlist); rute ini memeriksa asal, membatasi laju per IP, dan menangkis bot lewat honeypot.
  */
 const SLUG = /^[a-z0-9][a-z0-9-]{0,119}$/;
@@ -38,6 +39,7 @@ export const POST: APIRoute = async ({ params, request, url }) => {
   };
   // Honeypot: manusia tidak melihat bidang ini. Bot yang mengisinya mendapat jawaban yang sama dengan sukses.
   if (value('website', 200).trim()) return back('ok');
+  if (await turnstileFormError(form, 'beri-tahu', clientIp(request))) return back('verifikasi');
 
   try {
     await joinWaitlist(getDb(), {

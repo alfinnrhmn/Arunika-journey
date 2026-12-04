@@ -10,10 +10,13 @@ import { isStaffError } from '../../features/staff/admin';
 import { NOTE_MAX, parseAccessForm, submitAccessRequest } from '../../features/staff/access';
 import { getDb } from '../../server/db';
 import { rateLimit } from '../../server/rate-limit';
+import { turnstileFormError } from '../../server/turnstile';
+import Turnstile from '../../components/Turnstile.astro';
 
 let view: 'form' | 'sent' | 'limited' = 'form';
 let issues: Record<string, string> = {};
 let values = { nama: '', email: '', catatan: '' };
+let botError: string | null = null;
 
 if (Astro.request.method === 'POST') {
   let form: FormData | null = null;
@@ -39,6 +42,10 @@ if (Astro.request.method === 'POST') {
   } else if (get('situs', 200)) {
     // Bot: tampak berhasil, tidak mencatat apa pun.
     view = 'sent';
+  } else if (
+    (botError = await turnstileFormError(form, 'minta-akses', Astro.clientAddress ?? 'unknown'))
+  ) {
+    Astro.response.status = 422;
   } else {
     const parsed = parseAccessForm(values);
     if (!parsed.ok) {
@@ -71,10 +78,10 @@ const err = (k: string) => issues[k];
           </p>
         </div>
         <form class="m-form" method="post" action="/dashboard/minta-akses">
-          {Object.keys(issues).length > 0 && (
+          {(Object.keys(issues).length > 0 || botError) && (
             <div class="m-err" role="alert" id="galat-akses">
               <Icon name="alert" size={16} />
-              <span>Permintaan belum terkirim. Periksa isian yang ditandai.</span>
+              <span>{botError ?? 'Permintaan belum terkirim. Periksa isian yang ditandai.'}</span>
             </div>
           )}
           <div class="m-f">
@@ -125,6 +132,7 @@ const err = (k: string) => issues[k];
             <label for="situs">Jangan diisi</label>
             <input id="situs" name="situs" type="text" tabindex="-1" autocomplete="off" />
           </div>
+          <Turnstile action="minta-akses" />
           <button class="d-bt" data-tone="primary" data-size="md" type="submit">
             Kirim permintaan
           </button>
