@@ -1,0 +1,312 @@
+---
+// Form ulasan dari tautan di email undangan (?t=<token bertanda tangan>, satu per booking yang perjalanannya selesai).
+// GET menampilkan form bila tautan masih berlaku; POST menyimpan ulasan (menunggu diperiksa tim) lalu
+// POST-Redirect-GET ke ?terkirim=1 tanpa token. Semua keputusan di features/reviews. Halaman tidak diindeks, tidak
+// di-cache, dan tidak mengirim referer (token ada di URL).
+import Public from '../layouts/Public.astro';
+import '../styles/pages/errors.css';
+import '../styles/pages/contact.css';
+import '../styles/pages/review.css';
+import HFNavRD from '../components/hf/HFNavRD.astro';
+import HFArrowButton from '../components/hf/HFArrowButton.astro';
+import {
+  BODY_MAX,
+  BODY_MIN,
+  NAME_MAX,
+  isReviewError,
+  lookupReview,
+  parseReviewInput,
+  submitReview,
+} from '../features/reviews';
+import { isSameOriginRequest } from '../server/auth/origin';
+import { getDb } from '../server/db';
+import { clientIp, rateLimit } from '../server/rate-limit';
+
+Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+
+type View = 'form' | 'terkirim' | 'sudah' | 'tutup' | 'tidak-sah' | 'batas';
+let view: View = 'tidak-sah';
+let token = '';
+let trip = { title: '', month: '' };
+let values = { bintang: '', nama: '', ulasan: '', setuju: '' };
+let errors: Record<string, string> = {};
+
+const db = getDb();
+if (Astro.request.method === 'POST') {
+  const siteOrigin = new URL(process.env.PUBLIC_SITE_URL ?? Astro.url.origin).origin;
+  if (!isSameOriginRequest(Astro.request, [Astro.url.origin, siteOrigin])) {
+    return new Response('Permintaan ditolak', { status: 403 });
+  }
+  const ip = clientIp(Astro.request);
+  if (!rateLimit(`review:${ip}`, 10, 15 * 60_000).allowed) {
+    view = 'batas';
+    Astro.response.status = 429;
+  } else {
+    let form: FormData | null = null;
+    try {
+      form = await Astro.request.formData();
+    } catch {
+      form = null;
+    }
+    const raw: Record<string, string> = {};
+    for (const k of ['t', 'bintang', 'nama', 'ulasan', 'setuju']) {
+      const v = form?.get(k);
+      raw[k] = typeof v === 'string' ? v.slice(0, 2000) : '';
+    }
+    token = raw.t!.slice(0, 200);
+    values = { bintang: raw.bintang!, nama: raw.nama!, ulasan: raw.ulasan!, setuju: raw.setuju! };
+    try {
+      const input = parseReviewInput(raw);
+      await submitReview(db, token, input, { ip });
+      return Astro.redirect('/ulasan?terkirim=1', 303);
+    } catch (e) {
+      if (!isReviewError(e)) throw e;
+      if (e.code === 'invalid_input') {
+        errors = e.issues;
+        Astro.response.status = 422;
+      } else {
+        view =
+          e.code === 'already_reviewed'
+            ? 'sudah'
+            : e.code === 'not_eligible'
+              ? 'tutup'
+              : 'tidak-sah';
+        Astro.response.status = e.code === 'invalid_token' ? 400 : 409;
+      }
+    }
+    if (Astro.response.status === 422) {
+      const found = await lookupReview(db, token);
+      if (found.status === 'open') {
+        view = 'form';
+        trip = { title: found.tripTitle, month: found.month };
+      } else {
+        view =
+          found.status === 'done' ? 'sudah' : found.status === 'closed' ? 'tutup' : 'tidak-sah';
+      }
+    }
+  }
+} else if (Astro.url.searchParams.get('terkirim') === '1') {
+  view = 'terkirim';
+} else {
+  token = (Astro.url.searchParams.get('t') ?? '').slice(0, 200);
+  const found = token ? await lookupReview(db, token) : { status: 'invalid' as const };
+  if (found.status === 'open') {
+    view = 'form';
+    trip = { title: found.tripTitle, month: found.month };
+    values.nama = found.suggestedName;
+  } else {
+    view = found.status === 'done' ? 'sudah' : found.status === 'closed' ? 'tutup' : 'tidak-sah';
+    if (found.status === 'invalid') Astro.response.status = 400;
+  }
+}
+
+const COPY: Record<View, { eyebrow: string; title: string; titleI: string; text: string }> = {
+  form: {
+    eyebrow: 'Ulasan perjalanan',
+    title: 'Bagaimana perjalanan',
+    titleI: 'Anda?',
+    text: `${trip.title}${trip.month ? ` · ${trip.month}` : ''}. Ceritakan apa yang berkesan dan apa yang perlu kami perbaiki. Ulasan diperiksa tim sebelum tampil dan ditampilkan sebagaimana ditulis.`,
+  },
+  terkirim: {
+    eyebrow: 'Ulasan perjalanan',
+    title: 'Terima kasih,',
+    titleI: 'ulasan diterima',
+    text: 'Ulasan Anda akan kami periksa dan tampil di situs dalam beberapa hari kerja. Bila ada keluhan, tim kami menghubungi Anda dalam 3 hari kerja.',
+  },
+  sudah: {
+    eyebrow: 'Ulasan perjalanan',
+    title: 'Ulasan sudah',
+    titleI: 'kami terima',
+    text: 'Setiap reservasi bisa memberi satu ulasan, dan ulasan untuk reservasi ini sudah ada. Bila ingin mengubah atau menarik ulasan, hubungi kami.',
+  },
+  tutup: {
+    eyebrow: 'Ulasan perjalanan',
+    title: 'Tautan ini sudah',
+    titleI: 'tidak berlaku',
+    text: 'Tautan ulasan hanya berlaku untuk perjalanan yang sudah selesai, sampai 90 hari setelahnya. Bila ingin berbagi pengalaman, hubungi kami.',
+  },
+  'tidak-sah': {
+    eyebrow: 'Tautan tidak berlaku',
+    title: 'Tautan ini',
+    titleI: 'tidak bisa dipakai',
+    text: 'Tautannya mungkin terpotong saat disalin. Buka lagi tautan dari email undangan ulasan, atau hubungi kami.',
+  },
+  batas: {
+    eyebrow: 'Terlalu banyak percobaan',
+    title: 'Coba lagi',
+    titleI: 'sebentar lagi',
+    text: 'Kami menerima terlalu banyak permintaan dari jaringan Anda. Tunggu beberapa menit, lalu buka lagi tautan dari email.',
+  },
+};
+const c = COPY[view];
+const RATINGS = [
+  { v: '5', label: 'Sangat puas' },
+  { v: '4', label: 'Puas' },
+  { v: '3', label: 'Cukup' },
+  { v: '2', label: 'Kurang' },
+  { v: '1', label: 'Kecewa' },
+];
+---
+
+<Public
+  title="Ulasan perjalanan | Arunika Journey"
+  description="Tulis ulasan perjalanan Anda."
+  noindex
+>
+  <HFNavRD tone="solid" />
+  <main class="er-page er-stop rv-page">
+    <div class="er-intro">
+      <div class="er-eyebrow">{c.eyebrow}</div>
+      <h1>
+        {c.title} <i>{c.titleI}</i>
+      </h1>
+      <p>{c.text}</p>
+      {view === 'form' ? (
+        <form class="ct-form rv-form" method="post" action="/ulasan" novalidate>
+          <input type="hidden" name="t" value={token} />
+          <fieldset
+            class="ct-topics"
+            aria-describedby={errors.bintang ? 'rv-err-bintang' : undefined}
+          >
+            <legend class="ct-q">Penilaian Anda</legend>
+            <div class="ct-chips">
+              {RATINGS.map((r) => (
+                <label class="ct-chip">
+                  <input
+                    type="radio"
+                    name="bintang"
+                    value={r.v}
+                    checked={values.bintang === r.v}
+                    required
+                  />
+                  <span>
+                    <b class="rv-stars" aria-hidden="true">
+                      {'★'.repeat(Number(r.v))}
+                    </b>
+                    {r.label}
+                    <em class="rv-sr">({r.v} dari 5 bintang)</em>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {errors.bintang && (
+              <p class="ct-err" id="rv-err-bintang" role="alert">
+                {errors.bintang}
+              </p>
+            )}
+          </fieldset>
+
+          <div class="ct-field">
+            <label class="ct-q" for="rv-ulasan">
+              Ulasan
+              <span class="ct-opt" id="rv-ulasan-hint">
+                {BODY_MIN} sampai {BODY_MAX} karakter. Jangan cantumkan nomor telepon atau alamat.
+              </span>
+            </label>
+            <textarea
+              class="ct-in ct-ta"
+              id="rv-ulasan"
+              name="ulasan"
+              rows="6"
+              maxlength={BODY_MAX}
+              required
+              aria-invalid={errors.ulasan ? 'true' : undefined}
+              aria-describedby={errors.ulasan ? 'rv-ulasan-hint rv-err-ulasan' : 'rv-ulasan-hint'}
+            >{values.ulasan}</textarea>
+            {errors.ulasan && (
+              <p class="ct-err" id="rv-err-ulasan" role="alert">
+                {errors.ulasan}
+              </p>
+            )}
+          </div>
+
+          <div class="ct-field">
+            <label class="ct-q" for="rv-nama">
+              Nama yang ditampilkan
+              <span class="ct-opt" id="rv-nama-hint">
+                Mis. nama depan dan inisial.
+              </span>
+            </label>
+            <input
+              class="ct-in"
+              id="rv-nama"
+              name="nama"
+              type="text"
+              maxlength={NAME_MAX}
+              autocomplete="off"
+              required
+              value={values.nama}
+              aria-invalid={errors.nama ? 'true' : undefined}
+              aria-describedby={errors.nama ? 'rv-nama-hint rv-err-nama' : 'rv-nama-hint'}
+            />
+            {errors.nama && (
+              <p class="ct-err" id="rv-err-nama" role="alert">
+                {errors.nama}
+              </p>
+            )}
+          </div>
+
+          <div class="ct-field">
+            <label class="rv-consent">
+              <input
+                type="checkbox"
+                name="setuju"
+                value="ya"
+                checked={values.setuju === 'ya'}
+                required
+                aria-describedby={errors.setuju ? 'rv-err-setuju' : undefined}
+              />
+              <span>
+                Saya setuju ulasan ini, nama tampil di atas, dan nama paketnya ditampilkan di situs
+                Arunika Journey.
+              </span>
+            </label>
+            {errors.setuju && (
+              <p class="ct-err" id="rv-err-setuju" role="alert">
+                {errors.setuju}
+              </p>
+            )}
+          </div>
+
+          <div class="ct-foot">
+            <p class="ct-fine">
+              Satu ulasan per reservasi. Ulasan tidak bisa diubah setelah dikirim.
+            </p>
+            <button class="ct-submit" type="submit">
+              <span>Kirim ulasan</span>
+              <span class="ic" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M5 12h14M13 6l6 6-6 6"></path>
+                </svg>
+              </span>
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div class="er-act">
+          <HFArrowButton tone="dark" label="Lihat Open Trip" href="/trips" />
+          {view === 'terkirim' ? (
+            <a class="er-link" href="/">
+              Kembali ke beranda
+            </a>
+          ) : (
+            <a class="er-link" href="/contact">
+              Hubungi kami
+            </a>
+          )}
+        </div>
+      )}
+    </div>
+  </main>
+</Public>

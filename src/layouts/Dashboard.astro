@@ -4,6 +4,7 @@ import '../styles/pages/dashboard.css';
 import Sidebar from '../components/dashboard/Sidebar.astro';
 import Topbar from '../components/dashboard/Topbar.astro';
 import { countNewMessages } from '../features/contact';
+import { countPendingReviews } from '../features/reviews';
 import { countAwaitingVerification } from '../features/payments';
 import { countPendingRequests } from '../features/quotes';
 import { refundCounts } from '../features/refunds';
@@ -37,6 +38,8 @@ const pendingRefunds =
     : 0;
 const newMessages =
   showShell && staff && can(staff.role, 'pesan.kelola') ? await countNewMessages(getDb()) : 0;
+const pendingReviews =
+  showShell && staff && can(staff.role, 'konten.kelola') ? await countPendingReviews(getDb()) : 0;
 const pendingAccess =
   showShell && staff && can(staff.role, 'pengguna.kelola')
     ? await countPendingAccessRequests(getDb())
@@ -69,6 +72,7 @@ const pendingAccess =
             access={pendingAccess}
             refunds={pendingRefunds}
             messages={newMessages}
+            reviews={pendingReviews}
           />
           <div class="d-main">
             <Topbar staff={staff} crumb={['Dashboard', ...crumb]} />

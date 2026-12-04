@@ -1,62 +1,127 @@
 ---
-// Testimoni contoh (statis seperti desain). Ulasan asli hanya dari peserta yang berangkat; pager hanya hiasan.
-import { foto } from '../../../lib/photo';
+// "Kata peserta kami". Bila paket ini punya ulasan terverifikasi (features/reviews), tampil sampai 5 ulasan terbaru
+// dengan rata-rata bintangnya; tombol sebelumnya/berikutnya hanya muncul bila JavaScript aktif dan ulasan lebih dari
+// satu. Tanpa ulasan: satu ulasan contoh berlabel, seperti desain.
+import { foto, photoImg } from '../../../lib/photo';
+import type { PhotoRef } from '../../../features/media/thumb';
+import { quoteSize, type PublicReview } from '../../../features/reviews';
 import { photoSize } from '../photo-size';
+
+interface Props {
+  reviews?: PublicReview[];
+  summary?: { average: number; count: number } | null;
+  /** Foto sampul paket (sisi kanan kotak testimoni). */
+  photo?: PhotoRef | null;
+  tripTitle?: string;
+}
+const { reviews = [], summary = null, photo = null, tripTitle = '' } = Astro.props;
+
+const SAMPLE = {
+  quote:
+    'Perjalanan keluarga tiga generasi kami diatur dengan sangat baik oleh tim Arunika. Rasanya sulit membayangkan bisa lebih baik dari ini.',
+  who: 'Keluarga Santoso, Wonosobo Family Trip · Juli 2026',
+  note: 'Contoh ulasan. Ulasan asli hanya dari peserta yang berangkat.',
+};
+const real = reviews.length > 0;
+const avg = summary ? summary.average.toLocaleString('id-ID', { maximumFractionDigits: 1 }) : '';
+const slides = real
+  ? reviews.map((r) => ({
+      quote: r.body,
+      who: `${r.authorName}${r.month ? ` · ${r.month}` : ''}`,
+      note: `${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)} · Ulasan terverifikasi`,
+      rating: r.rating,
+    }))
+  : [{ ...SAMPLE, rating: 0 }];
+const img =
+  real && photo
+    ? { ...photoImg(photo, '(min-width: 1024px) 470px, 100vw'), alt: `Foto paket ${tripTitle}` }
+    : {
+        src: foto('potret-perempuan-tenun'),
+        ...photoSize('potret-perempuan-tenun'),
+        alt: 'Potret peserta berselendang tenun',
+      };
+const pad = (n: number) => String(n).padStart(2, '0');
+const arrow = (d: string) =>
+  `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"></path></svg>`;
 ---
 
-<section class="td-voices">
-  <h3>
+<section class="td-voices" aria-labelledby="td-voices-h" data-td-voices>
+  <h3 id="td-voices-h">
     Kata <i>peserta</i> kami
   </h3>
+  {summary && (
+    <p class="td-voices-sum">
+      Rata-rata {avg} dari 5 · {summary.count} ulasan terverifikasi
+    </p>
+  )}
   <div class="td-voice">
-    <div class="td-voice-q">
-      Perjalanan keluarga tiga generasi kami diatur dengan sangat baik oleh tim Arunika. Rasanya
-      sulit membayangkan bisa lebih baik dari ini.
-    </div>
-    <div class="td-voice-by">
-      <b>Keluarga Santoso, Wonosobo Family Trip · Juli 2026</b>
-      <span>Contoh ulasan. Ulasan asli hanya dari peserta yang berangkat.</span>
-    </div>
-    <div class="td-voice-pager" aria-hidden="true">
-      <span>01 / 05</span>
-      <span class="td-voice-btn">
-        <svg
-          viewBox="0 0 24 24"
-          width="18"
-          height="18"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.4"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M19 12H5M11 6l-6 6 6 6"></path>
-        </svg>
-      </span>
-      <span class="td-voice-btn">
-        <svg
-          viewBox="0 0 24 24"
-          width="18"
-          height="18"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.4"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M5 12h14M13 6l6 6-6 6"></path>
-        </svg>
-      </span>
-    </div>
+    {slides.map((s, i) => (
+      <div
+        class="td-voice-slide"
+        hidden={i > 0}
+        role={slides.length > 1 ? 'group' : undefined}
+        aria-roledescription={slides.length > 1 ? 'slide' : undefined}
+        aria-label={slides.length > 1 ? `${i + 1} dari ${slides.length}` : undefined}
+        data-td-slide
+      >
+        <div class="td-voice-q" data-len={quoteSize(s.quote)}>
+          {s.quote}
+        </div>
+        <div class="td-voice-by">
+          <b>{s.who}</b>
+          <span>
+            {s.rating > 0 && <span class="td-sr">{s.rating} dari 5 bintang. </span>}
+            {s.note}
+          </span>
+        </div>
+      </div>
+    ))}
+    {slides.length > 1 && (
+      <div class="td-voice-pager" hidden data-td-ctl>
+        <span>
+          <span data-td-cur>{pad(1)}</span>
+          {` / ${pad(slides.length)}`}
+        </span>
+        <button
+          type="button"
+          class="td-voice-btn"
+          aria-label="Ulasan sebelumnya"
+          data-td-prev
+          set:html={arrow('M19 12H5M11 6l-6 6 6 6')}
+        />
+        <button
+          type="button"
+          class="td-voice-btn"
+          aria-label="Ulasan berikutnya"
+          data-td-next
+          set:html={arrow('M5 12h14M13 6l6 6-6 6')}
+        />
+      </div>
+    )}
     <div class="td-voice-photo">
-      <img
-        class="cover"
-        src={foto('potret-perempuan-tenun')}
-        alt="Potret peserta berselendang tenun"
-        {...photoSize('potret-perempuan-tenun')}
-        loading="lazy"
-        decoding="async"
-      />
+      <img class="cover" {...img} loading="lazy" decoding="async" />
     </div>
   </div>
+  <p class="td-sr" role="status" aria-live="polite" data-td-status></p>
 </section>
+
+<script>
+  // Tombol sebelumnya/berikutnya untuk ulasan (tanpa ganti otomatis). Tanpa JS hanya ulasan pertama yang tampil.
+  const root = document.querySelector<HTMLElement>('[data-td-voices]');
+  const slides = root ? [...root.querySelectorAll<HTMLElement>('[data-td-slide]')] : [];
+  const ctl = root?.querySelector<HTMLElement>('[data-td-ctl]');
+  if (root && ctl && slides.length > 1) {
+    const cur = root.querySelector<HTMLElement>('[data-td-cur]');
+    const status = root.querySelector<HTMLElement>('[data-td-status]');
+    let index = 0;
+    const go = (n: number) => {
+      index = (n + slides.length) % slides.length;
+      slides.forEach((s, i) => (s.hidden = i !== index));
+      if (cur) cur.textContent = String(index + 1).padStart(2, '0');
+      if (status) status.textContent = `Ulasan ${index + 1} dari ${slides.length}`;
+    };
+    root.querySelector('[data-td-prev]')?.addEventListener('click', () => go(index - 1));
+    root.querySelector('[data-td-next]')?.addEventListener('click', () => go(index + 1));
+    ctl.hidden = false;
+  }
+</script>

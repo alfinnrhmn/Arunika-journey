@@ -236,7 +236,7 @@ export const docsFacts = {
     },
     {
       title: 'Ditampilkan apa adanya',
-      text: 'Ulasan tampil sebagaimana ditulis. Ulasan hanya disembunyikan bila memuat data pribadi atau kata kasar; tim menanggapi keluhan dalam 3 hari kerja.',
+      text: 'Ulasan tampil sebagaimana ditulis. Ulasan hanya disembunyikan bila memuat data pribadi atau kata kasar, atau atas permintaan penulisnya; tim menanggapi keluhan dalam 3 hari kerja.',
     },
   ],
 } as const;

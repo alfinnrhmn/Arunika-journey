@@ -1,7 +1,7 @@
 /**
- * Testimoni CONTOH untuk karusel di halaman Open Trip. Berbentuk baris tabel `testimonials`; nama, trip, dan bulan
- * masih placeholder. Ulasan asli hanya dari peserta yang tercatat berangkat (status `verified`), jadi data ini
- * diganti hasil query saat BE testimoni ada.
+ * Testimoni CONTOH untuk karusel di halaman Open Trip; nama, trip, dan bulan fiktif. Dipakai hanya selama belum ada
+ * ulasan terverifikasi yang tampil (features/reviews); fotonya juga menjadi cadangan untuk ulasan yang paketnya tidak
+ * ada di daftar.
  */
 export interface ListingTestimonial {
   quote: string;

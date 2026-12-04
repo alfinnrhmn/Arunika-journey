@@ -16,6 +16,8 @@ interface Props {
   access?: number;
   /** Pesan Kontak yang belum dibalas. */
   messages?: number;
+  /** Ulasan pelanggan yang menunggu diperiksa. */
+  reviews?: number;
   /** Jumlah refund yang menunggu persetujuan atau transfer, untuk lencana menu Refund. */
   refunds?: number;
 }
@@ -27,6 +29,7 @@ const {
   access = 0,
   refunds = 0,
   messages = 0,
+  reviews = 0,
 } = Astro.props;
 const groups = navFor(staff.role);
 ---
@@ -69,6 +72,12 @@ const groups = navFor(staff.role);
                     <span class="c">
                       {messages}
                       <span class="d-sr"> pesan belum dibalas</span>
+                    </span>
+                  )}
+                  {item.key === 'testimoni' && reviews > 0 && (
+                    <span class="c">
+                      {reviews}
+                      <span class="d-sr"> ulasan menunggu diperiksa</span>
                     </span>
                   )}
                   {item.key === 'pengguna' && access > 0 && (

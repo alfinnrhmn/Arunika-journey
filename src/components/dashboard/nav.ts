@@ -121,7 +121,13 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
         href: '/dashboard/journal',
       },
       { key: 'dokumentasi', label: 'Dokumentasi', icon: 'camera', ability: 'konten.kelola' },
-      { key: 'testimoni', label: 'Testimoni', icon: 'user', ability: 'konten.kelola' },
+      {
+        key: 'testimoni',
+        label: 'Testimoni',
+        icon: 'user',
+        ability: 'konten.kelola',
+        href: '/dashboard/testimoni',
+      },
       { key: 'legal', label: 'Dokumen Legal', icon: 'filecheck', ability: 'legal.draf' },
       {
         key: 'media',

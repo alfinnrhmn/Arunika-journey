@@ -1,0 +1,51 @@
+/* Form ulasan /ulasan: tata letak pesan dari errors.css (.er-page, .er-stop), kolom dari contact.css (.ct-*). */
+
+.rv-form {
+  margin-top: 48px;
+  max-width: 720px;
+}
+.rv-form .ct-topics + .ct-field {
+  margin-top: 28px;
+}
+.rv-stars {
+  margin-right: 8px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: var(--color-dawn-deep);
+}
+.ct-chip input:checked + span .rv-stars {
+  color: inherit;
+}
+.rv-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.rv-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 15px;
+  line-height: 24px;
+  cursor: pointer;
+}
+.rv-consent input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  accent-color: var(--color-ink);
+}
+
+@media (max-width: 767px) {
+  .rv-form {
+    margin-top: 36px;
+  }
+  .rv-form .ct-foot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

@@ -17,6 +17,7 @@ import DetailCta from '../../components/trips/detail/DetailCta.astro';
 import { getDb } from '../../server/db';
 import { getTripDetail } from '../../features/trips/queries';
 import { getBookingSettings, maybeHousekeep } from '../../features/booking';
+import { publicReviews, reviewSummary } from '../../features/reviews';
 
 const { slug } = Astro.params;
 // Lepas hold yang sudah berakhir agar sisa kursi yang tampil akurat.
@@ -24,6 +25,12 @@ maybeHousekeep();
 const trip = slug ? await getTripDetail(getDb(), slug) : null;
 const booking = await getBookingSettings(getDb());
 if (!trip) Astro.response.status = 404;
+const [reviews, summary] = trip
+  ? await Promise.all([
+      publicReviews(getDb(), { tripId: trip.id, limit: 5 }),
+      reviewSummary(getDb(), { tripId: trip.id }),
+    ])
+  : [[], null];
 // Tanpa jadwal yang bisa dipesan: di tablet/mobile kartu "Belum ada jadwal terbuka" naik ke atas (frame Doop).
 const closed = !!trip && !trip.schedules.some((s) => s.bookable);
 
@@ -54,7 +61,12 @@ const description = trip
           notifyResult={Astro.url.searchParams.get('beri-tahu')}
         />
       </section>
-      <DetailVoices />
+      <DetailVoices
+        reviews={reviews}
+        summary={summary}
+        photo={trip.coverPhoto}
+        tripTitle={trip.title}
+      />
       <DetailAsk />
       <DetailCta />
       <DetailSticky trip={trip} />
