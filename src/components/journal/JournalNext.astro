@@ -21,7 +21,7 @@ const [pre, em, post] = titleParts(story);
         <div>
           <img
             class="cover"
-            {...jfoto(story.cover.foto)}
+            {...jfoto(story.cover.foto, story.cover)}
             alt={story.cover.alt}
             loading="lazy"
             decoding="async"

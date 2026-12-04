@@ -1,7 +1,7 @@
 ---
 // Daftar Journal: cerita pilihan, filter topik/destinasi (`?topik=`, `?destinasi=`), kisi cerita, dan halaman
-// (`?halaman=`). Penyaringan dan pembagian halaman dikerjakan di server; tidak butuh JavaScript. Isi cerita
-// masih contoh dari src/content/journal.ts dan nanti diganti data CMS.
+// (`?halaman=`). Penyaringan dan pembagian halaman dikerjakan di server; tidak butuh JavaScript. Cerita dari tabel
+// `posts` (ditulis staf di Dashboard > Journal); hanya yang sudah terbit.
 import Public from '../../layouts/Public.astro';
 import '../../styles/pages/journal.css';
 import HFNavRD from '../../components/hf/HFNavRD.astro';
@@ -12,15 +12,19 @@ import JournalGrid from '../../components/journal/JournalGrid.astro';
 import JournalPager from '../../components/journal/JournalPager.astro';
 import JournalCta from '../../components/journal/JournalCta.astro';
 import { DEFAULT_CTA, featuredStory, listStories } from '../../content/journal';
+import { journalTopics, publishedStories } from '../../features/journal/public';
+import { getDb } from '../../server/db';
 
+const db = getDb();
+const [stories, topics] = await Promise.all([publishedStories(db), journalTopics(db)]);
 const sp = Astro.url.searchParams;
 const rawPage = sp.get('halaman');
-const result = listStories({
+const result = listStories(stories, topics, {
   topik: sp.get('topik'),
   destinasi: sp.get('destinasi'),
   halaman: rawPage && /^\d{1,4}$/.test(rawPage) ? Number(rawPage) : 1,
 });
-const featured = featuredStory();
+const featured = featuredStory(stories);
 
 const topikNama = result.topic?.name;
 const title = topikNama ? `${topikNama} | Journal | Arunika Journey` : 'Journal | Arunika Journey';

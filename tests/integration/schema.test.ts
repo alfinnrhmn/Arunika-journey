@@ -41,6 +41,8 @@ const EXPECTED_TABLES = [
   'pages',
   'payments',
   'post_tags',
+  'post_topics',
+  'post_trips',
   'posts',
   'proposals',
   'quote_drafts',

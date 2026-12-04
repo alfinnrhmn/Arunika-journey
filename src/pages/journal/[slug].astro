@@ -1,7 +1,7 @@
 ---
 // Detail cerita Journal: /journal/<slug>. Slug yang tidak ada mengembalikan status 404 dengan halaman "tidak
-// ditemukan" bergaya aplikasi (pola yang sama dengan /trips/<slug>). Isi cerita masih contoh dari
-// src/content/journal.ts dan nanti diganti data CMS.
+// ditemukan" bergaya aplikasi (pola yang sama dengan /trips/<slug>). Cerita dari tabel `posts`; yang belum terbit
+// juga 404 (pratinjau staf ada di dashboard).
 import Public from '../../layouts/Public.astro';
 import '../../styles/pages/journal.css';
 import HFNavRD from '../../components/hf/HFNavRD.astro';
@@ -15,12 +15,14 @@ import JournalTrips from '../../components/journal/JournalTrips.astro';
 import JournalNext from '../../components/journal/JournalNext.astro';
 import JournalRelated from '../../components/journal/JournalRelated.astro';
 import JournalCta from '../../components/journal/JournalCta.astro';
-import { DEFAULT_CTA, getStory, nextStory, relatedStories } from '../../content/journal';
+import { DEFAULT_CTA, nextStory, relatedStories } from '../../content/journal';
 import { getDb } from '../../server/db';
 import { listOpenTrips } from '../../features/trips/queries';
+import { mediaUrl } from '../../lib/photo';
+import { publishedStories, publishedStory } from '../../features/journal/public';
 
 const { slug } = Astro.params;
-const story = getStory(slug);
+const story = await publishedStory(getDb(), slug ?? '');
 if (!story) Astro.response.status = 404;
 
 // Trip terkait: Open Trip nyata dari database. Bila database tidak terjangkau, bagian ini disembunyikan
@@ -37,17 +39,18 @@ if (story?.tripSlugs?.length) {
   }
 }
 
-const next = story ? nextStory(story) : undefined;
-const related = story ? relatedStories(story) : [];
+const all = story ? await publishedStories(getDb()) : [];
+const next = story ? nextStory(all, story) : undefined;
+const related = story ? relatedStories(all, story) : [];
 const cta = story?.cta ?? DEFAULT_CTA;
 
 const title = story
-  ? `${story.title} | Journal | Arunika Journey`
+  ? `${story.seo?.title || story.title} | Journal | Arunika Journey`
   : 'Cerita tidak ditemukan | Arunika Journey';
 const description = story
-  ? story.excerpt
+  ? story.seo?.description || story.excerpt
   : 'Cerita Journal yang Anda cari tidak ditemukan atau belum terbit.';
-const ogImage = story ? `/foto/${story.cover.foto}.webp` : undefined;
+const ogImage = story ? mediaUrl(story.cover.foto) : undefined;
 ---
 
 <Public title={title} description={description} ogImage={ogImage} ogImageAlt={story?.cover.alt}>

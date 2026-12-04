@@ -19,7 +19,7 @@ const [pre, em, post] = titleParts(story);
       <div class="jn-hero-zoom">
         <img
           class="cover"
-          {...jfoto(story.cover.foto)}
+          {...jfoto(story.cover.foto, story.cover)}
           alt={story.cover.alt}
           fetchpriority="high"
           decoding="async"

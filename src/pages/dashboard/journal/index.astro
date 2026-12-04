@@ -1,0 +1,224 @@
+---
+// Daftar cerita Jurnal: tab status, pencarian judul/slug, paginasi (semua GET, tanpa JavaScript). Izin `konten.kelola`.
+import '../../../styles/pages/dashboard-reservasi.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Badge from '../../../components/dashboard/Badge.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import { stamp } from '../../../components/dashboard/lib';
+import { postFlash } from '../../../components/dashboard/post-form';
+import {
+  listPosts,
+  parsePostTab,
+  POST_TABS,
+  POST_TAB_LABEL,
+  POST_VIEW_LABEL,
+  type PostView,
+} from '../../../features/journal/admin';
+import { guard } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'konten.kelola');
+if ('response' in g) return g.response;
+
+const params = Astro.url.searchParams;
+const tab = parsePostTab(params.get('tab'));
+const q = (params.get('q') ?? '').trim().slice(0, 80);
+const pageRaw = Number.parseInt(params.get('hal') ?? '', 10);
+const flash = postFlash(params.get('hasil'), params.get('galat'));
+const now = new Date();
+const { items, total, page, pageSize, counts } = await listPosts(getDb(), {
+  tab,
+  q,
+  page: Number.isFinite(pageRaw) ? pageRaw : 1,
+  now,
+});
+const lastPage = Math.max(1, Math.ceil(total / pageSize));
+
+function listUrl(over: { tab?: string; hal?: number } = {}) {
+  const p = new URLSearchParams();
+  const t = over.tab ?? tab;
+  if (t !== 'semua') p.set('tab', t);
+  if (q) p.set('q', q);
+  if (over.hal && over.hal > 1) p.set('hal', String(over.hal));
+  const s = p.toString();
+  return `/dashboard/journal${s ? `?${s}` : ''}`;
+}
+const TONE: Record<PostView, 'ok' | 'info' | 'neutral' | 'warn'> = {
+  terbit: 'ok',
+  terjadwal: 'info',
+  draf: 'warn',
+  arsip: 'neutral',
+};
+const when = (r: (typeof items)[number]) =>
+  r.view === 'terbit'
+    ? `Terbit ${stamp(r.publishedAt ?? r.publishAt ?? r.updatedAt, true)}`
+    : r.view === 'terjadwal' && r.publishAt
+      ? `Tayang ${stamp(r.publishAt, true)} WIB`
+      : `Diubah ${stamp(r.updatedAt, true)}`;
+const anyFilter = !!q || tab !== 'semua';
+const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
+const to = Math.min(page * pageSize, total);
+---
+
+<Dashboard title="Journal" crumb={['Konten', 'Journal']} active="journal">
+  <div class="d-ph">
+    <div>
+      <h1>Journal</h1>
+      <p>
+        {counts.semua} cerita · {counts.terbit} terbit · {counts.draf} draf
+      </p>
+    </div>
+    <div class="btns">
+      <a class="d-bt" data-tone="ghost" href="/journal" target="_blank" rel="noopener">
+        Lihat halaman Jurnal
+      </a>
+      <a class="d-bt" data-tone="primary" href="/dashboard/journal/baru">
+        Tulis cerita
+      </a>
+    </div>
+  </div>
+
+  {flash && (
+    <div class="d-flash" data-tone={flash.tone} role="status">
+      <Icon name={flash.tone === 'bad' ? 'alert' : 'check'} size={16} />
+      <span>{flash.text}</span>
+    </div>
+  )}
+
+  <form class="r-filters" method="get" action="/dashboard/journal">
+    {tab !== 'semua' && <input type="hidden" name="tab" value={tab} />}
+    <nav class="d-chips" aria-label="Status cerita">
+      {POST_TABS.map((t) => (
+        <a class="d-ch" href={listUrl({ tab: t })} aria-current={t === tab ? 'page' : undefined}>
+          <span>{POST_TAB_LABEL[t]}</span>
+          <i>{counts[t]}</i>
+        </a>
+      ))}
+    </nav>
+    <div class="fl">
+      <div class="r-search">
+        <Icon name="search" size={16} />
+        <label class="d-sr" for="cari">
+          Cari cerita
+        </label>
+        <input
+          class="r-in"
+          id="cari"
+          name="q"
+          type="search"
+          placeholder="Cari judul atau slug"
+          maxlength="80"
+          value={q}
+        />
+      </div>
+      <button class="d-bt" type="submit">
+        Terapkan
+      </button>
+      {anyFilter && (
+        <a class="d-bt" data-tone="ghost" href="/dashboard/journal">
+          Hapus filter
+        </a>
+      )}
+    </div>
+  </form>
+
+  <section class="d-pn" aria-labelledby="judul-daftar">
+    <header>
+      <h2 id="judul-daftar">{POST_TAB_LABEL[tab]}</h2>
+      <span class="d-help">Urut: terakhir diubah</span>
+    </header>
+    {items.length === 0 ? (
+      <div class="d-empty">
+        <b>{anyFilter ? 'Tidak ada cerita yang cocok' : 'Belum ada cerita'}</b>
+        {anyFilter ? (
+          <>
+            Coba kata kunci atau tab lain.{' '}
+            <a class="ac" href="/dashboard/journal">
+              Hapus filter
+            </a>
+          </>
+        ) : (
+          <>
+            Mulai dengan{' '}
+            <a class="ac" href="/dashboard/journal/baru">
+              menulis cerita pertama
+            </a>
+            .
+          </>
+        )}
+      </div>
+    ) : (
+      <>
+        <table class="d-tbl r-tbl">
+          <caption class="d-sr">Daftar cerita Jurnal</caption>
+          <colgroup>
+            <col />
+            <col style="width:180px" />
+            <col style="width:220px" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Cerita</th>
+              <th scope="col">Topik</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((r) => (
+              <tr>
+                <th scope="row">
+                  <a class="rowlink" href={`/dashboard/journal/${r.id}`}>
+                    {r.title}
+                  </a>
+                  <span class="who">
+                    /journal/{r.slug}
+                    {r.featured && ' · Cerita pilihan'}
+                  </span>
+                </th>
+                <td class={r.topicName ? undefined : 'r-muted'}>{r.topicName ?? 'Belum ada'}</td>
+                <td>
+                  <Badge tone={TONE[r.view]} label={POST_VIEW_LABEL[r.view]} />
+                  <span class="sub">{when(r)}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div class="r-pager">
+          <span>
+            Menampilkan {from}-{to} dari {total}
+          </span>
+          {lastPage > 1 && (
+            <nav class="btns" aria-label="Halaman">
+              {page > 1 ? (
+                <a class="d-bt" href={listUrl({ hal: page - 1 })} rel="prev">
+                  Sebelumnya
+                </a>
+              ) : (
+                <span class="d-bt" aria-disabled="true">
+                  Sebelumnya
+                </span>
+              )}
+              <span class="d-bt" data-tone="ghost" aria-current="page">
+                Halaman {page} dari {lastPage}
+              </span>
+              {page < lastPage ? (
+                <a class="d-bt" href={listUrl({ hal: page + 1 })} rel="next">
+                  Berikutnya
+                </a>
+              ) : (
+                <span class="d-bt" aria-disabled="true">
+                  Berikutnya
+                </span>
+              )}
+            </nav>
+          )}
+        </div>
+      </>
+    )}
+  </section>
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>
