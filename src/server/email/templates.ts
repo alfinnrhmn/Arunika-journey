@@ -263,7 +263,12 @@ const RENDERERS: Record<string, Renderer> = {
     compose(`Jadwal booking ${str(p.kode_booking)} dipindah`, {
       greeting: hello(p.nama),
       paragraphs: [
-        'Tim kami memindahkan booking Anda ke tanggal keberangkatan lain pada paket yang sama. Harga dan pembayaran yang sudah masuk tidak berubah.',
+        'Tim kami memindahkan booking Anda ke tanggal keberangkatan lain pada paket yang sama, tanpa biaya pindah. Pembayaran yang sudah masuk tetap tercatat.',
+        str(p.arah) === 'naik'
+          ? `Harga jadwal baru lebih tinggi, jadi total naik ${str(p.selisih)}. Selisihnya dibayar bersama pelunasan.`
+          : str(p.arah) === 'turun'
+            ? `Harga jadwal baru lebih rendah, jadi total turun ${str(p.selisih)}.${str(p.refund) ? ` Kelebihan pembayaran ${str(p.refund)} kami kembalikan setelah disetujui; kami mengabari Anda lewat email.` : ''}`
+            : 'Harga jadwal baru sama, jadi total tidak berubah.',
         'Bila tanggal baru tidak cocok, hubungi kami secepatnya.',
       ],
       facts: [
@@ -271,6 +276,8 @@ const RENDERERS: Record<string, Renderer> = {
         ['Paket', str(p.paket)],
         ['Tanggal semula', str(p.tanggal_lama) ? formatDateShort(str(p.tanggal_lama)) : ''],
         ['Tanggal baru', str(p.tanggal_baru) ? formatDateShort(str(p.tanggal_baru)) : ''],
+        ['Total baru', str(p.total_baru)],
+        ['Refund diajukan', str(p.refund)],
         ['Batas pelunasan', str(p.jatuh_tempo)],
       ],
       action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
