@@ -582,6 +582,14 @@ const STAFF_RESULTS: Record<string, Flash> = {
     tone: 'ok',
     text: '2FA direset. Pengguna itu keluar dari semua perangkat dan wajib mengaktifkan autentikator baru saat masuk berikutnya.',
   },
+  'peran-owner': {
+    tone: 'ok',
+    text: 'Peran diubah menjadi Owner. Izin baru berlaku pada permintaan berikutnya.',
+  },
+  'peran-admin': {
+    tone: 'ok',
+    text: 'Peran diubah menjadi Admin Operasional. Pengguna itu keluar dari semua perangkat dan masuk lagi dengan izin baru.',
+  },
   'akses-ditolak': { tone: 'ok', text: 'Permintaan akses ditolak. Pemohon tidak diberi tahu.' },
   dibatalkan: {
     tone: 'ok',
@@ -594,7 +602,8 @@ const STAFF_ERRORS: Record<string, Flash> = {
     tone: 'bad',
     text: 'Status pengguna sudah berubah. Muat ulang halaman untuk melihat keadaan terbaru.',
   },
-  diri: { tone: 'bad', text: 'Anda tidak bisa menonaktifkan akun Anda sendiri.' },
+  diri: { tone: 'bad', text: 'Anda tidak bisa mengubah akun Anda sendiri dari halaman ini.' },
+  izin: { tone: 'bad', text: 'Hanya Owner aktif yang bisa mengubah peran. Tidak ada yang diubah.' },
   owner: { tone: 'bad', text: 'Akun Owner tidak bisa diubah dari halaman ini.' },
   aksi: { tone: 'bad', text: 'Aksi tidak dikenal. Tidak ada yang diubah.' },
 };
