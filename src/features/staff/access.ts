@@ -1,4 +1,4 @@
-import { and, count, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, lt, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { writeAudit } from '../../server/audit';
 import type { getDb } from '../../server/db';
@@ -168,4 +168,41 @@ export async function rejectAccessRequest(db: Db, input: { id: string; actorId: 
       after: { status: 'rejected' },
     });
   });
+}
+
+// ------------------------------------------------------------------------------------------------
+// Pembersihan berkala (housekeeping)
+// ------------------------------------------------------------------------------------------------
+
+/** Permintaan yang tidak diputuskan selama ini dihapus (pemohon tidak diberi tahu, sama seperti ditolak). */
+export const ACCESS_PENDING_DAYS = 30;
+/** Permintaan yang sudah disetujui atau ditolak disimpan selama ini lalu dihapus (data pribadi tidak disimpan lama). */
+export const ACCESS_DECIDED_DAYS = 90;
+
+/**
+ * Menghapus permintaan akses lama: yang menunggu lebih dari `ACCESS_PENDING_DAYS` hari (juga membebaskan antrean
+ * `MAX_PENDING` yang bisa dipenuhi orang iseng) dan yang sudah diputuskan lebih dari `ACCESS_DECIDED_DAYS` hari.
+ * Log Audit keputusan Owner tetap ada (hanya berisi id, tanpa nama atau email). Idempotent dan aman paralel.
+ */
+export async function purgeOldAccessRequests(
+  db: Db,
+  now: Date = new Date(),
+): Promise<{ pending: number; decided: number }> {
+  const day = 86_400_000;
+  const pendingBefore = new Date(now.getTime() - ACCESS_PENDING_DAYS * day);
+  const decidedBefore = new Date(now.getTime() - ACCESS_DECIDED_DAYS * day);
+  const pending = await db
+    .delete(accessRequests)
+    .where(and(eq(accessRequests.status, 'pending'), lt(accessRequests.createdAt, pendingBefore)))
+    .returning({ id: accessRequests.id });
+  const decided = await db
+    .delete(accessRequests)
+    .where(
+      and(
+        ne(accessRequests.status, 'pending'),
+        lt(sql`coalesce(${accessRequests.decidedAt}, ${accessRequests.createdAt})`, decidedBefore),
+      ),
+    )
+    .returning({ id: accessRequests.id });
+  return { pending: pending.length, decided: decided.length };
 }
