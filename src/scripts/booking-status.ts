@@ -57,13 +57,6 @@ function initCopy() {
   });
 }
 
-function initPrint() {
-  document.querySelectorAll<HTMLButtonElement>('[data-print]').forEach((btn) => {
-    btn.hidden = false;
-    btn.addEventListener('click', () => window.print());
-  });
-}
-
 const MAX_BYTES = 5 * 1024 * 1024;
 const size = (n: number) =>
   n >= 1024 * 1024
@@ -119,5 +112,4 @@ function initProofForm() {
 
 initCountdown();
 initCopy();
-initPrint();
 initProofForm();

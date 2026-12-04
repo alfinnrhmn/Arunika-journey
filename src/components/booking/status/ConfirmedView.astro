@@ -1,7 +1,8 @@
 ---
 // Frame "Langkah 4: Konfirmasi (Confirmed)": kode, detail reservasi, rincian pembayaran, langkah berikutnya.
 // Berbeda tegas dari Pending Payment (lencana hijau bertuliskan Confirmed, judul besar, tanpa form unggah).
-// "Unduh ringkasan" memakai cetak browser (stylesheet @media print); PDF dari server menyusul.
+// "Unduh PDF" = ringkasan reservasi dibuat server (/pesanan/<kode>/ringkasan.pdf, features/pdf); cetak browser
+// (stylesheet @media print) tetap bisa lewat menu peramban.
 import SectionHead from './SectionHead.astro';
 import DetailRow from './DetailRow.astro';
 import TextStep from './TextStep.astro';
@@ -38,9 +39,14 @@ const overdue = view.balanceStatus === 'overdue';
     <div class="k">Kode booking</div>
     <div class="code">{view.code}</div>
   </div>
-  <button class="bs-btn bs-print" data-tone="secondary" type="button" data-print hidden>
-    <span>Simpan atau cetak</span>
-  </button>
+  <a
+    class="bs-btn bs-print"
+    data-tone="secondary"
+    href={`/pesanan/${view.code}/ringkasan.pdf`}
+    download
+  >
+    <span>Unduh PDF</span>
+  </a>
 </div>
 
 <div>

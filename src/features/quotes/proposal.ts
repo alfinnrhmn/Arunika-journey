@@ -498,6 +498,29 @@ export async function findProposalByAccess(
 }
 
 /**
+ * Proposal terkini yang sudah pernah dikirim untuk sebuah permintaan (menurut id), untuk staf (izin dicek pemanggil)
+ * dan PDF. Draf tidak ikut: yang dicetak adalah apa yang dilihat pelanggan.
+ */
+export async function latestSentProposalView(
+  db: Executor,
+  requestId: string,
+): Promise<ProposalView | null> {
+  const [row] = await db
+    .select({ request: quoteRequests, proposal: proposals })
+    .from(proposals)
+    .innerJoin(quoteRequests, eq(quoteRequests.id, proposals.quoteRequestId))
+    .where(and(eq(quoteRequests.id, requestId), inArray(proposals.status, VISIBLE)))
+    .orderBy(desc(proposals.version))
+    .limit(1);
+  if (!row) return null;
+  return toView(
+    row.request,
+    row.proposal,
+    frozenDpPercent(row.proposal.content) ?? (await currentDpPercent(db)),
+  );
+}
+
+/**
  * Menerbitkan token akses baru untuk proposal terkini sebuah permintaan (dipanggil Cek Status SETELAH kode dan
  * email terverifikasi) dan mencabut token lama. Null bila belum ada proposal yang pernah dikirim.
  */

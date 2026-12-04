@@ -174,6 +174,10 @@ const CANCEL_RESULTS: Record<string, Flash> = {
 };
 const CANCEL_ERRORS: Record<string, Flash> = {
   'tidak-ditemukan': { tone: 'bad', text: 'Reservasi tidak ditemukan.' },
+  pdf: {
+    tone: 'bad',
+    text: 'Ringkasan PDF hanya tersedia untuk reservasi Confirmed atau Selesai.',
+  },
   status: {
     tone: 'bad',
     text: 'Status reservasi sudah berubah, jadi aksi tidak dijalankan. Halaman ini menampilkan keadaan terbaru.',

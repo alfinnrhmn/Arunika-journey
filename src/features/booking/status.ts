@@ -211,6 +211,11 @@ export async function findBookingByAccess(db: Executor, code: string, token: str
   return row ? viewOf(db, row.id) : null;
 }
 
+/** Tampilan booking menurut id, untuk staf (izin dicek pemanggil) dan dokumen PDF. */
+export function bookingViewById(db: Executor, id: string) {
+  return viewOf(db, id);
+}
+
 /**
  * Cek Status (BK-14): kode booking DAN (email ATAU empat digit akhir WhatsApp). Tidak membedakan "kode tidak
  * ada" dari "verifikasi salah" (selalu null) agar kode tidak bisa ditebak. Pembatasan laju per IP dipasang di rute.

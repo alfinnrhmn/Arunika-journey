@@ -9,7 +9,7 @@ import TextStep from '../../booking/status/TextStep.astro';
 import ContactBlock from './ContactBlock.astro';
 import { formatDateShort, formatRupiah } from '../../../lib/format';
 import type { ProposalView } from '../../../content/private-proposal';
-import { dateText, durationText, peopleText, rangeText } from './lib';
+import { dateText, durationText, peopleText, proposalPdfHref, rangeText } from './lib';
 
 interface Props {
   view: ProposalView;
@@ -69,6 +69,7 @@ const destination = request.destination ?? 'Tujuan sesuai permintaan';
       <ContactBlock
         lead="Untuk meminta proposal baru, sampaikan ke tim kami. Anda tidak perlu mengisi formulir ulang."
         waLabel="Minta proposal baru"
+        pdf={proposalPdfHref(view)}
       />
     </div>
     <p class="pp-shield" data-card="paper">

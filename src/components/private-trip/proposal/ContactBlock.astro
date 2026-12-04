@@ -1,8 +1,7 @@
 ---
 import { BUSINESS } from '../../../content/business';
-// Blok tindakan yang BISA jalan tanpa backend: tautan WhatsApp (nomor dari profil usaha) dan cetak
-// browser. Setujui, Minta revisi, dan Unduh PDF sengaja tidak ada: TITIK SAMBUNG BE ada di
-// src/content/private-proposal.ts (endpoint persetujuan, pengiriman revisi, PDF server).
+// Blok kontak di halaman proposal: tautan WhatsApp (nomor dari profil usaha) dan unduh PDF proposal (dibuat server,
+// /private-trip/proposal/<kode>/proposal.pdf). Setujui dan Minta revisi ada di ReviewView.
 import HFArrowButton from '../../hf/HFArrowButton.astro';
 import { whatsappHref } from '../../trips/detail/words';
 
@@ -10,12 +9,12 @@ interface Props {
   /** Teks pengantar di atas tombol. */
   lead?: string;
   waLabel?: string;
-  /** Tampilkan tombol cetak (disembunyikan sampai JavaScript aktif). */
-  print?: boolean;
+  /** Alamat unduh PDF proposal; kosong = tanpa tombol (mis. data contoh). */
+  pdf?: string | null;
   /** Warna tombol WhatsApp. */
   tone?: 'dark' | 'outline';
 }
-const { lead, waLabel = 'Hubungi lewat WhatsApp', print = true, tone = 'dark' } = Astro.props;
+const { lead, waLabel = 'Hubungi lewat WhatsApp', pdf = null, tone = 'dark' } = Astro.props;
 ---
 
 <div class="pp-contact">
@@ -27,9 +26,9 @@ const { lead, waLabel = 'Hubungi lewat WhatsApp', print = true, tone = 'dark' } 
       Hubungi kami lewat WhatsApp <b>{BUSINESS.whatsapp.display}</b>.
     </p>
   )}
-  {print && (
-    <button class="pp-btn pp-print" data-tone="secondary" type="button" data-print hidden>
-      <span>Simpan atau cetak</span>
-    </button>
+  {pdf && (
+    <a class="pp-btn pp-print" data-tone="secondary" href={pdf} download>
+      <span>Unduh PDF</span>
+    </a>
   )}
 </div>
