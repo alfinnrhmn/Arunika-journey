@@ -40,6 +40,7 @@ import {
 import { addDaysIso } from '../../../features/quotes/proposal-schemas';
 import { refundsOfBooking } from '../../../features/refunds';
 import { LEGAL_DOCS, LEGAL_TYPES, versionLabel } from '../../../features/legal';
+import { summaryAvailable } from '../../../features/pdf/booking-summary';
 import { formatDuration, formatRupiah, todayInJakarta } from '../../../lib/format';
 import { guard } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
@@ -146,6 +147,13 @@ if (detail && b) {
           {b.contactName} · {b.seatCount} peserta · {tripTitle}
           {schedule && ` · ${dateWithDay(schedule.departureDate)}`}
         </p>
+        {summaryAvailable(b.status) && (
+          <p class="r-sub">
+            <a href={`${selfPath}/ringkasan.pdf`} download>
+              Unduh ringkasan reservasi (PDF)
+            </a>
+          </p>
+        )}
       </div>
 
       {flash && (

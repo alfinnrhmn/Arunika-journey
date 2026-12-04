@@ -215,3 +215,7 @@ export function lookupTrack(view: RequestLookupView): TrackItem[] {
       return [received];
   }
 }
+
+/** Alamat unduh PDF proposal (dibuat server); null untuk data contoh yang tidak punya rute PDF. */
+export const proposalPdfHref = (view: ProposalView): string | null =>
+  view.sample ? null : `/private-trip/proposal/${view.request.code}/proposal.pdf`;

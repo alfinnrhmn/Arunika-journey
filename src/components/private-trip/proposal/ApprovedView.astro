@@ -9,7 +9,7 @@ import TextStep from '../../booking/status/TextStep.astro';
 import ContactBlock from './ContactBlock.astro';
 import { formatDateShort, formatRupiah } from '../../../lib/format';
 import type { ProposalView } from '../../../content/private-proposal';
-import { dateTimeText, durationText, peopleText } from './lib';
+import { dateTimeText, durationText, peopleText, proposalPdfHref } from './lib';
 import { PRIVATE_DP_DEADLINE_HOURS } from '../../../features/booking/private-policy';
 
 interface Props {
@@ -126,7 +126,7 @@ const dates =
 
   <div class="pp-after">
     <HFArrowButton tone="dark" label="Cek status" href="/cek-status?tab=private" />
-    <ContactBlock tone="outline" waLabel="Hubungi lewat WhatsApp" />
+    <ContactBlock tone="outline" waLabel="Hubungi lewat WhatsApp" pdf={proposalPdfHref(view)} />
     <span class="pp-fine-inline">
       Pembatalan dan refund mengikuti{' '}
       <a href="/legal/pembatalan-refund">Kebijakan Batal dan Refund</a>
