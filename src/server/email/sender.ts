@@ -27,6 +27,14 @@ export interface SendReport {
   failed: number;
 }
 
+/** Header berhenti berlangganan (RFC 2369) dan satu klik (RFC 8058) yang diminta Gmail/Yahoo untuk email massal. */
+export function unsubscribeHeaders(url: string): Record<string, string> {
+  return {
+    'List-Unsubscribe': `<${url}>`,
+    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+  };
+}
+
 export async function processOutbox(
   db: Db,
   opts: {
@@ -77,6 +85,9 @@ export async function processOutbox(
           subject: rendered.subject,
           text: rendered.text,
           html: rendered.html,
+          ...(rendered.unsubscribeUrl
+            ? { headers: unsubscribeHeaders(rendered.unsubscribeUrl) }
+            : {}),
         });
       } catch (e) {
         const attempts = row.attempts + 1;

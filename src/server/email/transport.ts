@@ -17,6 +17,8 @@ export interface OutgoingEmail {
   subject: string;
   text: string;
   html: string;
+  /** Header tambahan (mis. List-Unsubscribe); hanya nilai ASCII tanpa baris baru. */
+  headers?: Record<string, string>;
 }
 
 export interface EmailTransport {
@@ -50,6 +52,7 @@ export function resendTransport(apiKey: string, fetchImpl: typeof fetch = fetch)
             subject: email.subject,
             text: email.text,
             html: email.html,
+            ...(email.headers ? { headers: email.headers } : {}),
           }),
           signal: AbortSignal.timeout(15_000),
         });
