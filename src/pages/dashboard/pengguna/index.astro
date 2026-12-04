@@ -26,6 +26,7 @@ import {
   type StaffStatus,
 } from '../../../features/staff/admin';
 import {
+  ACCESS_PENDING_DAYS,
   approveAccessRequest,
   listAccessRequests,
   rejectAccessRequest,
@@ -312,6 +313,7 @@ const when = (d: Date | null) => (d ? stamp(d, true) : 'Belum masuk');
       <p class="d-note">
         Permintaan ini datang dari formulir publik di layar Masuk dan tidak memberi akses apa pun.
         Setujui hanya bila Anda mengenal orangnya. Menyetujui membuat undangan Admin Operasional.
+        Permintaan yang tidak diputuskan dalam {ACCESS_PENDING_DAYS} hari dihapus otomatis.
       </p>
     </section>
   )}

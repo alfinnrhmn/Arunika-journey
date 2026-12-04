@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { closeDb, getDb } from '../../src/server/db';
 import { uuidv7 } from '../../src/server/db/id';
 import {
@@ -19,6 +19,7 @@ import {
   countPendingAccessRequests,
   listAccessRequests,
   parseAccessForm,
+  purgeOldAccessRequests,
   rejectAccessRequest,
   submitAccessRequest,
 } from '../../src/features/staff/access';
@@ -421,5 +422,52 @@ describe('permintaan akses dari layar Masuk', () => {
     expect(
       code(await fail(approveAccessRequest(db(), { id: 'bukan-uuid', actorId: owner.id }))),
     ).toBe('not_found');
+  });
+});
+
+describe('pembersihan permintaan akses lama', () => {
+  it('menghapus yang menunggu > 30 hari dan yang diputuskan > 90 hari; sisanya tetap', async () => {
+    const day = 86_400_000;
+    const now = new Date();
+    const ago = (d: number) => new Date(now.getTime() - d * day);
+    const mk = (
+      status: 'pending' | 'approved' | 'rejected',
+      created: Date,
+      decided: Date | null,
+    ) => ({
+      id: uuidv7(),
+      name: 'Pemohon Lama',
+      email: `old-${uid()}@uji.example`,
+      status,
+      createdAt: created,
+      decidedAt: decided,
+    });
+    const rows = {
+      pendingOld: mk('pending', ago(31), null),
+      pendingNew: mk('pending', ago(29), null),
+      rejectedOld: mk('rejected', ago(120), ago(91)),
+      approvedRecent: mk('approved', ago(120), ago(89)),
+      rejectedNoDate: mk('rejected', ago(91), null),
+    };
+    await db().insert(accessRequests).values(Object.values(rows));
+
+    const out = await purgeOldAccessRequests(db(), now);
+    expect(out.pending).toBeGreaterThanOrEqual(1);
+    expect(out.decided).toBeGreaterThanOrEqual(2);
+    const left = new Set(
+      (await db().select({ id: accessRequests.id }).from(accessRequests)).map((r) => r.id),
+    );
+    expect(left.has(rows.pendingOld.id)).toBe(false);
+    expect(left.has(rows.rejectedOld.id)).toBe(false);
+    expect(left.has(rows.rejectedNoDate.id)).toBe(false);
+    expect(left.has(rows.pendingNew.id)).toBe(true);
+    expect(left.has(rows.approvedRecent.id)).toBe(true);
+
+    // Idempotent.
+    const again = await purgeOldAccessRequests(db(), now);
+    expect(again).toEqual({ pending: 0, decided: 0 });
+    await db()
+      .delete(accessRequests)
+      .where(inArray(accessRequests.id, [rows.pendingNew.id, rows.approvedRecent.id]));
   });
 });
