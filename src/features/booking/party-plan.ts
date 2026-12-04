@@ -2,7 +2,7 @@ import { dpFor, type PriceLine } from '../pricing/pricing';
 
 /**
  * Rencana ubah jumlah peserta (murni, tanpa I/O): dipakai pratinjau di dashboard dan transaksi yang menyimpannya, jadi
- * angkanya selalu sama. Semua rupiah bilangan bulat. Aturan bisnis (asumsi, belum diputuskan klien):
+ * angkanya selalu sama. Semua rupiah bilangan bulat. Aturan bisnis (bawaan umum, ditetapkan pemilik 2026-12-04):
  *  - Harga per orang BEKU: baris "Dewasa"/"Anak" yang tersimpan di booking dipakai lagi. Anak yang ditambahkan pada
  *    booking tanpa baris anak memakai harga anak paket saat ini (`childUnitNow`).
  *  - Baris lain (mis. biaya pembatalan dari perubahan sebelumnya) dibawa apa adanya.

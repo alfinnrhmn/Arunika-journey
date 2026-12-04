@@ -377,7 +377,7 @@ const track = [
           <div class="bd">
             DP {formatRupiah(dp.amount)} dibayar saat booking, sisa {formatRupiah(dp.balance)}{' '}
             dilunasi sebelum berangkat. Metode pembayaran dan batas pelunasan:{' '}
-            {content.settlementNote || '[dikonfirmasi klien]'}.
+            {content.settlementNote || 'transfer bank, paling lambat 7 hari sebelum tanggal mulai'}.
           </div>
         </details>
         <details>
@@ -387,7 +387,9 @@ const track = [
             <a href="/legal/pembatalan-refund" target="_blank" rel="noopener">
               Kebijakan Batal dan Refund
             </a>
-            {' yang berlaku saat Anda menyetujui proposal ini. Angka refund: [ditentukan klien]'}
+            {
+              ' yang berlaku saat Anda menyetujui proposal ini, dihitung dari tanggal mulai perjalanan.'
+            }
           </div>
         </details>
         <details>

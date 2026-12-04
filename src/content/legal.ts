@@ -220,7 +220,7 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '3.2',
-            text: 'Setelah data diisi dan DP dimulai, kursi dikunci sementara. Batas waktu pembayaran DP: [ditentukan klien]. Bila terlewati, booking menjadi Expired dan Kuota dilepas kembali.',
+            text: 'Setelah data diisi dan DP dimulai, kursi dikunci sementara. Batas waktu pembayaran DP tertera di halaman booking, umumnya 2 jam sejak pembayaran dimulai. Bila terlewati, booking menjadi Expired dan Kuota dilepas kembali.',
           },
           {
             type: 'clause',
@@ -261,7 +261,7 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '4.2',
-            text: 'DP dibayar untuk mengunci kursi. Contoh: pada total Rp 2.500.000 untuk 2 dewasa, DP 30% adalah Rp 750.000. Besaran DP final: [ditentukan klien]. Sisa dilunasi sebelum keberangkatan, dengan batas pelunasan [ditentukan klien].',
+            text: 'DP dibayar untuk mengunci kursi. Contoh: pada total Rp 2.500.000 untuk 2 dewasa, DP 30% adalah Rp 750.000. Besaran DP tertera di ringkasan pesanan sebelum membayar. Sisa dilunasi paling lambat 7 hari sebelum tanggal berangkat (H-7), atau sesuai batas yang tertera di halaman booking. Bila pelunasan belum diterima 2 hari setelah batas itu, booking dibatalkan dan pengembalian dana mengikuti [Kebijakan Pembatalan dan Refund](/legal/pembatalan-refund) Pasal 2. Pemesan yang memerlukan waktu tambahan dapat menghubungi Kami sebelum batas berakhir.',
           },
           {
             type: 'clause',
@@ -779,9 +779,9 @@ export const legalDocuments: LegalDocument[] = [
       heading: 'Lima hal yang *perlu Anda tahu*',
       items: [
         'Aturan batal dan refund terlihat sebelum Anda membayar, dan dihitung dari tanggal pengajuan diterima.',
-        'Bila Anda yang membatalkan, dana kembali mengikuti tabel tingkatan H-… sebelum berangkat. Persentasenya [ditentukan klien].',
+        'Bila Anda yang membatalkan, dana kembali mengikuti tabel tingkatan: 100% bila H-30 atau lebih awal, 50% pada H-29 sampai H-14, 25% pada H-13 sampai H-7, dan tidak ada pengembalian sejak H-6.',
         'Bila kami yang membatalkan jadwal, Anda memilih pindah jadwal atau refund penuh.',
-        'Pindah jadwal dimungkinkan selama kuota tersedia dan sebelum batas waktu yang berlaku.',
+        'Pindah jadwal tanpa biaya selama kuota tersedia; harga mengikuti jadwal baru dan selisihnya diperhitungkan.',
         'Private Trip mengikuti kesepakatan yang tertulis di proposal yang Anda setujui.',
       ],
       note: 'Ringkasan ini hanya alat bantu baca. Yang mengikat adalah teks lengkap pasal di bawah.',
@@ -810,7 +810,7 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '1.4',
-            text: '**Cakupan.** Pasal 2 sampai 6 berlaku untuk Open Trip. Private Trip mengikuti Pasal 7. Persentase dan batas waktu pada dokumen ini: [ditentukan klien].',
+            text: '**Cakupan.** Pasal 2 sampai 6 berlaku untuk Open Trip. Private Trip mengikuti Pasal 7. Persentase yang berlaku untuk booking Anda adalah yang tercatat saat booking dibuat dan ditampilkan sebelum Anda membayar.',
           },
           {
             type: 'clause',
@@ -826,7 +826,7 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '2.1',
-            text: 'Bila Pemesan membatalkan Open Trip, dana yang dikembalikan mengikuti tabel berikut. Persentase pada setiap baris: **[ditentukan klien]**.',
+            text: 'Bila Pemesan membatalkan Open Trip, dana yang dikembalikan dihitung dari jumlah yang sudah dibayar menurut tabel berikut.',
           },
           {
             type: 'table',
@@ -834,23 +834,19 @@ export const legalDocuments: LegalDocument[] = [
             numeric: [1],
             rows: [
               [
-                'H-[x] atau lebih awal\nsebelum tanggal berangkat',
-                '[ditentukan klien]',
-                'Biaya administrasi dan potongan biaya pihak ketiga, bila ada: [ditentukan klien].',
+                'H-30 atau lebih awal\nsebelum tanggal berangkat',
+                '100%',
+                'Tanpa biaya administrasi. Potongan biaya pihak ketiga hanya sesuai ayat 1.5.',
               ],
               [
-                'H-[x] sampai H-[x]',
-                '[ditentukan klien]',
-                'Kredit untuk jadwal lain pada trip yang sama dapat ditawarkan: [ditentukan klien].',
+                'H-29 sampai H-14',
+                '50%',
+                'Sebagai ganti pembatalan, Pemesan dapat memilih pindah jadwal tanpa biaya (Pasal 4).',
               ],
+              ['H-13 sampai H-7', '25%', 'Peserta dapat diganti dengan nama lain sesuai ayat 2.2.'],
               [
-                'Kurang dari H-[x]',
-                '[ditentukan klien]',
-                'Peserta dapat diganti dengan nama lain sesuai ayat 2.2.',
-              ],
-              [
-                'Hari keberangkatan atau setelahnya',
-                '[ditentukan klien]',
+                'H-6 sampai hari keberangkatan atau setelahnya',
+                '0%',
                 'Termasuk peserta yang tidak hadir, lihat Pasal 5.',
               ],
             ],
@@ -858,12 +854,17 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '2.2',
-            text: '**Ganti nama peserta.** Peserta dapat digantikan orang lain tanpa dianggap pembatalan, paling lambat [ditentukan klien] sebelum berangkat. Data peserta pengganti wajib kami terima lengkap.',
+            text: '**Ganti nama peserta.** Peserta dapat digantikan orang lain tanpa dianggap pembatalan dan tanpa biaya, paling lambat H-3 sebelum berangkat. Data peserta pengganti wajib kami terima lengkap.',
           },
           {
             type: 'clause',
             no: '2.3',
-            text: '**Pembatalan sebagian.** Bila hanya sebagian Peserta dalam satu booking yang batal, tabel di atas dihitung per Peserta yang dibatalkan. Peserta lainnya tetap berangkat.',
+            text: '**Pembatalan sebagian.** Bila hanya sebagian Peserta dalam satu booking yang batal, tabel di atas dihitung atas kelebihan pembayaran terhadap total baru. Bagian yang tidak dikembalikan dicatat sebagai biaya pembatalan Peserta di rincian booking. Peserta lainnya tetap berangkat dengan harga per orang yang sama.',
+          },
+          {
+            type: 'clause',
+            no: '2.4',
+            text: '**Penambahan Peserta.** Peserta dapat ditambahkan selama kuota jadwal tersedia, dengan harga per orang yang sama seperti saat memesan. Tambahan biayanya masuk ke sisa pelunasan.',
           },
         ],
       },
@@ -892,7 +893,7 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '3.2',
-            text: 'Kami memberi tahu Pemesan lewat email dan WhatsApp secepatnya. Batas waktu memilih: [ditentukan klien]. Bila belum ada pilihan, kami menghubungi Pemesan kembali sebelum mengambil tindakan apa pun atas pembayaran.',
+            text: 'Kami memberi tahu Pemesan lewat email dan WhatsApp secepatnya. Refund penuh langsung kami ajukan; Pemesan yang ingin pindah jadwal dapat memberi tahu Kami dalam 7 hari sejak pemberitahuan, sebelum refund ditransfer.',
           },
         ],
       },
@@ -903,7 +904,7 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '4.1',
-            text: 'Pemesan dapat meminta pindah ke tanggal lain pada trip yang sama selama kuota jadwal tujuan tersedia dan pengajuan diterima sebelum H-[x].',
+            text: 'Pemesan dapat meminta pindah ke tanggal lain pada trip yang sama selama Pemesan belum berangkat, jadwal tujuan masih menerima pemesanan, dan kuotanya tersedia. Pindah jadwal tidak dikenai biaya dan tidak dibatasi jumlahnya.',
           },
           {
             type: 'clause',
@@ -913,7 +914,7 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '4.3',
-            text: 'Bila harga jadwal baru lebih tinggi, Pemesan membayar selisihnya. Bila lebih rendah, perlakuan selisihnya: [ditentukan klien]. Biaya pindah jadwal dan batas jumlah pindah: [ditentukan klien].',
+            text: 'Harga mengikuti jadwal baru. Bila lebih tinggi, selisihnya ditambahkan ke sisa pelunasan dengan batas pelunasan dari tanggal berangkat yang baru. Bila lebih rendah, total dikurangi; pembayaran yang melebihi total baru dikembalikan penuh tanpa potongan, mengikuti waktu proses Pasal 9. DP yang sudah dibayar tidak berubah.',
           },
         ],
       },
@@ -924,7 +925,7 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'clause',
             no: '5.1',
-            text: 'Peserta dianggap tidak hadir bila tidak berada di titik kumpul pada jam yang ditentukan dan tidak dapat dihubungi dalam [ditentukan klien] menit.',
+            text: 'Peserta dianggap tidak hadir bila tidak berada di titik kumpul pada jam yang ditentukan dan tidak dapat dihubungi dalam 30 menit.',
           },
           {
             type: 'clause',
@@ -1022,13 +1023,16 @@ export const legalDocuments: LegalDocument[] = [
             items: [
               {
                 k: 'Waktu proses',
-                v: '[ditentukan klien] hari kerja sejak rincian disetujui Pemesan.',
+                v: 'Paling lambat 7 hari kerja sejak refund disetujui.',
               },
               {
                 k: 'Metode',
                 v: 'Transfer ke rekening atas nama Pemesan. Metode lain: [diisi klien].',
               },
-              { k: 'Biaya transfer', v: '[ditentukan klien]' },
+              {
+                k: 'Biaya transfer',
+                v: 'Ditanggung Arunika Journey; Pemesan menerima sebesar jumlah refund.',
+              },
               { k: 'Mata uang', v: 'Rupiah, sebesar jumlah pada rincian tertulis.' },
               {
                 k: 'Bukti',
@@ -1151,7 +1155,7 @@ export const legalDocuments: LegalDocument[] = [
               },
               {
                 title: 'Kebijakan batal di muka',
-                text: 'Ketentuan pembatalan dan refund tertulis sebelum DP dibayar. Persentase refund: [diisi klien].',
+                text: 'Ketentuan pembatalan dan refund tertulis sebelum DP dibayar: 100% bila batal H-30 atau lebih awal, lalu bertahap sampai 0% sejak H-6.',
               },
               {
                 title: 'Informasi keselamatan',
@@ -1180,21 +1184,16 @@ export const legalDocuments: LegalDocument[] = [
           {
             type: 'details',
             items: [
-              {
-                k: 'Lebih dari [batas waktu dari klien] sebelum berangkat',
-                v: 'Refund [diisi klien]',
-              },
-              {
-                k: 'Antara [batas waktu dari klien] dan [batas waktu dari klien]',
-                v: 'Refund [diisi klien]',
-              },
-              { k: 'Kurang dari [batas waktu dari klien]', v: 'Refund [diisi klien]' },
+              { k: 'H-30 atau lebih awal sebelum berangkat', v: 'Refund 100%' },
+              { k: 'H-29 sampai H-14', v: 'Refund 50%' },
+              { k: 'H-13 sampai H-7', v: 'Refund 25%' },
+              { k: 'H-6 atau kurang', v: 'Tanpa refund' },
             ],
           },
           {
             type: 'subheading',
             heading: 'Jika Arunika membatalkan atau mengubah jadwal',
-            text: 'Pilihan yang tersedia untuk Anda (misalnya pindah jadwal atau refund) beserta tenggatnya: [diisi klien]. Kami memberi tahu lewat email atau WhatsApp [dikonfirmasi klien].',
+            text: 'Anda mendapat refund penuh, atau dapat memilih pindah ke jadwal lain tanpa biaya dalam 7 hari sejak pemberitahuan. Kami memberi tahu lewat email.',
           },
           {
             type: 'callout',

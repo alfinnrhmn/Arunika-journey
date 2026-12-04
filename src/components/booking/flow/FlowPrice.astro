@@ -39,7 +39,10 @@ const { price, heading = 'Rincian harga', live = false } = Astro.props;
           <span>DP ({price.dpPercent}%)</span>
           <strong>{formatRupiah(price.dp)}</strong>
         </div>
-        <p>Sisa {formatRupiah(price.balance)} dilunasi sesuai jadwal pelunasan [diisi klien].</p>
+        <p>
+          Sisa {formatRupiah(price.balance)} dilunasi sebelum berangkat; batas pelunasan tertera di
+          halaman booking setelah DP diverifikasi.
+        </p>
       </div>
     </>
   ) : (
