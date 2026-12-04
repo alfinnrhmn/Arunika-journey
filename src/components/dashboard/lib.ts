@@ -346,7 +346,10 @@ export function eventLabel(action: string): string {
 export function safeBack(
   value: string | null | undefined,
   base:
-    '/dashboard/reservasi' | '/dashboard/request' | '/dashboard/jadwal' = '/dashboard/reservasi',
+    | '/dashboard/reservasi'
+    | '/dashboard/request'
+    | '/dashboard/jadwal'
+    | '/dashboard/kotak-masuk' = '/dashboard/reservasi',
 ): string {
   if (!value) return base;
   if (value.includes('..') || value.includes('//') || value.includes('\\')) return base;
@@ -419,6 +422,29 @@ const REQUEST_ERRORS: Record<string, Flash> = {
 export function requestFlash(result: string | null, error: string | null): Flash | null {
   if (error && Object.hasOwn(REQUEST_ERRORS, error)) return REQUEST_ERRORS[error]!;
   if (result && Object.hasOwn(REQUEST_RESULTS, result)) return REQUEST_RESULTS[result]!;
+  return null;
+}
+
+// ---- Kotak Masuk (pesan Kontak) ----
+
+const INBOX_RESULTS: Record<string, Flash> = {
+  dibalas: { tone: 'ok', text: 'Pesan ditandai sudah dibalas.' },
+  dibuka: { tone: 'ok', text: 'Pesan ditandai belum dibalas dan kembali ke antrean.' },
+  dihapus: { tone: 'ok', text: 'Pesan dihapus.' },
+};
+const INBOX_ERRORS: Record<string, Flash> = {
+  'tidak-ditemukan': { tone: 'bad', text: 'Pesan tidak ditemukan. Mungkin sudah dihapus.' },
+  status: {
+    tone: 'bad',
+    text: 'Status pesan sudah diubah staf lain. Halaman ini menampilkan keadaan terbaru.',
+  },
+  izin: { tone: 'bad', text: 'Hanya Owner yang dapat menghapus pesan.' },
+  aksi: { tone: 'bad', text: 'Aksi tidak dikenal. Tidak ada yang diubah.' },
+};
+/** Kilas balik Kotak Masuk: kunci tetap dari endpoint aksi dipetakan ke teks. */
+export function inboxFlash(result: string | null, error: string | null): Flash | null {
+  if (error && Object.hasOwn(INBOX_ERRORS, error)) return INBOX_ERRORS[error]!;
+  if (result && Object.hasOwn(INBOX_RESULTS, result)) return INBOX_RESULTS[result]!;
   return null;
 }
 

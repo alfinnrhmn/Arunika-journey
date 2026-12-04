@@ -1,3 +1,4 @@
+import { BUSINESS } from '../../content/business';
 import { formatDateShort } from '../../lib/format';
 
 /**
@@ -127,6 +128,17 @@ const RENDERERS: Record<string, Renderer> = {
         label: 'Cek status permintaan',
         url: siteLink(site, `/cek-status?tab=private&kode=${encodeURIComponent(str(p.code))}`),
       },
+    }),
+
+  contact_received: (p, site) =>
+    compose('Pesan Anda sudah kami terima', {
+      greeting: hello(p.name),
+      paragraphs: [
+        `Terima kasih telah menghubungi Arunika Journey. Pesan Anda sudah masuk ke tim kami dan akan dibalas dalam ${BUSINESS.responseTime} (${BUSINESS.serviceHours}).`,
+        `Untuk hal yang mendesak, hubungi kami lewat WhatsApp ${BUSINESS.whatsapp.display}. Abaikan email ini bila Anda tidak merasa mengirim pesan.`,
+      ],
+      facts: [['Topik', str(p.topic)]],
+      action: { label: 'Kunjungi Arunika Journey', url: siteLink(site, '/') },
     }),
 
   proposal_sent: (p, site) =>

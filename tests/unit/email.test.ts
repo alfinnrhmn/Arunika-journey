@@ -17,6 +17,7 @@ const SITE = 'https://arunika.example';
 describe('renderEmail', () => {
   const samples: Record<string, Record<string, unknown>> = {
     quote_request_received: { code: 'RQ-2611-0001', name: 'Sinta' },
+    contact_received: { name: 'Sinta', topic: 'Open Trip' },
     proposal_sent: {
       code: 'RQ-2611-0001',
       name: 'Sinta',

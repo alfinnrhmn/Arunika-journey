@@ -1,0 +1,212 @@
+---
+// Kotak Masuk: pesan dari formulir Kontak. Tab status (belum dibalas, sudah dibalas, semua), pencarian, paginasi,
+// semuanya lewat GET sehingga bekerja tanpa JavaScript. Izin `pesan.kelola` dicek di server.
+import '../../../styles/pages/dashboard-reservasi.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Badge from '../../../components/dashboard/Badge.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import { ago, inboxFlash } from '../../../components/dashboard/lib';
+import {
+  INBOX_TABS,
+  INBOX_TAB_LABEL,
+  listMessages,
+  MESSAGE_STATUS_LABEL,
+  parseInboxTab,
+} from '../../../features/contact';
+import { guard } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'pesan.kelola');
+if ('response' in g) return g.response;
+
+const params = Astro.url.searchParams;
+const tab = parseInboxTab(params.get('tab'));
+const q = (params.get('q') ?? '').trim().slice(0, 80);
+const pageRaw = Number.parseInt(params.get('hal') ?? '', 10);
+const flash = inboxFlash(params.get('hasil'), params.get('galat'));
+
+const { items, total, page, pageSize, counts } = await listMessages(getDb(), {
+  tab,
+  q,
+  page: Number.isFinite(pageRaw) ? pageRaw : 1,
+});
+const lastPage = Math.max(1, Math.ceil(total / pageSize));
+const now = new Date();
+
+function listUrl(over: { tab?: string; hal?: number } = {}) {
+  const p = new URLSearchParams();
+  const t = over.tab ?? tab;
+  if (t !== 'baru') p.set('tab', t);
+  if (q) p.set('q', q);
+  if (over.hal && over.hal > 1) p.set('hal', String(over.hal));
+  const s = p.toString();
+  return `/dashboard/kotak-masuk${s ? `?${s}` : ''}`;
+}
+const here = listUrl({ hal: page });
+const href = (id: string) => `/dashboard/kotak-masuk/${id}?balik=${encodeURIComponent(here)}`;
+const anyFilter = !!q || tab !== 'baru';
+const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
+const to = Math.min(page * pageSize, total);
+---
+
+<Dashboard title="Kotak Masuk" crumb={['Kotak Masuk']} active="kotak-masuk">
+  <div class="d-ph">
+    <div>
+      <h1>Kotak Masuk</h1>
+      <p>
+        {counts.semua} pesan dari formulir Kontak · {counts.baru} belum dibalas
+      </p>
+    </div>
+  </div>
+
+  {flash && (
+    <div class="d-flash" data-tone={flash.tone} role="status">
+      <Icon name={flash.tone === 'bad' ? 'alert' : 'check'} size={16} />
+      <span>{flash.text}</span>
+    </div>
+  )}
+
+  <form class="r-filters" method="get" action="/dashboard/kotak-masuk">
+    {tab !== 'baru' && <input type="hidden" name="tab" value={tab} />}
+    <nav class="d-chips" aria-label="Status pesan">
+      {INBOX_TABS.map((t) => (
+        <a class="d-ch" href={listUrl({ tab: t })} aria-current={t === tab ? 'page' : undefined}>
+          <span>{INBOX_TAB_LABEL[t]}</span>
+          <i>{counts[t]}</i>
+        </a>
+      ))}
+    </nav>
+    <div class="fl">
+      <div class="r-search">
+        <Icon name="search" size={16} />
+        <label class="d-sr" for="cari">
+          Cari pesan
+        </label>
+        <input
+          class="r-in"
+          id="cari"
+          name="q"
+          type="search"
+          placeholder="Cari nama, email, kode, atau isi"
+          maxlength="80"
+          value={q}
+        />
+      </div>
+      <button class="d-bt" type="submit">
+        Terapkan
+      </button>
+      {anyFilter && (
+        <a class="d-bt" data-tone="ghost" href="/dashboard/kotak-masuk">
+          Hapus filter
+        </a>
+      )}
+    </div>
+  </form>
+
+  <section class="d-pn" aria-labelledby="judul-daftar">
+    <header>
+      <h2 id="judul-daftar">{INBOX_TAB_LABEL[tab]}</h2>
+      <span class="d-help">{tab === 'baru' ? 'Urut: paling lama menunggu' : 'Urut: terbaru'}</span>
+    </header>
+    {items.length === 0 ? (
+      <div class="d-empty">
+        <b>
+          {q
+            ? 'Tidak ada pesan yang cocok'
+            : tab === 'baru'
+              ? 'Semua pesan sudah dibalas'
+              : 'Belum ada pesan'}
+        </b>
+        {q ? (
+          <>
+            Coba kata kunci lain.{' '}
+            <a class="ac" href="/dashboard/kotak-masuk">
+              Hapus filter
+            </a>
+          </>
+        ) : (
+          'Pesan dari formulir di halaman Kontak akan muncul di sini.'
+        )}
+      </div>
+    ) : (
+      <>
+        <table class="d-tbl r-tbl">
+          <caption class="d-sr">Daftar pesan dari formulir Kontak</caption>
+          <colgroup>
+            <col style="width:230px" />
+            <col />
+            <col style="width:170px" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Pengirim</th>
+              <th scope="col">Pesan</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((m) => (
+              <tr>
+                <th scope="row">
+                  <a class="rowlink" href={href(m.id)}>
+                    {m.name}
+                  </a>
+                  <span class="who">{m.email}</span>
+                </th>
+                <td>
+                  {m.topic}
+                  {m.bookingCode && ` · ${m.bookingCode}`}
+                  <span class="sub">
+                    {m.excerpt}
+                    {m.excerpt.length >= 140 && '…'}
+                  </span>
+                </td>
+                <td>
+                  <Badge
+                    tone={m.status === 'new' ? 'warn' : 'ok'}
+                    label={MESSAGE_STATUS_LABEL[m.status]}
+                  />
+                  <span class="sub">{ago(m.createdAt, now)}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div class="r-pager">
+          <span>
+            Menampilkan {from}-{to} dari {total}
+          </span>
+          {lastPage > 1 && (
+            <nav class="btns" aria-label="Halaman">
+              {page > 1 ? (
+                <a class="d-bt" href={listUrl({ hal: page - 1 })} rel="prev">
+                  Sebelumnya
+                </a>
+              ) : (
+                <span class="d-bt" aria-disabled="true">
+                  Sebelumnya
+                </span>
+              )}
+              <span class="d-bt" data-tone="ghost" aria-current="page">
+                Halaman {page} dari {lastPage}
+              </span>
+              {page < lastPage ? (
+                <a class="d-bt" href={listUrl({ hal: page + 1 })} rel="next">
+                  Berikutnya
+                </a>
+              ) : (
+                <span class="d-bt" aria-disabled="true">
+                  Berikutnya
+                </span>
+              )}
+            </nav>
+          )}
+        </div>
+      </>
+    )}
+  </section>
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>
