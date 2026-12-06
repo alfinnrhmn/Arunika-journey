@@ -1,8 +1,9 @@
 /**
  * Dokumen legal (Syarat dan Ketentuan, Kebijakan Privasi, Pembatalan dan Refund, Legalitas).
  *
- * SEMENTARA: bentuk data ini meniru baris tabel `legal_documents` (slug, title, version, effectiveDate,
- * sections). Nanti diganti data dari server (CMS) tanpa mengubah komponen di `src/components/legal/**`.
+ * Ini TEKS BAWAAN (versi awal). Dokumen berversi dikelola dari Dashboard > Dokumen Legal (features/legal):
+ * versi yang diterbitkan di database dipakai situs, dan teks di sini menjadi dasar versi pertama. Bentuk data
+ * meniru baris tabel `legal_documents` (slug, title, version, effectiveDate, sections).
  * Isi diambil dari frame desain. Identitas usaha, kontak, rekening, dan estimasi layanan diambil dari profil usaha
  * CONTOH (content/business.ts); aturan bisnis (refund, DP, pelunasan) bawaan umum yang ditetapkan pemilik. Saat dipakai
  * usaha sungguhan, ganti profil usaha dan tinjau ulang teks pasal di sini.
