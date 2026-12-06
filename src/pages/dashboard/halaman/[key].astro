@@ -1,0 +1,267 @@
+---
+// Sunting satu bagian halaman (FAQ). Teks bertanda sederhana (features/pages/faq.ts), divalidasi dan diterbitkan di
+// server sebagai versi baru; "Kembali ke bawaan" membuat situs memakai isi di kode lagi (riwayat tetap). GET
+// ?versi=N atau ?muat=bawaan hanya mengisi editor, tidak mengubah apa pun sampai diterbitkan.
+// POST `aksi` = terbitkan | bawaan. Izin `konten.kelola` dicek di server.
+import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-jadwal.css';
+import '../../../styles/pages/dashboard-journal.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Badge from '../../../components/dashboard/Badge.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import { stamp } from '../../../components/dashboard/lib';
+import { FAQ_MAX_ITEMS } from '../../../features/pages/faq';
+import {
+  isPageError,
+  isPageKey,
+  pageDetail,
+  publishPage,
+  resetPage,
+  versionText,
+} from '../../../features/pages';
+import { guard } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'konten.kelola');
+if ('response' in g) return g.response;
+
+const key = Astro.params.key ?? '';
+if (!isPageKey(key)) return Astro.redirect('/dashboard/halaman', 303);
+const db = getDb();
+const self = `/dashboard/halaman/${key}`;
+
+let errors: { line: number; message: string }[] = [];
+let postedText: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  const field = (k: string, max: number) => {
+    const v = form?.get(k);
+    return typeof v === 'string' ? v.slice(0, max) : '';
+  };
+  const aksi = field('aksi', 20);
+  try {
+    if (aksi === 'terbitkan') {
+      postedText = field('isi', 70_000);
+      await publishPage(db, { key, text: postedText, actorId: g.staff.id });
+      return Astro.redirect(`${self}?hasil=terbit`, 303);
+    }
+    if (aksi === 'bawaan') {
+      await resetPage(db, { key, actorId: g.staff.id });
+      return Astro.redirect(`${self}?hasil=bawaan`, 303);
+    }
+    return Astro.redirect(`${self}?galat=aksi`, 303);
+  } catch (e) {
+    if (!isPageError(e)) throw e;
+    if (e.code === 'not_found') return Astro.redirect(`${self}?galat=bawaan`, 303);
+    errors = (e.detail.errors as typeof errors) ?? [];
+    Astro.response.status = 422;
+  }
+}
+
+const d = await pageDetail(db, key);
+const params = Astro.url.searchParams;
+let text = postedText ?? d.text;
+let loaded: string | null = null;
+if (postedText === null) {
+  const v = /^\d{1,4}$/.test(params.get('versi') ?? '') ? Number(params.get('versi')) : null;
+  if (v) {
+    const t = await versionText(db, key, v);
+    if (t) {
+      text = t;
+      loaded = `versi ${v}`;
+    }
+  } else if (params.get('muat') === 'bawaan') {
+    text = d.defaultText;
+    loaded = 'isi bawaan';
+  }
+}
+const RESULTS: Record<string, string> = {
+  terbit: 'Diterbitkan sebagai versi baru. Situs langsung memakai isi ini.',
+  bawaan: 'Situs kembali memakai isi bawaan. Riwayat versi tetap tersimpan.',
+};
+const ERRORS: Record<string, string> = {
+  bawaan: 'Halaman ini sudah memakai isi bawaan.',
+  aksi: 'Aksi tidak dikenal. Tidak ada yang diubah.',
+};
+const hasil = params.get('hasil') ?? '';
+const galat = params.get('galat') ?? '';
+const flash = errors.length
+  ? null
+  : Object.hasOwn(ERRORS, galat)
+    ? { tone: 'bad', text: ERRORS[galat]! }
+    : Object.hasOwn(RESULTS, hasil)
+      ? { tone: 'ok', text: RESULTS[hasil]! }
+      : null;
+---
+
+<Dashboard title={d.spec.title} crumb={['Konten (CMS)', 'Halaman', d.spec.title]} active="halaman">
+  <a class="r-back" href="/dashboard/halaman">
+    <Icon name="arrow" size={14} /> Kembali ke Halaman
+  </a>
+  <div class="d-ph">
+    <div>
+      <div class="r-head">
+        <h1>{d.spec.title}</h1>
+        <Badge
+          tone={d.custom ? 'ok' : 'neutral'}
+          label={d.custom ? 'Dari dashboard' : 'Isi bawaan'}
+        />
+      </div>
+      <p>
+        Maksimal {FAQ_MAX_ITEMS} pertanyaan. Menerbitkan langsung mengubah situs dan membuat versi
+        baru.
+      </p>
+    </div>
+    <div class="btns">
+      <a class="d-bt" data-tone="ghost" href={d.spec.path} target="_blank" rel="noopener">
+        Lihat di situs
+      </a>
+    </div>
+  </div>
+
+  {flash && (
+    <div class="d-flash" data-tone={flash.tone} role="status">
+      <Icon name={flash.tone === 'bad' ? 'alert' : 'check'} size={16} />
+      <span>{flash.text}</span>
+    </div>
+  )}
+  {errors.length > 0 && (
+    <div class="d-flash" data-tone="bad" role="alert">
+      <Icon name="alert" size={16} />
+      <span>Belum diterbitkan. Perbaiki isi di bawah ini.</span>
+    </div>
+  )}
+  {loaded && (
+    <div class="d-flash" data-tone="warn" role="status">
+      <Icon name="alert" size={16} />
+      <span>Editor berisi {loaded}. Belum ada yang berubah di situs sampai Anda menerbitkan.</span>
+    </div>
+  )}
+
+  <form class="j-form" method="post" action={self} data-once>
+    <input type="hidden" name="aksi" value="terbitkan" />
+    <section class="d-pn" aria-labelledby="h-isi">
+      <header>
+        <h2 id="h-isi">Isi</h2>
+      </header>
+      <div class="j-sec">
+        <div class="d-fd two">
+          <label for="isi">Teks FAQ</label>
+          <textarea
+            class="d-ta jr-body"
+            id="isi"
+            name="isi"
+            rows="28"
+            spellcheck="true"
+            aria-invalid={errors.length ? 'true' : undefined}
+            aria-describedby="isi-bantuan"
+          >{text}</textarea>
+          {errors.length > 0 && (
+            <ul class="j-err" role="alert">
+              {errors.slice(0, 12).map((er) => (
+                <li>
+                  Baris {er.line}: {er.message}
+                </li>
+              ))}
+              {errors.length > 12 && <li>Dan {errors.length - 12} masalah lain.</li>}
+            </ul>
+          )}
+        </div>
+        <div class="jr-help" id="isi-bantuan">
+          <b>Cara menulis</b>
+          <p>{d.spec.help}</p>
+          <p>
+            Baris kosong di antara butir tidak wajib. Jawaban beberapa baris digabung menjadi satu
+            paragraf.
+          </p>
+        </div>
+      </div>
+    </section>
+    <div class="j-acts">
+      <button class="d-bt" data-tone="primary" type="submit">
+        Terbitkan
+      </button>
+      <a class="d-bt" data-tone="ghost" href={`${self}?muat=bawaan`}>
+        Isi editor dengan teks bawaan
+      </a>
+    </div>
+  </form>
+
+  {d.custom && (
+    <section class="d-pn" aria-labelledby="h-bawaan">
+      <header>
+        <h2 id="h-bawaan">Kembali ke bawaan</h2>
+      </header>
+      <form
+        class="j-sec"
+        method="post"
+        action={self}
+        data-once
+        data-confirm="Situs akan memakai isi bawaan lagi. Riwayat versi tetap tersimpan. Lanjutkan?"
+      >
+        <input type="hidden" name="aksi" value="bawaan" />
+        <p class="d-help">
+          Situs memakai isi di kode lagi. Isi terbitan dan riwayatnya tidak dihapus; Anda bisa
+          memuat dan menerbitkannya kembali.
+        </p>
+        <button class="d-bt" data-tone="danger" type="submit">
+          Kembali ke bawaan
+        </button>
+      </form>
+    </section>
+  )}
+
+  <section class="d-pn" aria-labelledby="h-riwayat">
+    <header>
+      <h2 id="h-riwayat">Riwayat versi</h2>
+    </header>
+    {d.history.length === 0 ? (
+      <div class="d-empty">
+        <b>Belum pernah diterbitkan</b>
+        Situs memakai isi bawaan.
+      </div>
+    ) : (
+      <table class="d-tbl">
+        <caption class="d-sr">Riwayat versi</caption>
+        <thead>
+          <tr>
+            <th scope="col">Versi</th>
+            <th scope="col">Diterbitkan</th>
+            <th scope="col">Oleh</th>
+            <th scope="col" class="num">
+              Pertanyaan
+            </th>
+            <th scope="col">
+              <span class="d-sr">Aksi</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {d.history.map((h) => (
+            <tr>
+              <th scope="row">{h.version}</th>
+              <td>{stamp(h.createdAt, true)}</td>
+              <td>{h.by ?? '-'}</td>
+              <td class="num">{h.items}</td>
+              <td>
+                <a class="ac" href={`${self}?versi=${h.version}`}>
+                  Muat ke editor
+                </a>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    )}
+  </section>
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>
