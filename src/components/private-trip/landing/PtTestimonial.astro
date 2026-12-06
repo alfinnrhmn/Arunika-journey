@@ -2,6 +2,13 @@
 // Testimoni CONTOH di atas latar dawn, foto keluarga di sisi kanan (desktop) atau di atas/kiri (mobile/tablet).
 import { ptTestimonial as t } from '../../../content/private-trip';
 import { bp } from '../../about/photo';
+import { reviewByline, siteReviews, VERIFIED_NOTE } from '../../../features/reviews/site';
+
+// Ulasan Private Trip terverifikasi terbaru tampil bila sudah ada; selama belum ada, ulasan CONTOH berlabel dipakai.
+const [review] = (await siteReviews({ limit: 1, kind: 'private' })).reviews;
+const quote = review ? review.body : t.quote;
+const by = review ? reviewByline(review) : t.by;
+const note = review ? VERIFIED_NOTE : t.note;
 ---
 
 <section class="ptl-testi" aria-labelledby="ptl-testi-h">
@@ -11,10 +18,10 @@ import { bp } from '../../about/photo';
   </h2>
   <figure class="ptl-testi-box">
     <div class="ptl-testi-tx">
-      <blockquote>{t.quote}</blockquote>
+      <blockquote>{quote}</blockquote>
       <figcaption>
-        <b>{t.by}</b>
-        <span>{t.note}</span>
+        <b>{by}</b>
+        <span>{note}</span>
       </figcaption>
     </div>
     <div class="ptl-testi-ph">

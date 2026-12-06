@@ -209,6 +209,13 @@ describe('pemeriksaan dan tampil di situs', () => {
       (await publicReviews(db(), { openOnly: true, limit: 50 })).some((r) => r.id === id),
     ).toBe(true);
     expect(await reviewSummary(db(), { tripId: trip.id })).toEqual({ average: 2, count: 1 });
+    // Penyaring jenis booking: ulasan booking Open tidak muncul di daftar Private Trip.
+    expect((await publicReviews(db(), { kind: 'open', limit: 50 })).some((r) => r.id === id)).toBe(
+      true,
+    );
+    expect(
+      (await publicReviews(db(), { kind: 'private', limit: 50 })).some((r) => r.id === id),
+    ).toBe(false);
     expect((await getReview(db(), id))?.reviewerName).toBe('Staf Uji');
 
     expect((await failure(setReviewStatus(db(), { id, actorId: u.id, to: 'verified' }))).code).toBe(

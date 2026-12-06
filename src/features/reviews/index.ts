@@ -526,10 +526,13 @@ export function quoteSize(text: string): 's' | 'm' | 'l' | 'xl' {
 
 const visible = and(eq(testimonials.status, 'verified'), isNull(testimonials.deletedAt));
 
-/** Ulasan yang tampil, terbaru dulu. `tripId` menyaring satu paket; `openOnly` hanya ulasan Open Trip. */
+/**
+ * Ulasan yang tampil, terbaru dulu. `tripId` menyaring satu paket; `openOnly` hanya ulasan Open Trip; `kind` menyaring
+ * menurut jenis BOOKING ('private' = ulasan Private Trip).
+ */
 export async function publicReviews(
   db: Executor,
-  opts: { tripId?: string; openOnly?: boolean; limit?: number } = {},
+  opts: { tripId?: string; openOnly?: boolean; kind?: 'open' | 'private'; limit?: number } = {},
 ): Promise<PublicReview[]> {
   const rows = await db
     .select({
@@ -549,6 +552,7 @@ export async function publicReviews(
       and(
         visible,
         opts.tripId ? eq(testimonials.tripId, opts.tripId) : undefined,
+        opts.kind ? eq(bookings.type, opts.kind) : undefined,
         opts.openOnly
           ? and(eq(trips.type, 'open'), eq(trips.status, 'published'), isNull(trips.deletedAt))
           : undefined,
