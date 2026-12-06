@@ -1,0 +1,80 @@
+---
+// Halaman (CMS): daftar halaman situs yang isinya bisa disunting dari dashboard (saat ini dua FAQ). Isi bawaan ada di
+// kode; setelah diterbitkan dari sini, situs memakai isi terbitan sampai dikembalikan ke bawaan. Aturan di
+// features/pages. Izin `konten.kelola` dicek di server.
+import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-jadwal.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Badge from '../../../components/dashboard/Badge.astro';
+import { stamp } from '../../../components/dashboard/lib';
+import { pageOverview } from '../../../features/pages';
+import { guard } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'konten.kelola');
+if ('response' in g) return g.response;
+const rows = await pageOverview(getDb());
+---
+
+<Dashboard title="Halaman" crumb={['Konten (CMS)', 'Halaman']} active="halaman">
+  <div class="d-ph">
+    <div>
+      <h1>Halaman</h1>
+      <p>Bagian halaman situs yang bisa Anda sunting sendiri tanpa mengubah kode.</p>
+    </div>
+  </div>
+
+  <section class="d-pn" aria-labelledby="judul-daftar">
+    <header>
+      <h2 id="judul-daftar">Bagian yang bisa disunting</h2>
+    </header>
+    <table class="d-tbl">
+      <caption class="d-sr">Halaman yang bisa disunting</caption>
+      <thead>
+        <tr>
+          <th scope="col">Bagian</th>
+          <th scope="col">Di situs</th>
+          <th scope="col">Isi saat ini</th>
+          <th scope="col">Terakhir diubah</th>
+          <th scope="col">
+            <span class="d-sr">Aksi</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr>
+            <th scope="row">{r.title}</th>
+            <td>
+              <a class="ac" href={r.path} target="_blank" rel="noopener">
+                {r.path}
+              </a>
+            </td>
+            <td>
+              {r.custom ? (
+                <Badge tone="ok" label={`Dari dashboard, versi ${r.version}`} />
+              ) : (
+                <Badge tone="neutral" label="Isi bawaan" />
+              )}
+            </td>
+            <td>{r.updatedAt && r.custom ? stamp(r.updatedAt, true) : '-'}</td>
+            <td>
+              <a class="d-bt" data-size="sm" href={`/dashboard/halaman/${r.key}`}>
+                Sunting
+              </a>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <p class="d-note">
+      Isi bawaan tersimpan di kode dan dipakai sampai Anda menerbitkan dari sini. Setiap terbitan
+      menjadi versi baru dan riwayatnya tidak dihapus. Bagian lain (beranda, tim, rincian layanan)
+      belum bisa disunting dari dashboard.
+    </p>
+  </section>
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>

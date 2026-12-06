@@ -67,6 +67,7 @@ describe('processOutbox', () => {
     expect(r).toEqual({ sent: 1, retried: 0, failed: 0 });
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ from: FROM, to: 'a@uji.example' });
+    expect(sent[0]!.headers).toBeUndefined();
     expect(sent[0]!.text).toContain(`${SITE}/private-trip/proposal/RQ-2611-0001?t=TOKEN-RAHASIA`);
 
     const row = await rowOf('a@uji.example');
@@ -90,6 +91,10 @@ describe('processOutbox', () => {
     const { transport, sent } = fake();
     await run(transport);
     expect(sent[0]!.text).toContain(`${SITE}/beri-tahu/berhenti?t=ID.TANDA-RAHASIA`);
+    expect(sent[0]!.headers).toEqual({
+      'List-Unsubscribe': `<${SITE}/beri-tahu/satu-klik?t=ID.TANDA-RAHASIA>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    });
     const row = await rowOf('wl@uji.example');
     expect(row.payload).not.toHaveProperty('unsubscribe');
     expect(JSON.stringify(row.payload)).not.toContain('TANDA-RAHASIA');

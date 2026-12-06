@@ -16,6 +16,8 @@ export interface RenderedEmail {
   subject: string;
   text: string;
   html: string;
+  /** URL mutlak berhenti satu klik (RFC 8058) untuk header List-Unsubscribe; hanya email berlangganan. */
+  unsubscribeUrl?: string;
 }
 
 type Payload = Record<string, unknown>;
@@ -48,6 +50,18 @@ export function siteLink(siteUrl: string, path: unknown): string {
     return '';
   }
   return `${siteUrl.replace(/\/+$/, '')}${p}`;
+}
+
+/**
+ * URL berhenti satu klik dari jalur halaman berhenti (`/beri-tahu/berhenti?t=...`): token yang sama, endpoint
+ * `/beri-tahu/satu-klik` yang menerima POST RFC 8058. Kosong bila jalurnya tidak dikenal.
+ */
+function oneClickLink(siteUrl: string, path: unknown): string | undefined {
+  const p = str(path);
+  const prefix = '/beri-tahu/berhenti?t=';
+  if (!p.startsWith(prefix)) return undefined;
+  const url = siteLink(siteUrl, `/beri-tahu/satu-klik?t=${p.slice(prefix.length)}`);
+  return url || undefined;
 }
 
 interface Block {
@@ -323,8 +337,8 @@ const RENDERERS: Record<string, Renderer> = {
       action: { label: 'Cek status booking', url: siteLink(site, '/cek-status') },
     }),
 
-  waitlist_schedule_open: (p, site) =>
-    compose(`Jadwal ${str(p.paket)} sudah bisa dipesan`, {
+  waitlist_schedule_open: (p, site) => ({
+    ...compose(`Jadwal ${str(p.paket)} sudah bisa dipesan`, {
       greeting: 'Halo,',
       paragraphs: [
         `Anda meminta kami memberi tahu saat ${str(p.paket) || 'trip ini'} punya jadwal yang bisa dipesan. Jadwalnya sekarang sudah dibuka.`,
@@ -338,6 +352,8 @@ const RENDERERS: Record<string, Renderer> = {
         url: siteLink(site, p.unsubscribe),
       },
     }),
+    unsubscribeUrl: oneClickLink(site, p.unsubscribe),
+  }),
 
   review_invite: (p, site) =>
     compose(`Bagaimana perjalanan ${str(p.paket) || 'Anda'}?`, {

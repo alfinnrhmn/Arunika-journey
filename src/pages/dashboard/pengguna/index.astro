@@ -2,7 +2,8 @@
 // Pengguna dan Peran (frame Doop "Dashboard 21"): daftar pengguna, undang Admin Operasional, nonaktifkan atau aktifkan,
 // kirim ulang atau batalkan undangan, dan matriks peran (hanya baca, dihitung dari matriks izin di server). Satu
 // halaman menangani GET dan POST (field `aksi`). Izin `pengguna.kelola` (Owner) dicek di server.
-// Sengaja TIDAK ada: mengundang atau mengubah ke peran Owner, serta mengubah peran (lihat features/staff/admin.ts).
+// Undangan selalu berperan Admin Operasional. Ubah peran (naik ke Owner atau turun) ada di halaman konfirmasi
+// tersendiri /dashboard/pengguna/[id]/peran (lihat features/staff/role.ts).
 // Tautan undangan ditampilkan sekali di respons POST (tidak disimpan), untuk dipakai bila email belum aktif.
 import '../../../styles/pages/dashboard-reservasi.css';
 import '../../../styles/pages/dashboard-jadwal.css';
@@ -25,6 +26,7 @@ import {
   type StaffStatus,
 } from '../../../features/staff/admin';
 import {
+  ACCESS_PENDING_DAYS,
   approveAccessRequest,
   listAccessRequests,
   rejectAccessRequest,
@@ -180,7 +182,7 @@ const ROWS: { label: string; sub?: string; cell: (role: Role) => Cell }[] = [
   { label: 'Harga paket', cell: (r) => every(r, ['paket.harga']) },
   {
     label: 'Konten CMS',
-    sub: 'Halaman, Post, Journal, Dokumentasi, Testimoni, Media',
+    sub: 'Halaman, Journal, Dokumentasi, Testimoni, Media',
     cell: (r) => every(r, ['konten.kelola']),
   },
   {
@@ -311,6 +313,7 @@ const when = (d: Date | null) => (d ? stamp(d, true) : 'Belum masuk');
       <p class="d-note">
         Permintaan ini datang dari formulir publik di layar Masuk dan tidak memberi akses apa pun.
         Setujui hanya bila Anda mengenal orangnya. Menyetujui membuat undangan Admin Operasional.
+        Permintaan yang tidak diputuskan dalam {ACCESS_PENDING_DAYS} hari dihapus otomatis.
       </p>
     </section>
   )}
@@ -368,6 +371,11 @@ const when = (d: Date | null) => (d ? stamp(d, true) : 'Belum masuk');
                     )}
                   </td>
                   <td class="u-acts">
+                    {!me && r.status === 'active' && r.twoFactorEnabled && (
+                      <a class="d-bt" data-size="sm" href={`${self}/${r.id}/peran`}>
+                        {r.role === 'owner' ? 'Jadikan Admin' : 'Jadikan Owner'}
+                      </a>
+                    )}
                     {r.role !== 'owner' && !me && (
                       <>
                         {r.status === 'active' && (
@@ -482,8 +490,9 @@ const when = (d: Date | null) => (d ? stamp(d, true) : 'Belum masuk');
           </tbody>
         </table>
         <p class="d-note">
-          Peran tidak bisa diubah dari halaman ini. Akun Owner dibuat lewat skrip server, dan
-          undangan dari halaman ini selalu berperan Admin Operasional.
+          Undangan selalu berperan Admin Operasional. Admin aktif yang sudah memakai 2FA bisa
+          dijadikan Owner (dan sebaliknya) dengan konfirmasi kata sandi Anda; selalu tersisa minimal
+          satu Owner.
         </p>
       </section>
     </div>
@@ -537,7 +546,8 @@ const when = (d: Date | null) => (d ? stamp(d, true) : 'Belum masuk');
               <b>Admin Operasional</b>
               <small>
                 Kelola reservasi, pembayaran, katalog, jadwal, dan konten. Menyunting draf dokumen
-                legal; tidak menerbitkannya. Peran Owner tidak bisa diberikan dari sini.
+                legal; tidak menerbitkannya. Peran Owner diberikan setelah undangan diterima dan 2FA
+                aktif.
               </small>
             </div>
           </div>

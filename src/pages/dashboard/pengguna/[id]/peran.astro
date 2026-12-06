@@ -1,0 +1,180 @@
+---
+// Ubah peran staf oleh Owner: Admin Operasional menjadi Owner, atau Owner lain menjadi Admin Operasional. Halaman
+// konfirmasi tersendiri (tanpa JavaScript) yang menjelaskan akibatnya dan meminta kata sandi Owner yang mengubah.
+// Aturan ada di features/staff/role.ts (hanya pengguna aktif ber-2FA, bukan diri sendiri, selalu tersisa minimal satu
+// Owner, turun peran mencabut semua sesi). Izin `pengguna.kelola` (Owner) dicek di server.
+import '../../../../styles/pages/dashboard-reservasi.css';
+import '../../../../styles/pages/dashboard-jadwal.css';
+import '../../../../styles/pages/dashboard-pengguna.css';
+import Dashboard from '../../../../layouts/Dashboard.astro';
+import Icon from '../../../../components/dashboard/Icon.astro';
+import { ROLE_LABEL, initials } from '../../../../components/dashboard/lib';
+import { isStaffError } from '../../../../features/staff/admin';
+import { changeStaffRole, getRoleChangeTarget } from '../../../../features/staff/role';
+import { guard, isUuid } from '../../../../server/auth/guard';
+import { getDb } from '../../../../server/db';
+
+const g = guard(Astro.locals, 'pengguna.kelola');
+if ('response' in g) return g.response;
+
+const id = Astro.params.id ?? '';
+const db = getDb();
+const back = '/dashboard/pengguna';
+if (!isUuid(id)) return Astro.redirect(`${back}?galat=tidak-ditemukan`, 303);
+
+const errorKey = (code: string) =>
+  code === 'not_found'
+    ? 'tidak-ditemukan'
+    : code === 'self'
+      ? 'diri'
+      : code === 'forbidden'
+        ? 'izin'
+        : 'status';
+
+let issue: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  try {
+    const out = await changeStaffRole(db, {
+      userId: id,
+      actorId: g.staff.id,
+      to: String(form?.get('peran') ?? '').slice(0, 20),
+      password: String(form?.get('sandi') ?? '').slice(0, 200),
+    });
+    return Astro.redirect(
+      `${back}?hasil=${out.to === 'owner' ? 'peran-owner' : 'peran-admin'}`,
+      303,
+    );
+  } catch (e) {
+    if (!isStaffError(e)) throw e;
+    if (e.code === 'invalid_input') {
+      Astro.response.status = 422;
+      const issues = (e.detail.issues ?? {}) as Record<string, string>;
+      issue = issues.sandi ?? issues.peran ?? e.message;
+    } else {
+      return Astro.redirect(`${back}?galat=${errorKey(e.code)}`, 303);
+    }
+  }
+}
+
+let target;
+try {
+  target = await getRoleChangeTarget(db, { userId: id, actorId: g.staff.id });
+} catch (e) {
+  if (!isStaffError(e)) throw e;
+  return Astro.redirect(`${back}?galat=${errorKey(e.code)}`, 303);
+}
+const first = target.name.split(/\s+/)[0] ?? target.name;
+const up = target.next === 'owner';
+const heading = `Jadikan ${target.name} ${ROLE_LABEL[target.next]}?`;
+const intro = up
+  ? `${first} akan punya akses penuh yang sama dengan Anda, termasuk mengubah peran dan menonaktifkan pengguna lain. Berikan hanya kepada pemilik usaha atau orang yang benar-benar dipercaya.`
+  : `${first} tidak lagi bisa menyetujui refund, mengubah harga, menerbitkan dokumen legal, mengelola pengguna, maupun membuka Pengaturan dan Log Audit.`;
+---
+
+<Dashboard title={heading} crumb={['Sistem', 'Pengguna dan Peran', 'Ubah peran']} active="pengguna">
+  <a class="r-back" href={back}>
+    <Icon name="arrow" size={14} /> Kembali ke Pengguna dan Peran
+  </a>
+
+  <section class="d-pn u-dialog" aria-labelledby="h-peran">
+    <div class="u-dh">
+      <span class="u-dic" aria-hidden="true">
+        <Icon name="alert" size={22} />
+      </span>
+      <div>
+        <h1 id="h-peran">{heading}</h1>
+        <p>{intro}</p>
+      </div>
+    </div>
+
+    <div class="u-who u-card">
+      <span class="d-av" aria-hidden="true">
+        {initials(target.name)}
+      </span>
+      <div>
+        <b>{target.name}</b>
+        <span class="sub">
+          {ROLE_LABEL[target.role]} menjadi {ROLE_LABEL[target.next]} · {target.email}
+        </span>
+      </div>
+    </div>
+
+    <ul class="u-warns">
+      {up ? (
+        <li>
+          <Icon name="alert" size={16} />
+          <span>
+            <b>Owner lain tidak bisa dibatasi.</b> Untuk mencabutnya lagi, Owner mana pun harus
+            menurunkannya kembali ke Admin Operasional dari halaman ini.
+          </span>
+        </li>
+      ) : (
+        <li>
+          <Icon name="alert" size={16} />
+          <span>
+            <b>Sesi aktif dikeluarkan.</b>
+            {target.sessions > 0
+              ? ` ${first} langsung keluar dari ${target.sessions} perangkat dan masuk lagi dengan izin baru.`
+              : ` ${first} sedang tidak masuk di perangkat mana pun.`}
+          </span>
+        </li>
+      )}
+      <li>
+        <Icon name="alert" size={16} />
+        <span>
+          <b>Dicatat di Log Audit.</b> Perubahan ini tercatat atas nama {g.staff.name}, beserta
+          peran sebelum dan sesudahnya.
+        </span>
+      </li>
+    </ul>
+
+    <form class="u-confirm" method="post" action={`${back}/${id}/peran`} data-once>
+      <input type="hidden" name="peran" value={target.next} />
+      <input
+        type="text"
+        name="username"
+        autocomplete="username"
+        value={g.staff.email}
+        hidden
+        readonly
+      />
+      <div class="d-fd">
+        <label for="sandi">Kata sandi Anda</label>
+        <input
+          class="d-in"
+          id="sandi"
+          name="sandi"
+          type="password"
+          autocomplete="current-password"
+          required
+          aria-invalid={issue ? 'true' : undefined}
+          aria-describedby={issue ? 'galat-sandi' : undefined}
+        />
+        {issue && (
+          <span class="j-err" id="galat-sandi">
+            {issue}
+          </span>
+        )}
+      </div>
+      <div class="j-acts">
+        <a class="d-bt" data-tone="ghost" href={back}>
+          Batal
+        </a>
+        <button class="d-bt" data-tone={up ? 'primary' : 'danger'} type="submit">
+          Jadikan {ROLE_LABEL[target.next]}
+        </button>
+      </div>
+    </form>
+  </section>
+</Dashboard>
+
+<script>
+  import '../../../../scripts/dashboard';
+</script>

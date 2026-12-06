@@ -14,6 +14,8 @@ function init(): void {
   const cur = nav.querySelector<HTMLElement>('[data-tm-cur]');
   if (!slides.length || !prev || !next || !cur) return;
 
+  // Satu ulasan saja: tidak ada yang digeser, jadi tombol tidak ditampilkan.
+  if (slides.length < 2) return;
   nav.hidden = false;
 
   const index = () => {

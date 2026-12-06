@@ -9,6 +9,7 @@ import {
   resendTransport,
   siteLink,
   transportFromEnv,
+  unsubscribeHeaders,
   wibText,
 } from '../../src/server/email';
 
@@ -207,6 +208,21 @@ describe('renderEmail', () => {
       `Berhenti dan hapus email saya dari daftar: ${SITE}/beri-tahu/berhenti?t=abc.def`,
     );
     expect(r.html).toContain(`href="${SITE}/beri-tahu/berhenti?t=abc.def"`);
+    // Header List-Unsubscribe memakai endpoint satu klik dengan token yang sama.
+    expect(r.unsubscribeUrl).toBe(`${SITE}/beri-tahu/satu-klik?t=abc.def`);
+    expect(unsubscribeHeaders(r.unsubscribeUrl!)).toEqual({
+      'List-Unsubscribe': `<${SITE}/beri-tahu/satu-klik?t=abc.def>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    });
+    // Email transaksional tidak punya header berhenti.
+    expect(
+      renderEmail('staff_access_requested', samples.staff_access_requested!, SITE)!.unsubscribeUrl,
+    ).toBe(undefined);
+    // Jalur selain halaman berhenti waitlist tidak dijadikan header satu klik.
+    expect(
+      renderEmail('waitlist_schedule_open', { paket: 'Bromo', unsubscribe: '/lain?t=abc' }, SITE)!
+        .unsubscribeUrl,
+    ).toBeUndefined();
     for (const unsubscribe of [undefined, 'https://jahat.example/x']) {
       const bare = renderEmail(
         'waitlist_schedule_open',
@@ -215,6 +231,7 @@ describe('renderEmail', () => {
       )!;
       expect(bare.text).not.toContain('Berhenti');
       expect(bare.html).not.toContain('jahat.example');
+      expect(bare.unsubscribeUrl).toBeUndefined();
     }
   });
 
@@ -299,6 +316,17 @@ describe('transport', () => {
       to: [mail.to],
       subject: 'S',
     });
+    expect(JSON.parse(seen!.init.body as string).headers).toBeUndefined();
+  });
+
+  it('resend: header tambahan (List-Unsubscribe) ikut dikirim', async () => {
+    let body: Record<string, unknown> = {};
+    const t = resendTransport('kunci-rahasia', (async (_url: string, init: RequestInit) => {
+      body = JSON.parse(init.body as string);
+      return new Response('{}', { status: 200 });
+    }) as unknown as typeof fetch);
+    await t.send({ ...mail, headers: { 'List-Unsubscribe': '<https://x.id/u>' } });
+    expect(body.headers).toEqual({ 'List-Unsubscribe': '<https://x.id/u>' });
   });
 
   it.each([

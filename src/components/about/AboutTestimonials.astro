@@ -1,14 +1,24 @@
 ---
 import HFIcon from '../hf/HFIcon.astro';
 import { aboutTestimonials as t } from '../../content/about';
+import { ratingText, reviewByline, siteReviews, VERIFIED_NOTE } from '../../features/reviews/site';
+
+// Ulasan terverifikasi tampil bila sudah ada; selama belum ada satu pun, empat ulasan CONTOH berlabel dipakai.
+const { reviews, summary } = await siteReviews({ limit: 4 });
+const real = reviews.length > 0;
+const items = real ? reviews.map((r) => ({ text: r.body, by: reviewByline(r) })) : t.items;
+const eyebrow = real ? 'Testimoni terverifikasi' : t.eyebrow;
+const ratingLine = real && summary ? `Rating rata-rata: ${ratingText(summary)}` : t.rating;
+const note = real ? VERIFIED_NOTE : t.note;
+const starCount = real && summary ? Math.max(1, Math.round(summary.average)) : 5;
 ---
 
 <section class="ab-testi" id={t.id} aria-labelledby="ab-testi-h">
   <h2 class="ab-eyebrow-light ab-testi-h" id="ab-testi-h">
-    {t.eyebrow}
+    {eyebrow}
   </h2>
   <ul class="ab-testi-list">
-    {t.items.map((it) => (
+    {items.map((it) => (
       <li>
         <figure>
           <span class="ab-q" aria-hidden="true">
@@ -22,14 +32,14 @@ import { aboutTestimonials as t } from '../../content/about';
   </ul>
   <div class="ab-testi-foot">
     <div class="ab-stars" aria-hidden="true">
-      {[0, 1, 2, 3, 4].map(() => (
+      {Array.from({ length: starCount }, () => (
         <HFIcon name="star" size={20} />
       ))}
     </div>
     <p>
-      {t.rating}
+      {ratingLine}
       <br />
-      {t.note}
+      {note}
     </p>
   </div>
 </section>

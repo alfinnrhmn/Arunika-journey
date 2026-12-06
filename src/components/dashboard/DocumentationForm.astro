@@ -1,0 +1,210 @@
+---
+// Form Dokumentasi (Tambah dan Ubah): foto dari Pustaka Media, paket, jadwal (opsional, untuk bulan keberangkatan),
+// keterangan, dan status. Nilai berupa teks yang dikembalikan apa adanya saat galat; galat per kolom dari domain
+// (features/documentation/admin.ts) tampil di bawah kolomnya. Pratinjau foto diperbarui dengan JavaScript bila ada.
+import { CAPTION_MAX, type DocTripChoice } from '../../features/documentation/admin';
+import type { MediaChoice } from '../../features/media';
+import { mediaUrl } from '../../lib/photo';
+
+interface Props {
+  action: string;
+  values: { paket: string; jadwal: string; foto: string; keterangan: string; status: string };
+  issues?: Record<string, string>;
+  submit: string;
+  photos: MediaChoice[];
+  tripsList: DocTripChoice[];
+}
+const { action, values, issues = {}, submit, photos, tripsList } = Astro.props;
+const e = (k: string) => issues[k];
+const chosen = photos.find((m) => m.id === values.foto);
+const preview = chosen ? mediaUrl(chosen.thumbKey ?? chosen.key) : null;
+const photoLabel = (m: MediaChoice) =>
+  m.alt || m.key.replace(/^.*\//, '').replace(/\.[a-z0-9]+$/, '');
+const KIND = { open: 'Open Trip', private: 'Private Trip' } as const;
+---
+
+<form class="j-form" method="post" action={action} data-once>
+  <section class="d-pn" aria-labelledby="h-isi">
+    <header>
+      <h2 id="h-isi">Foto dan keterangan</h2>
+    </header>
+    <div class="j-sec">
+      <div class="d-fd wide">
+        <label for="foto">Foto dari Pustaka Media</label>
+        <div class="t-pick-row">
+          <span class="t-thumb" data-size="lg" aria-hidden="true">
+            <img src={preview ?? undefined} alt="" hidden={!preview} loading="lazy" />
+          </span>
+          <select
+            class="d-in"
+            id="foto"
+            name="foto"
+            data-thumb-pick
+            required
+            aria-invalid={e('foto') ? 'true' : undefined}
+          >
+            <option value="">Pilih foto</option>
+            {values.foto && !chosen && (
+              <option value={values.foto} selected>
+                Foto tersimpan
+              </option>
+            )}
+            {photos.map((m) => (
+              <option
+                value={m.id}
+                selected={m.id === values.foto}
+                data-src={mediaUrl(m.thumbKey ?? m.key)}
+              >
+                {photoLabel(m)}
+              </option>
+            ))}
+          </select>
+        </div>
+        {e('foto') ? (
+          <span class="j-err">{e('foto')}</span>
+        ) : (
+          <span class="d-help">
+            Unggah foto baru lewat{' '}
+            <a class="ac" href="/dashboard/media">
+              Pustaka Media
+            </a>
+            , lalu pilih di sini. Teks alt foto dipakai sebagai deskripsi bagi pembaca layar.
+          </span>
+        )}
+      </div>
+      <div class="d-fd wide">
+        <label for="keterangan">Keterangan singkat</label>
+        <input
+          class="d-in"
+          id="keterangan"
+          name="keterangan"
+          type="text"
+          required
+          maxlength={CAPTION_MAX}
+          placeholder="Mis. Jip melintasi lautan pasir saat pagi"
+          value={values.keterangan}
+          aria-invalid={e('keterangan') ? 'true' : undefined}
+        />
+        {e('keterangan') ? (
+          <span class="j-err">{e('keterangan')}</span>
+        ) : (
+          <span class="d-help">Tampil di bawah foto. Maksimal {CAPTION_MAX} karakter.</span>
+        )}
+      </div>
+    </div>
+  </section>
+
+  <section class="d-pn" aria-labelledby="h-trip">
+    <header>
+      <h2 id="h-trip">Paket dan jadwal</h2>
+    </header>
+    <div class="j-sec">
+      <div class="d-fd two">
+        <label for="paket">Paket trip</label>
+        <select
+          class="d-in"
+          id="paket"
+          name="paket"
+          required
+          aria-invalid={e('paket') ? 'true' : undefined}
+        >
+          <option value="">Pilih paket</option>
+          {tripsList.map((t) => (
+            <option value={t.id} selected={t.id === values.paket}>
+              {t.title} ({KIND[t.type]}){t.hasDestination ? '' : ' · tanpa destinasi'}
+            </option>
+          ))}
+        </select>
+        {e('paket') ? (
+          <span class="j-err">{e('paket')}</span>
+        ) : (
+          <span class="d-help">
+            Dokumentasi dikelompokkan menurut destinasi paketnya. Paket tanpa destinasi, atau yang
+            belum terbit, tidak tampil di situs.
+          </span>
+        )}
+      </div>
+      <div class="d-fd two">
+        <label for="jadwal">Jadwal (opsional)</label>
+        <select
+          class="d-in"
+          id="jadwal"
+          name="jadwal"
+          aria-invalid={e('jadwal') ? 'true' : undefined}
+        >
+          <option value="">Tanpa jadwal</option>
+          {tripsList
+            .filter((t) => t.schedules.length > 0)
+            .map((t) => (
+              <optgroup label={t.title}>
+                {t.schedules.map((s) => (
+                  <option value={s.id} selected={s.id === values.jadwal}>
+                    {s.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+        </select>
+        {e('jadwal') ? (
+          <span class="j-err">{e('jadwal')}</span>
+        ) : (
+          <span class="d-help">
+            Bulan keberangkatan jadwal ditampilkan bersama nama paket. Jadwal harus milik paket yang
+            dipilih.
+          </span>
+        )}
+      </div>
+    </div>
+  </section>
+
+  <section class="d-pn" aria-labelledby="h-status">
+    <header>
+      <h2 id="h-status">Status</h2>
+    </header>
+    <div class="j-sec">
+      <div class="d-fd wide">
+        <span class="d-lb" id="status-lb">
+          Status setelah disimpan
+        </span>
+        <div class="j-choice" role="radiogroup" aria-labelledby="status-lb">
+          <label>
+            <input type="radio" name="status" value="tampil" checked={values.status === 'tampil'} />
+            <span>
+              <b>Tampil</b>
+              <small>Muncul di halaman Dokumentasi situs.</small>
+            </span>
+          </label>
+          <label>
+            <input type="radio" name="status" value="draf" checked={values.status !== 'tampil'} />
+            <span>
+              <b>Draf</b>
+              <small>Belum tampil di situs.</small>
+            </span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="j-acts">
+    <button class="d-bt" data-tone="primary" type="submit">
+      {submit}
+    </button>
+    <a class="d-bt" data-tone="ghost" href="/dashboard/dokumentasi">
+      Batal
+    </a>
+  </div>
+</form>
+
+<script>
+  // Pratinjau foto di samping pilihan foto.
+  for (const select of document.querySelectorAll<HTMLSelectElement>('select[data-thumb-pick]')) {
+    select.addEventListener('change', () => {
+      const img = select.parentElement?.querySelector<HTMLImageElement>('.t-thumb img');
+      if (!img) return;
+      const src = select.selectedOptions[0]?.dataset.src;
+      if (src) img.src = src;
+      img.hidden = !src;
+    });
+  }
+</script>

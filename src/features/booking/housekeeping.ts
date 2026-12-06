@@ -7,6 +7,7 @@ import { expireHolds } from './expire';
 import { purgeExpiredDrafts } from './draft';
 import { notifyWaitlist } from '../waitlist';
 import { inviteReviews } from '../reviews';
+import { purgeOldAccessRequests } from '../staff/access';
 
 /**
  * Pelepasan hold, pembuangan draf kedaluwarsa, penandaan proposal Private Trip kedaluwarsa, penyapuan pelunasan,
@@ -37,6 +38,8 @@ export function maybeHousekeep(intervalMs = 30_000): void {
       await notifyWaitlist(db);
       // Tautan ulasan: sekali per booking Selesai yang perjalanannya baru berakhir.
       await inviteReviews(db);
+      // Permintaan akses staf yang lama (menunggu > 30 hari, diputuskan > 90 hari) dihapus.
+      await purgeOldAccessRequests(db);
       // Email dari antrean outbox (bila pengirim dikonfigurasi; produksi tanpa kunci membiarkannya menunggu).
       const mail = emailRuntime();
       if (mail) await processOutbox(db, { ...mail, batch: 10 });

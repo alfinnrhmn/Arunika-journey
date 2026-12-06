@@ -118,6 +118,13 @@ export const ACTION_LABEL: Record<string, string> = {
   'user.invite_accepted': 'Menerima undangan',
   'user.deactivated': 'Menonaktifkan pengguna',
   'user.reactivated': 'Mengaktifkan pengguna',
+  'user.role_changed': 'Mengubah peran pengguna',
+  'page.published': 'Menerbitkan isi halaman',
+  'page.reset': 'Mengembalikan halaman ke isi bawaan',
+  'documentation.created': 'Menambah dokumentasi',
+  'documentation.updated': 'Mengubah dokumentasi',
+  'documentation.status_changed': 'Mengubah status dokumentasi',
+  'documentation.deleted': 'Menghapus dokumentasi',
   'user.password_reset': 'Mengatur ulang kata sandi',
   'user.password_link_issued': 'Membuat tautan atur ulang sandi',
   'access_request.approved': 'Menyetujui permintaan akses',
@@ -143,6 +150,8 @@ export const ENTITY_LABEL: Record<string, string> = {
   cancellation_policy: 'Kebijakan batal',
   user: 'Pengguna',
   access_request: 'Permintaan akses',
+  documentation: 'Dokumentasi',
+  page: 'Halaman',
   audit: 'Log audit',
 };
 
@@ -152,6 +161,7 @@ export const entityLabel = (entity: string) => ENTITY_LABEL[entity] ?? entity;
 
 const KEY_LABEL: Record<string, string> = {
   status: 'Status',
+  role: 'Peran',
   bookingStatus: 'Status booking',
   code: 'Kode',
   bookingCode: 'Kode booking',
@@ -200,6 +210,8 @@ export function formatValue(key: string, v: unknown): string {
   if (v === null || v === undefined) return 'kosong';
   if (typeof v === 'boolean') return v ? 'ya' : 'tidak';
   if (typeof v === 'number') return MONEY_KEYS.has(key) ? formatRupiah(v) : String(v);
+  if (key === 'role' && (v === 'owner' || v === 'admin_ops'))
+    return v === 'owner' ? 'Owner' : 'Admin Operasional';
   if (typeof v === 'string') return cut(v === '' ? 'kosong' : v, 80);
   return cut(JSON.stringify(v), 120);
 }

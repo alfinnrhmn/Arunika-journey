@@ -13,6 +13,8 @@ import DocsTestimonials from '../../components/docs/DocsTestimonials.astro';
 import DocsCta from '../../components/docs/DocsCta.astro';
 import { destinations, docsHero } from '../../content/documentation';
 import { destinationPhotos, type DestinationPhoto } from '../../features/destinations/queries';
+import { publicDocumentation, type PublicDocItem } from '../../features/documentation/queries';
+import type { ShownDoc } from '../../components/docs/DocsDestination.astro';
 import { foto } from '../../lib/photo';
 
 // Filter disaring di server dari query string (?jenis=open|private&format=foto|video): berfungsi tanpa JS.
@@ -21,8 +23,29 @@ const rawFormat = Astro.url.searchParams.get('format');
 const jenis = rawJenis === 'open' || rawJenis === 'private' ? rawJenis : null;
 const format = rawFormat === 'foto' || rawFormat === 'video' ? rawFormat : null;
 
-const filtered = destinations.map((d) =>
-  d.items.filter((it) => (!jenis || it.kind === jenis) && (!format || it.format === format)),
+// Dokumentasi dari dashboard (status Tampil). Destinasi yang sudah punya dokumentasi nyata memakainya; yang belum,
+// tetap memakai foto contoh. Bila data tidak dapat dimuat, semuanya foto contoh.
+let real: PublicDocItem[] = [];
+try {
+  real = await publicDocumentation(getDb());
+} catch {
+  real = [];
+}
+const perDestination = destinations.map((d): ShownDoc[] => {
+  const mine = real.filter((r) => r.destinationSlug === d.slug);
+  if (mine.length === 0) return d.items;
+  return mine.map((r) => ({
+    kind: r.kind,
+    format: 'foto' as const,
+    title: r.caption,
+    alt: r.alt,
+    photo: r.photo,
+    meta: r.month ? `${r.tripTitle} · ${r.month}` : r.tripTitle,
+  }));
+});
+const usesSample = destinations.some((d) => !real.some((r) => r.destinationSlug === d.slug));
+const filtered = perDestination.map((items) =>
+  items.filter((it) => (!jenis || it.kind === jenis) && (!format || it.format === format)),
 );
 const shown = filtered.reduce((n, items) => n + items.length, 0);
 const filterAktif = Boolean(jenis || format);
@@ -56,7 +79,7 @@ try {
 >
   <HFNavRD tone="solid" />
   <main class="dc">
-    <DocsHero />
+    <DocsHero sample={usesSample} />
     <DocsFilterBar jenis={jenis} format={format} shown={shown} />
     {destinations.map((d, i) => (
       <DocsDestination

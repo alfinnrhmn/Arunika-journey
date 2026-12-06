@@ -32,7 +32,8 @@ const {
   ogImageAlt,
   consent = !hideFooter,
 } = Astro.props;
-const base = Astro.site ?? Astro.url;
+// Alamat situs yang pasti (PUBLIC_SITE_URL) untuk canonical/og:url; di balik proxy, alamat permintaan bisa alamat internal.
+const base = Astro.site ?? process.env.PUBLIC_SITE_URL?.trim() ?? Astro.url;
 const canonical = new URL(Astro.url.pathname, base).href;
 const ogImageUrl = ogImage ? new URL(ogImage, base).href : undefined;
 // Warna bilah alamat peramban = latar kertas (token --color-paper, #ffffff); meta tidak bisa memakai var().

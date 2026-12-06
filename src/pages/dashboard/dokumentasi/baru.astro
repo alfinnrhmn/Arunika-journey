@@ -1,0 +1,96 @@
+---
+// Tambah dokumentasi: foto dari Pustaka Media + paket (+ jadwal) + keterangan. GET menampilkan form; POST divalidasi
+// dan disimpan di server (features/documentation/admin.ts). Gagal validasi: halaman yang sama tampil lagi dengan
+// isian dan galat per kolom (422). Berhasil: 303 ke daftar. Izin `konten.kelola` dicek di server.
+import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-jadwal.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import DocumentationForm from '../../../components/dashboard/DocumentationForm.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import {
+  createDocItem,
+  docTripChoices,
+  isDocError,
+  parseDocForm,
+} from '../../../features/documentation/admin';
+import { mediaChoices } from '../../../features/media';
+import { guard } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'konten.kelola');
+if ('response' in g) return g.response;
+
+const blank = { paket: '', jadwal: '', foto: '', keterangan: '', status: 'tampil' };
+let values = blank;
+let issues: Record<string, string> = {};
+let notice: string | null = null;
+const db = getDb();
+
+if (Astro.request.method === 'POST') {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  const raw: Record<string, string> = {};
+  for (const key of Object.keys(blank)) {
+    const v = form?.get(key);
+    raw[key] = typeof v === 'string' ? v.slice(0, 300) : '';
+  }
+  values = { ...blank, ...raw };
+  const parsed = parseDocForm(raw);
+  if (!parsed.ok) {
+    issues = parsed.issues;
+    Astro.response.status = 422;
+    notice = 'Dokumentasi belum tersimpan. Perbaiki isian yang ditandai merah.';
+  } else {
+    try {
+      await createDocItem(db, { ...parsed.value, actorId: g.staff.id });
+      return Astro.redirect('/dashboard/dokumentasi?hasil=dibuat', 303);
+    } catch (e) {
+      if (!isDocError(e) || e.code !== 'invalid_input') throw e;
+      issues = (e.detail.issues as Record<string, string>) ?? {};
+      Astro.response.status = 422;
+      notice = 'Dokumentasi belum tersimpan. Perbaiki isian yang ditandai merah.';
+    }
+  }
+}
+const [photos, tripsList] = await Promise.all([mediaChoices(db), docTripChoices(db)]);
+---
+
+<Dashboard
+  title="Tambah dokumentasi"
+  crumb={['Konten (CMS)', 'Dokumentasi', 'Tambah']}
+  active="dokumentasi"
+>
+  <a class="r-back" href="/dashboard/dokumentasi">
+    <Icon name="arrow" size={14} /> Kembali ke Dokumentasi
+  </a>
+  <div class="d-ph">
+    <div>
+      <h1>Tambah dokumentasi</h1>
+      <p>Foto dari trip yang sudah berangkat untuk halaman Dokumentasi di situs.</p>
+    </div>
+  </div>
+
+  {notice && (
+    <div class="d-flash" data-tone="bad" role="alert">
+      <Icon name="alert" size={16} />
+      <span>{notice}</span>
+    </div>
+  )}
+
+  <DocumentationForm
+    action="/dashboard/dokumentasi/baru"
+    values={values}
+    issues={issues}
+    submit="Simpan dokumentasi"
+    photos={photos}
+    tripsList={tripsList}
+  />
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>

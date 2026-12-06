@@ -4,6 +4,24 @@
 import HFIcon from '../hf/HFIcon.astro';
 import { docsTestimonials as t } from '../../content/documentation';
 import { bp } from '../about/photo';
+import { ratingText, reviewByline, siteReviews, VERIFIED_NOTE } from '../../features/reviews/site';
+
+// Ulasan terverifikasi tampil bila sudah ada (foto suasana bergantian); selama belum ada, tiga ulasan CONTOH berlabel.
+const { reviews, summary } = await siteReviews({ limit: 5 });
+const real = reviews.length > 0;
+const slides = real
+  ? reviews.map((r, i) => {
+      const f = t.slides[i % t.slides.length]!;
+      return {
+        text: r.body,
+        foto: f.foto,
+        alt: f.alt,
+        by: `— ${reviewByline(r)}`,
+        note: VERIFIED_NOTE,
+      };
+    })
+  : t.slides.map((s) => ({ ...s, by: t.by, note: t.note }));
+const ratingLine = real && summary ? `Rating: ${ratingText(summary)}` : t.rating;
 ---
 
 <section class="dc-tm" aria-labelledby="dc-tm-h">
@@ -12,18 +30,22 @@ import { bp } from '../about/photo';
       <ul
         class="dc-tm-track"
         tabindex="0"
-        aria-label="Ulasan peserta (contoh), geser untuk berikutnya"
+        aria-label={
+          real
+            ? 'Ulasan peserta, geser untuk berikutnya'
+            : 'Ulasan peserta (contoh), geser untuk berikutnya'
+        }
         data-tm-track
       >
-        {t.slides.map((s) => (
+        {slides.map((s) => (
           <li class="dc-slide" data-tm-slide>
             <img class="cover" {...bp(s.foto)} loading="lazy" decoding="async" alt={s.alt} />
             <div class="dc-slide-sh" aria-hidden="true" />
             <figure class="dc-tq">
               <blockquote>{s.text}</blockquote>
               <figcaption>
-                <span class="dc-tn1">{t.by}</span>
-                <span class="dc-tn2">{t.note}</span>
+                <span class="dc-tn1">{s.by}</span>
+                <span class="dc-tn2">{s.note}</span>
               </figcaption>
             </figure>
           </li>
@@ -43,7 +65,7 @@ import { bp } from '../about/photo';
               <HFIcon name="star" size={16} />
             ))}
           </span>
-          <span>{t.rating}</span>
+          <span>{ratingLine}</span>
         </p>
       </div>
       <div class="dc-tm-nav" data-tm-nav hidden>
@@ -78,7 +100,7 @@ import { bp } from '../about/photo';
           </svg>
         </button>
         <p class="dc-tcount" aria-live="polite">
-          <b data-tm-cur>1</b>/{t.slides.length}
+          <b data-tm-cur>1</b>/{slides.length}
         </p>
       </div>
     </div>
