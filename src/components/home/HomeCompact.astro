@@ -3,6 +3,7 @@ import { BUSINESS } from '../../content/business';
 import { fi } from './dims';
 import HFArrowButton from '../hf/HFArrowButton.astro';
 import HFIcon from '../hf/HFIcon.astro';
+import { siteReviews } from '../../features/reviews/site';
 
 // Isi Home untuk layar < 1280 (tablet dan mobile), mengikuti frame Home Mobile/Tablet (Red Dot style):
 // jadwal terdekat, perbandingan Open Trip dan Private Trip, destinasi, nilai layanan, dokumentasi, ulasan.
@@ -149,8 +150,8 @@ const dok = [
   },
 ];
 
-// Enam ulasan CONTOH (nama dan teks fiktif), diganti ulasan asli peserta yang berangkat.
-const ulasan = [
+// Ulasan terverifikasi tampil bila sudah ada; selama belum ada satu pun, enam ulasan CONTOH (fiktif) berlabel dipakai.
+const SAMPLE_ULASAN = [
   {
     q: 'Tim Arunika menyusun semuanya dengan sabar. Hotel, jadwal, dan harga jelas dari awal, sehingga kami bisa menikmati perjalanan tanpa rasa was-was.',
     trip: 'Bromo Sunrise Experience · Agustus 2026',
@@ -182,6 +183,15 @@ const ulasan = [
     name: 'Yudha P.',
   },
 ];
+const real = (await siteReviews({ limit: 6 })).reviews;
+const isSample = real.length === 0;
+const ulasan = isSample
+  ? SAMPLE_ULASAN
+  : real.map((r) => ({
+      q: r.body,
+      trip: r.month ? `${r.tripTitle} · ${r.month}` : r.tripTitle,
+      name: r.authorName,
+    }));
 const pad = (n: number) => String(n).padStart(2, '0');
 ---
 
@@ -351,7 +361,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
                 <path d="M12 3l7.5 3v5.5c0 4.6-3.1 8-7.5 9.5-4.4-1.5-7.5-4.9-7.5-9.5V6z" />
                 <path d="M8.5 12l2.5 2.5 4.5-5" />
               </svg>
-              Terverifikasi (contoh)
+              {isSample ? 'Terverifikasi (contoh)' : 'Terverifikasi'}
             </span>
           </figcaption>
         </figure>
@@ -361,7 +371,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
       <span class="hc-rq-count" data-rq-count aria-live="polite">
         01 / {pad(ulasan.length)}
       </span>
-      <span class="hc-rq-btns">
+      <span class="hc-rq-btns" style={ulasan.length < 2 ? 'display:none' : undefined}>
         <button type="button" class="hc-circ" data-rq-prev aria-label="Ulasan sebelumnya">
           <svg
             viewBox="0 0 24 24"
@@ -394,6 +404,6 @@ const pad = (n: number) => String(n).padStart(2, '0');
         </button>
       </span>
     </div>
-    <p class="hc-note">Contoh teks. Ulasan asli hanya dari peserta yang berangkat.</p>
+    {isSample && <p class="hc-note">Contoh teks. Ulasan asli hanya dari peserta yang berangkat.</p>}
   </section>
 </div>

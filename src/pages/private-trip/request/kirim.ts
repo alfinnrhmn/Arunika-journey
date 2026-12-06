@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { isSameOriginRequest } from '../../../server/auth/origin';
 import { getDb } from '../../../server/db';
 import { clientIp, rateLimit } from '../../../server/rate-limit';
+import { TURNSTILE_MESSAGE, verifyTurnstile } from '../../../server/turnstile';
 import {
   confirmationRows,
   isQuoteError,
@@ -65,6 +66,10 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
   if (typeof body.website === 'string' && body.website.trim() !== '') {
     return json(200, { ok: true, redirect: '/private-trip/request/konfirmasi' });
   }
+
+  const bot = await verifyTurnstile(body.turnstile, { action: 'request', ip });
+  if (!bot.ok)
+    return json(422, { ok: false, code: 'turnstile', message: TURNSTILE_MESSAGE[bot.reason] });
 
   try {
     const input = parseRequestInput(body);

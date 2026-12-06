@@ -5,7 +5,8 @@
  *
  * Melepas hold yang kedaluwarsa, membuang draf lama, menandai proposal Private Trip yang kedaluwarsa, menyapu
  * pelunasan (lewat jatuh tempo, pengingat, selesai), membatalkan booking yang pelunasannya lewat masa tenggang, memberi
- * tahu waitlist "Beri tahu saya", mengirim tautan ulasan untuk perjalanan yang baru selesai, lalu mengirim antrean email bila pengirim dikonfigurasi.
+ * tahu waitlist "Beri tahu saya", mengirim tautan ulasan untuk perjalanan yang baru selesai, menghapus permintaan
+ * akses staf yang lama, lalu mengirim antrean email bila pengirim dikonfigurasi.
  * Fungsi yang sama dijalankan secara oportunistik saat halaman booking dimuat; skrip ini memastikan semuanya
  * tetap berjalan walau tidak ada pengunjung. Tidak mencetak data pelanggan.
  */
@@ -13,6 +14,7 @@ import { expireHolds, purgeExpiredDrafts, sweepBalances } from '../src/features/
 import { sweepOverdueCancellations } from '../src/features/booking/cancel';
 import { inviteReviews } from '../src/features/reviews';
 import { expireStaleProposals } from '../src/features/quotes/proposal';
+import { purgeOldAccessRequests } from '../src/features/staff/access';
 import { notifyWaitlist } from '../src/features/waitlist';
 import { closeDb, getDb } from '../src/server/db';
 import { emailRuntime, processOutbox } from '../src/server/email';
@@ -26,11 +28,15 @@ try {
   const overdueCancelled = await sweepOverdueCancellations(db);
   const waitlist = await notifyWaitlist(db);
   const reviews = await inviteReviews(db);
+  const access = await purgeOldAccessRequests(db);
   console.log(
     `Hold dilepas: ${JSON.stringify(holds)}; draf dibuang: ${JSON.stringify(drafts)}; proposal kedaluwarsa: ${JSON.stringify(proposals)}`,
   );
   console.log(`Waitlist diberi tahu: ${waitlist.notified}. Undangan ulasan: ${reviews.invited}.`);
   console.log(`Batal otomatis (pelunasan lewat tenggang): ${overdueCancelled}.`);
+  console.log(
+    `Permintaan akses dihapus: menunggu ${access.pending}, sudah diputuskan ${access.decided}.`,
+  );
   console.log(
     `Pelunasan: lewat tempo ${balances.overdue}, pengingat ${balances.reminded}, selesai ${balances.completed}.`,
   );

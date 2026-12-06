@@ -13,6 +13,7 @@ import { calcPrice } from '../../../features/pricing/pricing';
 import { FEW_SEATS_THRESHOLD, seatLabel } from '../../../features/schedules/seats';
 import { formatDateShort, formatDuration, formatRupiah } from '../../../lib/format';
 import type { TripDetail } from '../../../features/trips/queries';
+import Turnstile from '../../Turnstile.astro';
 import { whatsappHref } from './words';
 
 interface Props {
@@ -43,6 +44,10 @@ const NOTIFY_TEXT: Record<string, { ok: boolean; text: string }> = {
   email: { ok: false, text: 'Format email belum benar, contoh: nama@email.com.' },
   setuju: { ok: false, text: 'Centang persetujuan dulu agar kami boleh mengirim email.' },
   batas: { ok: false, text: 'Terlalu banyak percobaan. Coba lagi beberapa saat lagi.' },
+  verifikasi: {
+    ok: false,
+    text: 'Verifikasi keamanan tidak berhasil. Selesaikan verifikasi di atas tombol, lalu kirim lagi.',
+  },
   buka: { ok: true, text: 'Trip ini sudah punya jadwal yang bisa dipesan. Silakan pilih tanggal.' },
 };
 const notify =
@@ -248,6 +253,7 @@ const WaTag = whatsappHref ? 'a' : 'span';
               ditahan untuk saya.
             </span>
           </label>
+          <Turnstile action="beri-tahu" />
           <button class="td-notify-bt" type="submit">
             Beri tahu saya
           </button>

@@ -33,6 +33,9 @@ import {
   type Bookability,
 } from '../../../features/booking';
 import { getDb } from '../../../server/db';
+import Turnstile from '../../../components/Turnstile.astro';
+import { turnstileFormError } from '../../../server/turnstile';
+import { clientIp } from '../../../server/rate-limit';
 import { formatDateShort, formatDuration, formatRupiah } from '../../../lib/format';
 
 maybeHousekeep();
@@ -91,7 +94,22 @@ if (flow) {
   }
 }
 
+// Kursi baru dikunci setelah verifikasi keamanan (Turnstile) lulus; tanpa kunci Turnstile langkah ini dilewati.
+let botError: string | null = null;
 if (flow && view.kind === 'form' && Astro.request.method === 'POST') {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  botError = await turnstileFormError(form, 'bayar', clientIp(Astro.request));
+  if (botError) {
+    Astro.response.status = 422;
+    alert = { tone: 'error', title: 'Verifikasi keamanan belum selesai.', body: botError };
+  }
+}
+if (flow && view.kind === 'form' && Astro.request.method === 'POST' && !botError) {
   const res = await attempt(() => startPayment(db, token));
   if (res.ok) {
     const { booking, accessToken } = res.value;
@@ -310,6 +328,7 @@ const summary = flow
     </div>
 
     <form method="post" action={`/booking/${slug}/bayar`} data-bf-form data-bf-mode="pay">
+      <Turnstile action="bayar" />
       <div class="bf-actions">
         <FlowButton tone="secondary" label="Kembali" href={`/booking/${slug}/data`} data-bf-back />
         <FlowBar

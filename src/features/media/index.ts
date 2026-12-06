@@ -6,6 +6,7 @@ import {
   eq,
   ilike,
   inArray,
+  isNotNull,
   isNull,
   notInArray,
   or,
@@ -15,7 +16,14 @@ import { writeAudit } from '../../server/audit';
 import type { getDb } from '../../server/db';
 import type { Executor } from '../../server/db/codes';
 import { uuidv7 } from '../../server/db/id';
-import { destinations, media, tripItineraryDays, tripMedia, trips } from '../../server/db/schema';
+import {
+  destinations,
+  documentationItems,
+  media,
+  tripItineraryDays,
+  tripMedia,
+  trips,
+} from '../../server/db/schema';
 import type { ObjectStorage } from '../../server/storage';
 import { sniffImage } from './image';
 import {
@@ -118,6 +126,7 @@ const usageSql = sql<number>`(
   + (select count(*) from trip_itinerary_days d where d.media_id = "media"."id")
   + (select count(*) from trip_itinerary_days d where d.lodging->>'mediaId' = "media"."id"::text)
   + (select count(*) from destinations ds where ds.hero_media_id = "media"."id")
+  + (select count(*) from documentation_items di where di.media_id = "media"."id" and di.deleted_at is null)
 )::int`;
 
 const itemColumns = {
@@ -393,6 +402,11 @@ export async function deleteMedia(
     if (Number(usage?.n ?? 0) > 0) {
       throw new MediaError('in_use', 'Foto masih dipakai', { usage: Number(usage!.n) });
     }
+    // Dokumentasi yang sudah dihapus lunak tidak dihitung sebagai pemakaian, tetapi barisnya masih merujuk foto ini
+    // (FK restrict): dibuang bersama fotonya.
+    await tx
+      .delete(documentationItems)
+      .where(and(eq(documentationItems.mediaId, row.id), isNotNull(documentationItems.deletedAt)));
     await tx.delete(media).where(eq(media.id, row.id));
     await writeAudit(tx, {
       actorId: input.actorId,
@@ -572,7 +586,7 @@ export async function removeTripPhoto(
 
 /** Paket yang memakai foto ini di galerinya (untuk halaman detail foto). */
 export async function mediaUsedBy(db: Executor, mediaId: string) {
-  const [gallery, days, dest] = await Promise.all([
+  const [gallery, days, dest, docs] = await Promise.all([
     db
       .select({ id: trips.id, title: trips.title })
       .from(tripMedia)
@@ -592,6 +606,11 @@ export async function mediaUsedBy(db: Executor, mediaId: string) {
       .select({ id: destinations.id, name: destinations.name })
       .from(destinations)
       .where(eq(destinations.heroMediaId, mediaId)),
+    db
+      .select({ id: documentationItems.id, title: trips.title })
+      .from(documentationItems)
+      .innerJoin(trips, eq(trips.id, documentationItems.tripId))
+      .where(and(eq(documentationItems.mediaId, mediaId), isNull(documentationItems.deletedAt))),
   ]);
-  return { gallery, days, destinations: dest };
+  return { gallery, days, destinations: dest, documentation: docs };
 }

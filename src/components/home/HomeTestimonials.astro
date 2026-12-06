@@ -2,111 +2,72 @@
 import { BUSINESS } from '../../content/business';
 import { fi } from './dims';
 import HFIcon from '../hf/HFIcon.astro';
+import { ratingText, reviewByline, siteReviews, VERIFIED_NOTE } from '../../features/reviews/site';
+
+// Ulasan terverifikasi tampil bila sudah ada; selama belum ada satu pun, lima kutipan CONTOH berlabel dipakai.
+const SAMPLE_NOTE = 'Contoh teks. Ulasan asli hanya dari peserta yang berangkat.';
+const SAMPLES = [
+  {
+    foto: 'senja-perahu-tenang',
+    alt: 'Perahu kayu di laut tenang saat senja',
+    q: 'Semua jelas dari awal: harga, jadwal, dan apa yang termasuk. Tidak ada kejutan di hari keberangkatan. Saya bahkan bisa cek sisa kursi dan membayar DP sendiri.',
+    who: 'Nadia K., Bromo Sunrise Experience · Agustus 2026',
+  },
+  {
+    foto: 'perempuan-geladak-perahu',
+    alt: 'Peserta duduk di geladak perahu menatap laut',
+    q: 'Pemandunya sabar dengan ritme orang tua kami. Kami berhenti di tempat yang tepat, tanpa merasa diburu jadwal.',
+    who: 'Bagus W., Dieng Golden Sunrise · Agustus 2026',
+  },
+  {
+    foto: 'jembatan-kayu-mangrove',
+    alt: 'Jembatan kayu tua menuju laut saat senja',
+    q: 'Private Trip kami disusun dari cerita yang kami kirim lewat form. Proposalnya rinci dan terasa dibuat khusus untuk keluarga kami.',
+    who: 'Keluarga Santoso, Wonosobo Family Trip · Juli 2026',
+  },
+  {
+    foto: 'wonosobo-keluarga-teh',
+    alt: 'Keluarga berjalan di kebun teh',
+    q: 'Fajar di kaldera itu sepadan dengan bangun jam tiga pagi. Rombongan kecil, tidak ada rebutan tempat berdiri.',
+    who: 'Laras A., Ijen Blue Fire Sunrise · September 2026',
+  },
+  {
+    foto: 'bintang-laut',
+    alt: 'Bintang laut di perairan dangkal berpasir putih',
+    q: 'Pembayaran DP lewat website mudah dan status booking bisa dicek kapan saja. Rasanya aman sejak awal.',
+    who: 'Yudha P., Karimunjawa Island Escape · Oktober 2026',
+  },
+];
+const { reviews, summary } = await siteReviews({ limit: 5 });
+const slides =
+  reviews.length > 0
+    ? reviews.map((r, i) => {
+        const f = SAMPLES[i % SAMPLES.length]!;
+        return { foto: f.foto, alt: f.alt, q: r.body, who: reviewByline(r), note: VERIFIED_NOTE };
+      })
+    : SAMPLES.map((f) => ({ ...f, note: SAMPLE_NOTE }));
+const ratingLine = summary
+  ? `Rating: ${ratingText(summary)}`
+  : `Rating: ${BUSINESS.rating.average} / 5 dari ${BUSINESS.rating.count} ulasan (contoh)`;
+const many = slides.length > 1;
 ---
 
 <section id="tm" class="hp61 hd">
   <div class="tm">
     <a href="/dokumentasi" class="tm-card hp-link">
-      <div class="tslide on">
-        <img
-          class="cover"
-          {...fi('senja-perahu-tenang')}
-          loading="lazy"
-          decoding="async"
-          alt="Perahu kayu di laut tenang saat senja"
-        />
-        <div class="hp62"></div>
-        <div class="tq">
-          <p>
-            Semua jelas dari awal: harga, jadwal, dan apa yang termasuk. Tidak ada kejutan di hari
-            keberangkatan. Saya bahkan bisa cek sisa kursi dan membayar DP sendiri.
-          </p>
-          <div class="tn">
-            <div class="tn1">— Nadia K., Bromo Sunrise Experience · Agustus 2026</div>
-            <div class="tn2">Contoh teks. Ulasan asli hanya dari peserta yang berangkat.</div>
+      {slides.map((sl, i) => (
+        <div class:list={['tslide', { on: i === 0 }]}>
+          <img class="cover" {...fi(sl.foto)} loading="lazy" decoding="async" alt={sl.alt} />
+          <div class="hp62"></div>
+          <div class="tq">
+            <p>{sl.q}</p>
+            <div class="tn">
+              <div class="tn1">— {sl.who}</div>
+              <div class="tn2">{sl.note}</div>
+            </div>
           </div>
         </div>
-      </div>
-      <div class="tslide">
-        <img
-          class="cover"
-          {...fi('perempuan-geladak-perahu')}
-          loading="lazy"
-          decoding="async"
-          alt="Peserta duduk di geladak perahu menatap laut"
-        />
-        <div class="hp62"></div>
-        <div class="tq">
-          <p>
-            Pemandunya sabar dengan ritme orang tua kami. Kami berhenti di tempat yang tepat, tanpa
-            merasa diburu jadwal.
-          </p>
-          <div class="tn">
-            <div class="tn1">— Bagus W., Dieng Golden Sunrise · Agustus 2026</div>
-            <div class="tn2">Contoh teks. Ulasan asli hanya dari peserta yang berangkat.</div>
-          </div>
-        </div>
-      </div>
-      <div class="tslide">
-        <img
-          class="cover"
-          {...fi('jembatan-kayu-mangrove')}
-          loading="lazy"
-          decoding="async"
-          alt="Jembatan kayu tua menuju laut saat senja"
-        />
-        <div class="hp62"></div>
-        <div class="tq">
-          <p>
-            Private Trip kami disusun dari cerita yang kami kirim lewat form. Proposalnya rinci dan
-            terasa dibuat khusus untuk keluarga kami.
-          </p>
-          <div class="tn">
-            <div class="tn1">— Keluarga Santoso, Wonosobo Family Trip · Juli 2026</div>
-            <div class="tn2">Contoh teks. Ulasan asli hanya dari peserta yang berangkat.</div>
-          </div>
-        </div>
-      </div>
-      <div class="tslide">
-        <img
-          class="cover"
-          {...fi('wonosobo-keluarga-teh')}
-          loading="lazy"
-          decoding="async"
-          alt="Keluarga berjalan di kebun teh"
-        />
-        <div class="hp62"></div>
-        <div class="tq">
-          <p>
-            Fajar di kaldera itu sepadan dengan bangun jam tiga pagi. Rombongan kecil, tidak ada
-            rebutan tempat berdiri.
-          </p>
-          <div class="tn">
-            <div class="tn1">— Laras A., Ijen Blue Fire Sunrise · September 2026</div>
-            <div class="tn2">Contoh teks. Ulasan asli hanya dari peserta yang berangkat.</div>
-          </div>
-        </div>
-      </div>
-      <div class="tslide">
-        <img
-          class="cover"
-          {...fi('bintang-laut')}
-          loading="lazy"
-          decoding="async"
-          alt="Bintang laut di perairan dangkal berpasir putih"
-        />
-        <div class="hp62"></div>
-        <div class="tq">
-          <p>
-            Pembayaran DP lewat website mudah dan status booking bisa dicek kapan saja. Rasanya aman
-            sejak awal.
-          </p>
-          <div class="tn">
-            <div class="tn1">— Yudha P., Karimunjawa Island Escape · Oktober 2026</div>
-            <div class="tn2">Contoh teks. Ulasan asli hanya dari peserta yang berangkat.</div>
-          </div>
-        </div>
-      </div>
+      ))}
     </a>
     <div class="tm-side">
       <div class="tm-dark">
@@ -156,13 +117,11 @@ import HFIcon from '../hf/HFIcon.astro';
               <HFIcon name={'star'} size={'16'} />
               <HFIcon name={'star'} size={'16'} />
             </div>
-            <div class="hp68">
-              Rating: {BUSINESS.rating.average} / 5 dari {BUSINESS.rating.count} ulasan
-            </div>
+            <div class="hp68">{ratingLine}</div>
           </div>
         </div>
       </div>
-      <div class="tm-nav">
+      <div class="tm-nav" style={many ? undefined : 'display:none'}>
         <span id="tprev" class="tb" role="button" tabindex="0" aria-label="Testimoni sebelumnya">
           <svg
             viewBox="0 0 24 24"
@@ -198,7 +157,7 @@ import HFIcon from '../hf/HFIcon.astro';
           </svg>
         </span>
         <span class="tcount">
-          <b id="tcur">1</b>/5
+          <b id="tcur">1</b>/{slides.length}
         </span>
       </div>
     </div>

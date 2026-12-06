@@ -17,6 +17,7 @@ import {
 } from '../../../content/private-request';
 import RequestField from './RequestField.astro';
 import RequestNext from './RequestNext.astro';
+import { ratingText, siteReviews } from '../../../features/reviews/site';
 
 interface Props {
   /** Tanggal hari ini (yyyy-mm-dd, WIB): batas awal kolom tanggal. */
@@ -24,6 +25,12 @@ interface Props {
 }
 const { min } = Astro.props;
 const chips = [...suggestedDestinations, unsureDestination];
+// Rating dari ulasan terverifikasi bila ada; bila belum, angka CONTOH diberi label.
+const { summary } = await siteReviews({ limit: 1 });
+const trust = [
+  summary ? `Rating peserta: ${ratingText(summary)}` : `${c.trust[0]} (contoh)`,
+  ...c.trust.slice(1),
+];
 ---
 
 <section class="pr-step" id="langkah-1" data-pr-step="1" aria-labelledby="pr-h-1">
@@ -316,7 +323,7 @@ const chips = [...suggestedDestinations, unsureDestination];
       </p>
     </div>
     <div class="pr-card pr-trust">
-      {c.trust.map((t, i) => (
+      {trust.map((t, i) => (
         <p>
           <HFIcon name={i === 0 ? 'users' : 'shield'} size={16} />
           {t}

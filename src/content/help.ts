@@ -1,8 +1,9 @@
 /**
  * Isi Pusat Bantuan (/help): FAQ, panduan booking, informasi pembayaran, ringkasan refund, ringkasan S&K.
  *
- * SEMENTARA: data statis dari frame desain. Nanti diganti data dari server (CMS: tabel FAQ dan halaman
- * bantuan) tanpa mengubah komponen di `src/components/help/**`. Teks diambil apa adanya; angka contoh
+ * Ini ISI BAWAAN. FAQ dapat disunting dari Dashboard > Halaman (features/pages): setelah diterbitkan dari sana,
+ * situs memakai isi terbitan dan bagian `faqs` di sini hanya menjadi cadangan/bawaan. Bagian lain (panduan,
+ * pembayaran, ringkasan refund, S&K) masih dari berkas ini. Teks diambil apa adanya; angka contoh
  * tetap berlabel contoh; identitas, kontak, dan estimasi diambil dari profil usaha contoh (content/business.ts).
  * JANGAN mengisi placeholder dengan karangan sendiri.
  *
