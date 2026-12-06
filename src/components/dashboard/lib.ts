@@ -533,6 +533,31 @@ export function destinationFlash(result: string | null, error: string | null): F
   return null;
 }
 
+// ---- Dokumentasi ----
+
+const DOC_RESULTS: Record<string, Flash> = {
+  dibuat: { tone: 'ok', text: 'Dokumentasi ditambahkan.' },
+  tersimpan: { tone: 'ok', text: 'Perubahan dokumentasi tersimpan.' },
+  tampil: { tone: 'ok', text: 'Dokumentasi tampil di halaman Dokumentasi situs.' },
+  draf: { tone: 'ok', text: 'Dokumentasi dijadikan draf dan tidak tampil di situs.' },
+  disembunyikan: { tone: 'ok', text: 'Dokumentasi disembunyikan dari situs.' },
+  dihapus: { tone: 'ok', text: 'Dokumentasi dihapus. Fotonya tetap ada di Pustaka Media.' },
+};
+const DOC_ERRORS: Record<string, Flash> = {
+  'tidak-ditemukan': { tone: 'bad', text: 'Dokumentasi tidak ditemukan atau sudah dihapus.' },
+  status: {
+    tone: 'bad',
+    text: 'Status dokumentasi sudah berubah. Muat ulang halaman untuk melihat keadaan terbaru.',
+  },
+  aksi: { tone: 'bad', text: 'Aksi tidak dikenal. Tidak ada yang diubah.' },
+};
+/** Kilas balik halaman Dokumentasi: kunci tetap dari redirect dipetakan ke teks (nilai query tidak dipantulkan). */
+export function docFlash(result: string | null, error: string | null): Flash | null {
+  if (error && Object.hasOwn(DOC_ERRORS, error)) return DOC_ERRORS[error]!;
+  if (result && Object.hasOwn(DOC_RESULTS, result)) return DOC_RESULTS[result]!;
+  return null;
+}
+
 // ---- Paket Trip ----
 
 const TRIP_RESULTS: Record<string, Flash> = {

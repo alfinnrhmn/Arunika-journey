@@ -374,6 +374,14 @@ const sizeText = (n: number) =>
                     {usedBy.destinations.map((d) => (
                       <li>{d.name} (destinasi)</li>
                     ))}
+                    {usedBy.documentation.map((d) => (
+                      <li>
+                        <a class="ac" href={`/dashboard/dokumentasi/${d.id}`}>
+                          {d.title}
+                        </a>{' '}
+                        (dokumentasi)
+                      </li>
+                    ))}
                   </ul>
                 )}
               </dd>

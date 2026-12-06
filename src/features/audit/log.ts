@@ -119,6 +119,10 @@ export const ACTION_LABEL: Record<string, string> = {
   'user.deactivated': 'Menonaktifkan pengguna',
   'user.reactivated': 'Mengaktifkan pengguna',
   'user.role_changed': 'Mengubah peran pengguna',
+  'documentation.created': 'Menambah dokumentasi',
+  'documentation.updated': 'Mengubah dokumentasi',
+  'documentation.status_changed': 'Mengubah status dokumentasi',
+  'documentation.deleted': 'Menghapus dokumentasi',
   'user.password_reset': 'Mengatur ulang kata sandi',
   'user.password_link_issued': 'Membuat tautan atur ulang sandi',
   'access_request.approved': 'Menyetujui permintaan akses',
@@ -144,6 +148,7 @@ export const ENTITY_LABEL: Record<string, string> = {
   cancellation_policy: 'Kebijakan batal',
   user: 'Pengguna',
   access_request: 'Permintaan akses',
+  documentation: 'Dokumentasi',
   audit: 'Log audit',
 };
 
