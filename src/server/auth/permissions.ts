@@ -26,7 +26,7 @@ export const ABILITIES = {
   /** Paket dan Destinasi: konten dapat diubah keduanya; harga hanya Owner (admin ditolak). */
   'paket.konten': BOTH,
   'paket.harga': OWNER,
-  /** Halaman, Post/Journal, Dokumentasi, Testimoni, Media, Sampah. */
+  /** Halaman, Journal, Dokumentasi, Testimoni, Media, Sampah. */
   'konten.kelola': BOTH,
   /** Dokumen legal: admin hanya menyusun draf; hanya Owner yang menerbitkan. */
   'legal.draf': BOTH,
