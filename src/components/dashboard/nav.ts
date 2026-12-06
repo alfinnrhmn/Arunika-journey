@@ -111,7 +111,13 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Konten (CMS)',
     items: [
-      { key: 'halaman', label: 'Halaman', icon: 'layout', ability: 'konten.kelola' },
+      {
+        key: 'halaman',
+        label: 'Halaman',
+        icon: 'layout',
+        ability: 'konten.kelola',
+        href: '/dashboard/halaman',
+      },
       {
         key: 'journal',
         label: 'Journal',

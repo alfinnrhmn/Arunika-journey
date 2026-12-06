@@ -119,6 +119,8 @@ export const ACTION_LABEL: Record<string, string> = {
   'user.deactivated': 'Menonaktifkan pengguna',
   'user.reactivated': 'Mengaktifkan pengguna',
   'user.role_changed': 'Mengubah peran pengguna',
+  'page.published': 'Menerbitkan isi halaman',
+  'page.reset': 'Mengembalikan halaman ke isi bawaan',
   'documentation.created': 'Menambah dokumentasi',
   'documentation.updated': 'Mengubah dokumentasi',
   'documentation.status_changed': 'Mengubah status dokumentasi',
@@ -149,6 +151,7 @@ export const ENTITY_LABEL: Record<string, string> = {
   user: 'Pengguna',
   access_request: 'Permintaan akses',
   documentation: 'Dokumentasi',
+  page: 'Halaman',
   audit: 'Log audit',
 };
 

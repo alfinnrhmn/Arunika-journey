@@ -13,9 +13,10 @@ import HFIcon from '../components/hf/HFIcon.astro';
 import FaqAccordion from '../components/help/FaqAccordion.astro';
 import LegalCta from '../components/legal/LegalCta.astro';
 import Inline from '../components/legal/Inline.astro';
+import { publicFaq } from '../features/pages';
+import { getDb } from '../server/db';
 import {
   faqCategories,
-  faqs,
   guides,
   helpTopics,
   paymentRows,
@@ -27,6 +28,8 @@ import {
 } from '../content/help';
 
 const num = (n: number) => String(n).padStart(2, '0');
+// FAQ dari dashboard (Halaman) bila sudah diterbitkan; bila belum, isi bawaan di content/help. Butir pertama terbuka.
+const faqItems = (await publicFaq(getDb(), 'help-faq')).map((f, i) => ({ ...f, open: i === 0 }));
 ---
 
 <Public
@@ -97,7 +100,7 @@ const num = (n: number) => String(n).padStart(2, '0');
             Pilih topik untuk menyaring pertanyaan. Tidak ketemu jawabannya?{' '}
             <a href="/contact">Tulis kepada kami</a>.
           </p>
-          <FaqAccordion items={faqs} categories={faqCategories} variant="line" idPrefix="faq" />
+          <FaqAccordion items={faqItems} categories={faqCategories} variant="line" idPrefix="faq" />
         </section>
 
         <section class="hp-sec" id="panduan" aria-labelledby="panduan-h">
