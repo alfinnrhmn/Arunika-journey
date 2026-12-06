@@ -38,7 +38,8 @@ export const docsHero = {
   titleA: 'Dokumentasi',
   titleB: 'trip',
   titleI: 'asli',
-  text: 'Foto dan video dari perjalanan yang benar-benar berangkat, lengkap dengan nama trip dan bulan keberangkatan. Jelajahi empat destinasi kami, atau saring berdasarkan jenis trip dan format. Foto di sini adalah contoh tata letak dengan foto contoh.',
+  text: 'Foto dan video dari perjalanan yang benar-benar berangkat, lengkap dengan nama trip dan bulan keberangkatan. Jelajahi empat destinasi kami, atau saring berdasarkan jenis trip dan format.',
+  sampleNote: 'Foto di sini adalah contoh tata letak dengan foto contoh.',
   main: { foto: 'potret-perempuan-tenun', alt: 'Potret perempuan penenun tersenyum' },
   second: { foto: 'haluan-perahu-laut', alt: 'Haluan perahu menembus laut tenang' },
 } as const;

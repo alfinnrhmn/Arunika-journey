@@ -119,7 +119,13 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
         ability: 'konten.kelola',
         href: '/dashboard/journal',
       },
-      { key: 'dokumentasi', label: 'Dokumentasi', icon: 'camera', ability: 'konten.kelola' },
+      {
+        key: 'dokumentasi',
+        label: 'Dokumentasi',
+        icon: 'camera',
+        ability: 'konten.kelola',
+        href: '/dashboard/dokumentasi',
+      },
       {
         key: 'testimoni',
         label: 'Testimoni',

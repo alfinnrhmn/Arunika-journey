@@ -2,6 +2,12 @@
 // Hero Destinasi dan Dokumentasi: judul + pengantar, dua foto bertumpuk, dan indeks empat destinasi (tautan anchor).
 import { docsHero as h, destinations } from '../../content/documentation';
 import { bp } from '../about/photo';
+
+interface Props {
+  /** Ada destinasi yang masih memakai foto contoh: catatan "foto contoh" ditampilkan. */
+  sample?: boolean;
+}
+const { sample = true } = Astro.props;
 ---
 
 <section class="dc-hero">
@@ -10,7 +16,7 @@ import { bp } from '../about/photo';
     <h1>
       {h.titleA} {h.titleB} <i>{h.titleI}</i>
     </h1>
-    <p>{h.text}</p>
+    <p>{sample ? `${h.text} ${h.sampleNote}` : h.text}</p>
   </div>
   <div class="dc-hero-pics">
     <div class="dc-hero-ph dc-hero-main">

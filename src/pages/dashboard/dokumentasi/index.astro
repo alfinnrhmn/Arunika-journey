@@ -1,0 +1,216 @@
+---
+// Dokumentasi (CMS): foto dari trip yang sudah berangkat untuk halaman /dokumentasi. Daftar dengan tab status
+// (GET, tanpa JavaScript) dan aksi cepat lewat POST di halaman ini (field `aksi`): tampilkan, jadikan draf,
+// sembunyikan, dan hapus (lunak). Tambah dan ubah ada di halaman tersendiri. Aturan di features/documentation/admin.ts.
+// Izin `konten.kelola` dicek di server.
+import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-jadwal.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Badge from '../../../components/dashboard/Badge.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import { docFlash, stamp } from '../../../components/dashboard/lib';
+import {
+  DOC_STATUS_LABEL,
+  DOC_TABS,
+  DOC_TAB_LABEL,
+  deleteDocItem,
+  isDocError,
+  listDocItems,
+  parseDocTab,
+  setDocStatus,
+  type DocStatus,
+} from '../../../features/documentation/admin';
+import { monthLabel } from '../../../features/reviews';
+import { guard, isUuid } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+import { mediaUrl } from '../../../lib/photo';
+
+const g = guard(Astro.locals, 'konten.kelola');
+if ('response' in g) return g.response;
+const db = getDb();
+const self = '/dashboard/dokumentasi';
+
+const params = Astro.url.searchParams;
+const tab = parseDocTab(params.get('tab'));
+
+if (Astro.request.method === 'POST') {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  const text = (k: string, max: number) => {
+    const v = form?.get(k);
+    return typeof v === 'string' ? v.slice(0, max) : '';
+  };
+  const aksi = text('aksi', 20);
+  const id = text('id', 40);
+  const STATUS: Record<string, [DocStatus, string]> = {
+    tampilkan: ['approved', 'tampil'],
+    draf: ['pending', 'draf'],
+    sembunyikan: ['rejected', 'disembunyikan'],
+  };
+  if (!isUuid(id) || !(aksi === 'hapus' || Object.hasOwn(STATUS, aksi))) {
+    return Astro.redirect(`${self}?galat=aksi`, 303);
+  }
+  try {
+    if (aksi === 'hapus') {
+      await deleteDocItem(db, { id, actorId: g.staff.id });
+      return Astro.redirect(`${self}?hasil=dihapus`, 303);
+    }
+    const [to, result] = STATUS[aksi]!;
+    await setDocStatus(db, { id, actorId: g.staff.id, to });
+    return Astro.redirect(`${self}?hasil=${result}`, 303);
+  } catch (e) {
+    if (!isDocError(e)) throw e;
+    return Astro.redirect(
+      `${self}?galat=${e.code === 'not_found' ? 'tidak-ditemukan' : 'status'}`,
+      303,
+    );
+  }
+}
+
+const flash = docFlash(params.get('hasil'), params.get('galat'));
+const { items, counts } = await listDocItems(db, { tab });
+const tone = { approved: 'ok', pending: 'neutral', rejected: 'warn' } as const;
+const tabUrl = (t: string) => (t === 'semua' ? self : `${self}?tab=${t}`);
+---
+
+<Dashboard title="Dokumentasi" crumb={['Konten (CMS)', 'Dokumentasi']} active="dokumentasi">
+  <div class="d-ph">
+    <div>
+      <h1>Dokumentasi</h1>
+      <p>
+        {counts.tampil} dari {counts.semua} dokumentasi tampil di halaman Dokumentasi situs.
+      </p>
+    </div>
+    <a class="d-bt" data-tone="primary" href="/dashboard/dokumentasi/baru">
+      Tambah dokumentasi
+    </a>
+  </div>
+
+  {flash && (
+    <div class="d-flash" data-tone={flash.tone} role="status">
+      <Icon name={flash.tone === 'bad' ? 'alert' : 'check'} size={16} />
+      <span>{flash.text}</span>
+    </div>
+  )}
+
+  <nav class="d-chips" aria-label="Status dokumentasi">
+    {DOC_TABS.map((t) => (
+      <a class="d-ch" href={tabUrl(t)} aria-current={t === tab ? 'page' : undefined}>
+        <span>{DOC_TAB_LABEL[t]}</span>
+        <i>{counts[t]}</i>
+      </a>
+    ))}
+  </nav>
+
+  <section class="d-pn" aria-labelledby="judul-daftar">
+    <header>
+      <h2 id="judul-daftar">{tab === 'semua' ? 'Daftar dokumentasi' : DOC_TAB_LABEL[tab]}</h2>
+      <span class="d-help">Urut: terakhir diubah</span>
+    </header>
+    {items.length === 0 ? (
+      <div class="d-empty">
+        <b>{tab === 'semua' ? 'Belum ada dokumentasi' : 'Tidak ada dokumentasi di tab ini'}</b>
+        {tab === 'semua' ? (
+          <>
+            Sampai ada yang berstatus Tampil, halaman Dokumentasi situs memakai foto contoh.
+            Tambahkan lewat tombol{' '}
+            <a class="ac" href="/dashboard/dokumentasi/baru">
+              Tambah dokumentasi
+            </a>
+            .
+          </>
+        ) : (
+          <>
+            <a class="ac" href={self}>
+              Lihat semua
+            </a>
+          </>
+        )}
+      </div>
+    ) : (
+      <table class="d-tbl">
+        <caption class="d-sr">Daftar dokumentasi menurut waktu diubah</caption>
+        <thead>
+          <tr>
+            <th scope="col">Foto</th>
+            <th scope="col">Keterangan</th>
+            <th scope="col">Paket</th>
+            <th scope="col">Status</th>
+            <th scope="col">Diubah</th>
+            <th scope="col">
+              <span class="d-sr">Aksi</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((d) => (
+            <tr>
+              <td>
+                <span class="t-thumb" aria-hidden="true">
+                  <img src={mediaUrl(d.thumbKey ?? d.mediaKey)} alt="" loading="lazy" />
+                </span>
+              </td>
+              <th scope="row">{d.caption}</th>
+              <td>
+                {d.tripTitle ?? <span class="d-help">Paket dihapus</span>}
+                {d.departureDate && <span class="sub">{monthLabel(d.departureDate)}</span>}
+              </td>
+              <td>
+                <Badge tone={tone[d.status]} label={DOC_STATUS_LABEL[d.status]} />
+              </td>
+              <td>{stamp(d.updatedAt, true)}</td>
+              <td class="r-acts">
+                <a class="d-bt" data-size="sm" href={`${self}/${d.id}`}>
+                  Ubah
+                </a>
+                {d.status !== 'approved' && (
+                  <form method="post" action={self} data-once>
+                    <input type="hidden" name="id" value={d.id} />
+                    <input type="hidden" name="aksi" value="tampilkan" />
+                    <button class="d-bt" data-size="sm" type="submit">
+                      Tampilkan
+                    </button>
+                  </form>
+                )}
+                {d.status === 'approved' && (
+                  <form method="post" action={self} data-once>
+                    <input type="hidden" name="id" value={d.id} />
+                    <input type="hidden" name="aksi" value="sembunyikan" />
+                    <button class="d-bt" data-size="sm" type="submit">
+                      Sembunyikan
+                    </button>
+                  </form>
+                )}
+                <form
+                  method="post"
+                  action={self}
+                  data-once
+                  data-confirm="Hapus dokumentasi ini? Fotonya tetap ada di Pustaka Media."
+                >
+                  <input type="hidden" name="id" value={d.id} />
+                  <input type="hidden" name="aksi" value="hapus" />
+                  <button class="d-bt" data-tone="danger" data-size="sm" type="submit">
+                    Hapus
+                  </button>
+                </form>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    )}
+    <p class="d-note">
+      Hanya dokumentasi berstatus Tampil yang muncul di situs, dan hanya bila paketnya terbit serta
+      punya destinasi. Selama belum ada dokumentasi Tampil untuk sebuah destinasi, halaman situs
+      memakai foto contoh untuk destinasi itu.
+    </p>
+  </section>
+</Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>

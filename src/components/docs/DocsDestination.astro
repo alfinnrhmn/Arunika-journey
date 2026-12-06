@@ -2,17 +2,36 @@
 // Satu destinasi: panorama bernama besar, ringkasan + dua tombol, lalu deret dokumentasi bergaya majalah.
 // Panorama memakai foto utama destinasi dari dashboard bila ada; bila tidak, foto situs bawaan.
 import HFArrowButton from '../hf/HFArrowButton.astro';
-import { docsCaption, docsFilters, type Destination } from '../../content/documentation';
+import {
+  docsCaption,
+  docsFilters,
+  type Destination,
+  type DocFormat,
+  type DocKind,
+} from '../../content/documentation';
 import type { DestinationPhoto } from '../../features/destinations/queries';
+import type { PhotoRef } from '../../features/media/thumb';
 import { photoImg } from '../../lib/photo';
 import { bp } from '../about/photo';
+
+/** Butir yang ditampilkan: foto contoh (`foto`, berkas situs) atau dokumentasi dari dashboard (`photo`). */
+export interface ShownDoc {
+  kind: DocKind;
+  format: DocFormat;
+  title: string;
+  alt: string;
+  foto?: string;
+  photo?: PhotoRef;
+  /** Keterangan di bawah judul dan di foto; bawaan "Dokumentasi peserta · 2026" (contoh). */
+  meta?: string;
+}
 
 interface Props {
   dest: Destination;
   index: number;
   total: number;
   /** Item yang lolos filter. */
-  items: Destination['items'];
+  items: ShownDoc[];
   /** Foto utama dari dashboard (menggantikan panorama bawaan). */
   photo?: DestinationPhoto | null;
 }
@@ -63,15 +82,23 @@ const kindLabel = { open: 'Open Trip', private: 'Private Trip' } as const;
           <figure>
             <div class="dc-im">
               <div class="dc-px" data-parallax>
-                <img class="cover" {...bp(it.foto)} loading="lazy" decoding="async" alt={it.alt} />
+                <img
+                  class="cover"
+                  {...(it.photo
+                    ? photoImg(it.photo, '(min-width: 1280px) 30vw, 90vw')
+                    : bp(it.foto!))}
+                  loading="lazy"
+                  decoding="async"
+                  alt={it.alt}
+                />
               </div>
               <span class="dc-tg">{kindLabel[it.kind]}</span>
               {it.format === 'video' && <span class="dc-vd">Video</span>}
-              <span class="dc-ovc">{docsCaption}</span>
+              <span class="dc-ovc">{it.meta ?? docsCaption}</span>
             </div>
             <figcaption class="dc-cap">
               <span class="dc-ct">{it.title}</span>
-              <small>{docsCaption}</small>
+              <small>{it.meta ?? docsCaption}</small>
             </figcaption>
           </figure>
         </li>
