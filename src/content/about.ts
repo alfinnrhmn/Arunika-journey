@@ -1,8 +1,8 @@
 /**
  * Isi halaman Tentang Kami (/about) dan Kontak (/contact).
  *
- * SEMENTARA: berbentuk data statis; nanti diganti data dari server/CMS (profil perusahaan, tim, ulasan,
- * kanal kontak). Teks diambil apa adanya dari rancangan Doop. Isian yang belum diketahui tetap berupa
+ * Ini ISI BAWAAN. FAQ Tentang Kami dapat disunting dari Dashboard > Halaman; ulasan nyata menggantikan contoh
+ * bila ada (features/reviews/site.ts). Profil perusahaan, tim, dan kanal kontak masih dari berkas ini. Teks diambil apa adanya dari rancangan Doop. Isian yang belum diketahui tetap berupa
  * data contoh. Nilai identitas, kontak, dan estimasi layanan diambil dari profil usaha CONTOH (content/business.ts); nama orang dan
  * ulasan adalah contoh fiktif. Ganti di sana atau di sini saat dipakai usaha sungguhan.
  * `foto` adalah nama berkas di public/foto (tanpa .webp).

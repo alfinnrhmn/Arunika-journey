@@ -1,10 +1,10 @@
 /**
  * Isi halaman Destinasi dan Dokumentasi (/dokumentasi): empat destinasi dengan galeri dokumentasi trip.
  *
- * SEMENTARA: data statis; nanti diganti data dari server/CMS (Pustaka Media: foto/video dokumentasi dengan nama
- * trip dan bulan keberangkatan, jenis trip, format). Teks diambil apa adanya dari rancangan Doop. Foto di
- * rancangan adalah contoh tata letak; di sini dipetakan ke foto situs di public/foto (tanpa .webp). Keterangan
- * Keterangan, angka, dan ulasan adalah CONTOH sampai dokumentasi asli tersedia.
+ * Ini FOTO CONTOH per destinasi. Dokumentasi asli dikelola dari Dashboard > Dokumentasi (features/documentation):
+ * destinasi yang sudah punya butir berstatus Tampil memakai butir asli, yang belum tetap memakai contoh di sini.
+ * Teks diambil apa adanya dari rancangan Doop. Foto di rancangan adalah contoh tata letak; di sini dipetakan ke
+ * foto situs di public/foto (tanpa .webp). Keterangan dan angka adalah CONTOH sampai dokumentasi asli tersedia.
  */
 import { BUSINESS } from './business';
 
