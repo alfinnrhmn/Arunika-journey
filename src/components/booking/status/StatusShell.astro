@@ -53,41 +53,43 @@ const {
 >
   <div class="bs-page">
     <CheckoutHeader label={step === 4 ? 'Konfirmasi' : step === 3 ? 'Pembayaran' : undefined} />
-    <section class="bs-top">
-      {step && (
-        <div class="bs-top-step">
-          <Stepper current={step} note={stepNote} />
+    <main>
+      <section class="bs-top">
+        {step && (
+          <div class="bs-top-step">
+            <Stepper current={step} note={stepNote} />
+          </div>
+        )}
+        <div class="bs-title" data-display={display ? 'yes' : 'no'}>
+          <div>
+            <span class="hand bs-hand">{hand}</span>
+            <h1>
+              {lead} <i>{em}</i>
+            </h1>
+            <p class="bs-lede">{lede}</p>
+            <p class="bs-code">
+              Kode booking <b>{view.code}</b>
+            </p>
+          </div>
+          <div class="bs-badge">
+            <HFBadge label={badge.label} tone={badge.tone} />
+          </div>
         </div>
-      )}
-      <div class="bs-title" data-display={display ? 'yes' : 'no'}>
-        <div>
-          <span class="hand bs-hand">{hand}</span>
-          <h1>
-            {lead} <i>{em}</i>
-          </h1>
-          <p class="bs-lede">{lede}</p>
-          <p class="bs-code">
-            Kode booking <b>{view.code}</b>
+        {notice && (
+          <p class="bs-notice" role="status">
+            {notice}
           </p>
+        )}
+      </section>
+      <section class="bs-body">
+        <div class="bs-main">
+          <slot />
         </div>
-        <div class="bs-badge">
-          <HFBadge label={badge.label} tone={badge.tone} />
+        <div class="bs-side">
+          <OrderSummary view={view} trip={trip} />
         </div>
-      </div>
-      {notice && (
-        <p class="bs-notice" role="status">
-          {notice}
-        </p>
-      )}
-    </section>
-    <section class="bs-body">
-      <div class="bs-main">
-        <slot />
-      </div>
-      <div class="bs-side">
-        <OrderSummary view={view} trip={trip} />
-      </div>
-    </section>
+      </section>
+    </main>
     <CheckoutFooter />
   </div>
 </Public>
