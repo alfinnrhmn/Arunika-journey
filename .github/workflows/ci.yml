@@ -25,6 +25,7 @@ jobs:
     outputs:
       data: ${{ steps.f.outputs.data }}
       infra: ${{ steps.f.outputs.infra }}
+      e2e: ${{ steps.f.outputs.e2e }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,7 +39,7 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: |
-          all() { echo "data=true" >> "$GITHUB_OUTPUT"; echo "infra=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          all() { for k in data infra e2e; do echo "$k=true" >> "$GITHUB_OUTPUT"; done; exit 0; }
           if [ "$EVENT" = "pull_request" ] && [ "$BASE_REF" = "main" ]; then all; fi
           if [ "$EVENT" = "workflow_dispatch" ]; then all; fi
           if [ "$EVENT" = "pull_request" ]; then base="$PR_BASE"; else base="$PUSH_BEFORE"; fi
@@ -50,6 +51,9 @@ jobs:
             echo "data=true" >> "$GITHUB_OUTPUT"; else echo "data=false" >> "$GITHUB_OUTPUT"; fi
           if echo "$files" | grep -qE '^(Dockerfile|entrypoint\.sh|docker-compose\.yml|\.dockerignore|deploy/|drizzle/|scripts/|package(-lock)?\.json)'; then
             echo "infra=true" >> "$GITHUB_OUTPUT"; else echo "infra=false" >> "$GITHUB_OUTPUT"; fi
+          # e2e hanya bila ujinya atau dependensinya berubah (selain itu: PR ke main dan pemicu manual).
+          if echo "$files" | grep -qE '^(tests/e2e/|playwright\.config\.ts|package(-lock)?\.json)'; then
+            echo "e2e=true" >> "$GITHUB_OUTPUT"; else echo "e2e=false" >> "$GITHUB_OUTPUT"; fi
 
   verify:
     name: Lint, tipe, tes unit, build
@@ -158,6 +162,48 @@ jobs:
       # Tes yang dilewati bukan bukti lulus: dianggap gagal.
       - name: Pastikan tidak ada tes yang dilewati
         run: node scripts/check-no-skips.mjs vitest-integration.json
+
+  e2e:
+    name: Uji e2e (Playwright)
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+        env:
+          POSTGRES_USER: arunika
+          POSTGRES_PASSWORD: arunika-test-only
+          POSTGRES_DB: arunika_e2e_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U arunika -d arunika_e2e_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Database uji sekali pakai di dalam runner; namanya wajib mengandung "test".
+      E2E_DATABASE_URL: postgres://arunika:arunika-test-only@localhost:5432/arunika_e2e_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Peramban sesuai versi @playwright/test yang dikunci di package-lock.
+      - run: npx playwright install --with-deps chromium
+
+      - run: npm run build
+
+      - run: npm run test:e2e
 
   docker:
     name: Build dan jalankan image Docker

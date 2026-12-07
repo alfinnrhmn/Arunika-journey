@@ -8,6 +8,7 @@ dist/
 .DS_Store
 playwright-report/
 test-results/
+.e2e/
 coverage/
 
 # Dokumen klien dan bahan referensi: JANGAN diunggah ke repo publik.
