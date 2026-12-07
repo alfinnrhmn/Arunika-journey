@@ -10,6 +10,7 @@ Server Linux + Docker Compose: PostgreSQL 17, aplikasi Astro (Node), dan Caddy (
 - Versi foto: saat unggah sharp membuat versi kecil WebP 480 px (dashboard, kartu paket, srcset) dan, untuk foto lebih lebar dari 1600 px atau di atas 600 KB, versi 1600 px yang dipakai situs publik sebagai pengganti aslinya. Foto bawaan dan unggahan lama dilengkapi sedikit demi sedikit di latar belakang saat Pustaka Media dibuka.
 - Berkas (bukti bayar, Pustaka Media): bawaan `STORAGE_DRIVER=local` di volume Docker `uploads` (ikut `backup.sh`). Untuk server tanpa disk tetap: `STORAGE_DRIVER=r2` dengan variabel `R2_*` (lihat `.env.release.example`).
 - Turnstile: isi `TURNSTILE_SITE` dan `TURNSTILE_SECRET` agar form publik meminta verifikasi anti-bot; kosong = mati.
+- CSP: bawaan mode lapor (`CSP_MODE=report-only`). Pantau baris `[csp]` di log aplikasi setelah rilis; laporan dari ekstensi peramban pengunjung wajar ada. Bila tidak ada pelanggaran dari situs sendiri, isi `CSP_MODE=enforce` (kembali ke `report-only` bila ada yang rusak).
 - Email: bawaan `EMAIL_TRANSPORT=dummy` (antrean ditandai terkirim, tidak ada email yang dikirim). Untuk mengirim sungguhan: `EMAIL_TRANSPORT=resend`, `EMAIL_API_KEY`, dan `EMAIL_FROM` dengan domain terverifikasi, lalu jalankan ulang stack.
 
 ## Instalasi baru
