@@ -1,7 +1,9 @@
+import type { APIContext, MiddlewareNext } from 'astro';
 import { defineMiddleware } from 'astro:middleware';
 import { isSameOriginRequest } from './server/auth/origin';
 import { getStaff } from './server/auth/session';
 import { TWO_FACTOR_SETUP_PATH, twoFactorGate } from './server/auth/two-factor-gate';
+import { applyCsp } from './server/csp';
 
 /**
  * Pagar dashboard: semua `/dashboard/**` kecuali halaman masuk dan halaman status akses mewajibkan sesi staf
@@ -33,7 +35,13 @@ function markPrivate(response: Response): Response {
   return response;
 }
 
+/** Dashboard (pagar sesi) lalu CSP; halaman publik hanya CSP. */
 export const onRequest = defineMiddleware(async (context, next) => {
+  const response = await guarded(context, next);
+  return applyCsp(response, process.env);
+});
+
+async function guarded(context: APIContext, next: MiddlewareNext): Promise<Response> {
   const { pathname, search } = context.url;
   if (pathname !== '/dashboard' && !pathname.startsWith('/dashboard/')) return next();
 
@@ -55,4 +63,4 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const params = new URLSearchParams({ lanjut: pathname + search });
   if (SESSION_COOKIES.some((name) => context.cookies.has(name))) params.set('sesi', 'berakhir');
   return markPrivate(context.redirect(`/dashboard/masuk?${params}`, 303));
-});
+}
