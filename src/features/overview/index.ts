@@ -90,9 +90,14 @@ export async function balanceWorkload(db: Executor): Promise<BalanceWorkload> {
 /** Status booking yang dihitung sebagai reservasi (bukan draf, kedaluwarsa, batal, atau refund). */
 const RESERVED = ['pending_payment', 'confirmed', 'completed', 'needs_attention'] as const;
 
-/** Reservasi Open Trip yang dibuat bulan kalender ini dan bulan sebelumnya (WIB). */
+/**
+ * Reservasi Open Trip bulan kalender ini, dan bulan sebelumnya HANYA sampai tanggal yang sama (WIB). Membandingkan
+ * dengan sebulan penuh membuat awal bulan selalu terlihat anjlok.
+ */
 export async function monthlyReservations(db: Executor, now: Date = new Date()) {
-  const month = todayInJakarta(now).slice(0, 7);
+  const today = todayInJakarta(now);
+  const month = today.slice(0, 7);
+  const day = today.slice(8, 10);
   const [y, m] = month.split('-').map(Number) as [number, number];
   const previous = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
   const bucket = sql<string>`to_char(${bookings.createdAt} at time zone 'Asia/Jakarta', 'YYYY-MM')`;
@@ -103,7 +108,7 @@ export async function monthlyReservations(db: Executor, now: Date = new Date()) 
       and(
         eq(bookings.type, 'open'),
         inArray(bookings.status, [...RESERVED]),
-        sql`${bucket} in (${month}, ${previous})`,
+        sql`(${bucket} = ${month} or (${bucket} = ${previous} and to_char(${bookings.createdAt} at time zone 'Asia/Jakarta', 'DD') <= ${day}))`,
       ),
     )
     .groupBy(sql`1`);
