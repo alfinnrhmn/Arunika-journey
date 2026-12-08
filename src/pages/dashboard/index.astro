@@ -167,8 +167,9 @@ add(deposits, {
   button: 'Lihat',
 });
 
+// Tanpa persentase bila belum ada pembanding atau bulan ini masih kosong (-100% tidak memberi tahu apa pun).
 const change =
-  monthly && monthly.bulanLalu > 0
+  monthly && monthly.bulanLalu > 0 && monthly.bulanIni > 0
     ? Math.round(((monthly.bulanIni - monthly.bulanLalu) / monthly.bulanLalu) * 100)
     : null;
 const peak = Math.max(1, ...(weekly ?? []).map((w) => w.n));
@@ -219,7 +220,11 @@ const justEnabled2fa = Astro.url.searchParams.get('2fa') === 'aktif';
         <span class="l">Reservasi Open Trip</span>
         <span class="v">{monthly.bulanIni}</span>
         <span class="n">
-          {change === null ? 'Bulan ini' : `${change >= 0 ? '+' : ''}${change}% dari bulan lalu`}
+          {change !== null
+            ? `${change >= 0 ? '+' : ''}${change}% dari periode sama bulan lalu`
+            : monthly.bulanIni === 0
+              ? 'Belum ada bulan ini'
+              : 'Bulan ini'}
         </span>
       </a>
     )}

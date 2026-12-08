@@ -1,5 +1,6 @@
 /**
- * Data DUMMY untuk dashboard (Reservasi, Pembayaran, Request Private Trip, Ringkasan) UNTUK PENGEMBANGAN.
+ * Data DUMMY untuk dashboard (Reservasi, Pembayaran, Refund, Request Private Trip, Kotak Masuk, Ringkasan) UNTUK
+ * PENGEMBANGAN. Semua bertanggal saat dijalankan; untuk menyegarkan, jalankan --hapus lalu jalankan lagi.
  * Jalankan: npm run db:seed:dashboard        (menambah data)
  *           npm run db:seed:dashboard -- --hapus   (menghapus data dummy ini saja)
  *
@@ -19,10 +20,12 @@ import sharp from 'sharp';
 import { closeDb, getDb } from '../src/server/db';
 import {
   bookings,
+  contactMessages,
   media,
   payments,
   proposals,
   quoteRequests,
+  refunds,
   settings,
   tripSchedules,
   trips,
@@ -30,6 +33,7 @@ import {
 } from '../src/server/db/schema';
 import {
   approvePayment,
+  cancelBooking,
   createDraft,
   expireHolds,
   rejectPayment,
@@ -44,6 +48,7 @@ import {
   startWork,
   submitQuoteRequest,
 } from '../src/features/quotes';
+import { CONTACT_TOPICS, parseContactInput, submitContactMessage } from '../src/features/contact';
 import { privateStorage } from '../src/server/storage';
 
 const DOMAIN = 'demo.arunika.test';
@@ -98,6 +103,14 @@ async function wipe() {
     }
     const ids = demoBookings.map((b) => b.id);
     if (ids.length > 0) {
+      await tx
+        .delete(refunds)
+        .where(
+          inArray(
+            refunds.paymentId,
+            tx.select({ id: payments.id }).from(payments).where(inArray(payments.bookingId, ids)),
+          ),
+        );
       await tx.delete(payments).where(inArray(payments.bookingId, ids));
       await tx.delete(bookings).where(inArray(bookings.id, ids)); // peserta ikut terhapus (cascade)
     }
@@ -113,6 +126,7 @@ async function wipe() {
       await tx.delete(proposals).where(inArray(proposals.quoteRequestId, reqIds));
       await tx.delete(quoteRequests).where(inArray(quoteRequests.id, reqIds));
     }
+    await tx.delete(contactMessages).where(like(contactMessages.email, LIKE));
     await tx.execute(sql`delete from outbox where to_address like ${LIKE}`);
   });
   for (const b of demoBookings) {
@@ -122,7 +136,7 @@ async function wipe() {
     });
   }
   console.log(
-    `Dihapus: ${demoBookings.length} booking dummy dan permintaan dummy. Staf dummy (disabled) dibiarkan karena log audit merujuknya.`,
+    `Dihapus: ${demoBookings.length} booking dummy, permintaan dummy, dan pesan dummy. Staf dummy (disabled) dibiarkan karena log audit merujuknya.`,
   );
 }
 
@@ -262,6 +276,16 @@ async function seedBookings(reza: string, dewi: string) {
     await approvePayment(db, { paymentId: r.payment.id, actorId: reza });
   }
 
+  // Dibatalkan setelah DP disetujui: refund menunggu keputusan Owner.
+  const dropped = await start({ adults: 2, children: 0 });
+  await proof(dropped);
+  await approvePayment(db, { paymentId: dropped.payment.id, actorId: reza });
+  await cancelBooking(db, {
+    bookingId: dropped.booking.id,
+    actorId: dewi,
+    reason: 'Peserta berhalangan hadir',
+  });
+
   // 3) Bukti ditolak (alasan tercatat; kursi dilepas).
   const rejected = await start({ adults: 2, children: 0 });
   await proof(rejected);
@@ -285,7 +309,7 @@ async function seedBookings(reza: string, dewi: string) {
   await start({ adults: 2, children: 2 });
 
   console.log(
-    'Booking dummy dibuat: 3 confirmed, 3 menunggu verifikasi, 2 menunggu bayar, 1 ditolak, 1 kedaluwarsa.',
+    'Booking dummy dibuat: 3 confirmed, 3 menunggu verifikasi, 2 menunggu bayar, 1 dibatalkan (refund menunggu), 1 ditolak, 1 kedaluwarsa.',
   );
 }
 
@@ -497,6 +521,38 @@ async function seedRequests(reza: string, dewi: string) {
   );
 }
 
+async function seedMessages() {
+  const existing = await db
+    .select({ id: contactMessages.id })
+    .from(contactMessages)
+    .where(like(contactMessages.email, LIKE))
+    .limit(1);
+  if (existing.length > 0) {
+    console.log('Pesan dummy sudah ada, dilewati (pakai --hapus untuk mengulang).');
+    return;
+  }
+  for (const pesan of [
+    'Halo, apakah Open Trip Bromo bisa dijemput dari stasiun Malang? Kami berdua.',
+    'Saya ingin tanya cara pelunasan untuk reservasi bulan depan. Terima kasih.',
+    'Apakah anak usia 5 tahun boleh ikut trip Dieng, dan berapa harganya?',
+  ]) {
+    const who = nextPerson();
+    await submitContactMessage(
+      db,
+      parseContactInput({
+        topik: CONTACT_TOPICS[0],
+        nama: who.name,
+        email: who.email,
+        whatsapp: '',
+        kode: '',
+        pesan,
+      }),
+      { ip: '203.0.113.21' },
+    );
+  }
+  console.log('Pesan dummy dibuat: 3 di Kotak Masuk.');
+}
+
 async function seedSettings() {
   const [row] = await db.select().from(settings).where(eq(settings.key, 'manual_accounts'));
   const empty = !row || !Array.isArray(row.value) || row.value.length === 0;
@@ -520,6 +576,7 @@ try {
     await seedSettings();
     await seedBookings(reza.id, dewi.id);
     await seedRequests(reza.id, dewi.id);
+    await seedMessages();
     console.log('Selesai. Buka /dashboard (login sebagai Owner buatan Anda).');
   }
 } finally {

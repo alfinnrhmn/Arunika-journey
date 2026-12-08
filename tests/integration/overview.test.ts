@@ -104,7 +104,8 @@ describe('angka Ringkasan', () => {
     await mk('2031-03-09T17:30:00Z', 'confirmed'); // Senin 00.30 WIB: minggu ini
     await mk('2031-03-09T16:30:00Z', 'pending_payment'); // Minggu 23.30 WIB: minggu lalu
     await mk('2031-02-28T17:00:00Z', 'confirmed'); // 1 Maret 00.00 WIB: bulan ini
-    await mk('2031-02-10T03:00:00Z', 'confirmed'); // bulan lalu
+    await mk('2031-02-10T03:00:00Z', 'confirmed'); // bulan lalu, sebelum tanggal 12: dihitung
+    await mk('2031-02-20T03:00:00Z', 'confirmed'); // bulan lalu, sesudah tanggal 12: tidak
     await mk('2031-03-10T03:00:00Z', 'draft');
     await mk('2031-03-10T03:00:00Z', 'cancelled');
 
