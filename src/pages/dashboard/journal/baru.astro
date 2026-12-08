@@ -3,6 +3,7 @@
 // (features/journal/admin.ts) sesuai tombol: simpan (draf), terbitkan, atau jadwalkan. Galat: form tampil lagi
 // dengan isian dan galat per kolom (422). Berhasil: 303 ke halaman ubah. Izin `konten.kelola`.
 import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-konten.css';
 import '../../../styles/pages/dashboard-jadwal.css';
 import '../../../styles/pages/dashboard-journal.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
@@ -58,13 +59,37 @@ const options = await postFormOptions(getDb());
 ---
 
 <Dashboard title="Tulis cerita" crumb={['Konten', 'Journal', 'Tulis']} active="journal">
-  <a class="r-back" href="/dashboard/journal">
-    <Icon name="arrow" size={14} /> Kembali ke Journal
-  </a>
   <div class="d-ph">
     <div>
       <h1>Tulis cerita</h1>
       <p>Cerita baru tersimpan sebagai draf sampai Anda menerbitkannya.</p>
+    </div>
+    <div class="d-row">
+      <a class="d-bt" data-tone="ghost" href="/dashboard/journal">
+        Batalkan
+      </a>
+      <button
+        class="d-bt"
+        data-tone="ghost"
+        type="button"
+        disabled
+        title="Simpan draf dulu untuk melihat pratinjau"
+      >
+        <Icon name="eye" size={16} /> Pratinjau
+      </button>
+      <button class="d-bt" type="submit" form="cerita-form" name="aksi" value="simpan">
+        Simpan draf
+      </button>
+      <button
+        class="d-bt"
+        data-tone="primary"
+        type="submit"
+        form="cerita-form"
+        name="aksi"
+        value="terbitkan"
+      >
+        <Icon name="arrow" size={16} /> Terbitkan
+      </button>
     </div>
   </div>
   {notice && (
@@ -73,13 +98,7 @@ const options = await postFormOptions(getDb());
       <span>{notice}</span>
     </div>
   )}
-  <PostForm
-    action="/dashboard/journal/baru"
-    values={values}
-    issues={issues}
-    options={options}
-    cancelHref="/dashboard/journal"
-  />
+  <PostForm action="/dashboard/journal/baru" values={values} issues={issues} options={options} />
 </Dashboard>
 
 <script>

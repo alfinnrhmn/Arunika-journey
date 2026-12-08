@@ -2,9 +2,11 @@
 // Satu dokumen legal: editor draf (teks bertanda, features/legal/body.ts), pratinjau, terbitkan (Owner, dengan catatan
 // perubahan dan tanggal berlaku), buang draf, dan riwayat versi beserta jumlah reservasi yang menyetujuinya.
 // POST `aksi` = simpan | buang | terbitkan, diputuskan di server; berhasil -> 303 ke halaman ini dengan kunci tetap.
+// Tata letak dua kolom mengikuti editor di desain: isi di kiri, panel Terbitkan dan Riwayat versi di kanan.
 import '../../../styles/pages/dashboard-reservasi.css';
 import '../../../styles/pages/dashboard-jadwal.css';
 import '../../../styles/pages/dashboard-journal.css';
+import '../../../styles/pages/dashboard-konten.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Badge from '../../../components/dashboard/Badge.astro';
 import Icon from '../../../components/dashboard/Icon.astro';
@@ -138,7 +140,7 @@ const e = (k: string) => issues[k];
         diterbitkan.
       </p>
     </div>
-    <div class="btns">
+    <div class="d-row">
       <a class="d-bt" data-tone="ghost" href={`/legal/${d.slug}`} target="_blank" rel="noopener">
         Lihat di situs
       </a>
@@ -147,6 +149,9 @@ const e = (k: string) => issues[k];
           Pratinjau draf
         </a>
       )}
+      <button class="d-bt" data-tone="primary" type="submit" form="legal-form">
+        Simpan draf
+      </button>
     </div>
   </div>
 
@@ -163,212 +168,201 @@ const e = (k: string) => issues[k];
     </div>
   )}
 
-  <form class="j-form" method="post" action={self} data-once>
-    <input type="hidden" name="aksi" value="simpan" />
-    <section class="d-pn" aria-labelledby="h-isi">
-      <header>
-        <h2 id="h-isi">
-          Isi {d.draft ? `draf versi ${versionLabel(d.draft.version)}` : 'versi berikutnya'}
-        </h2>
-      </header>
-      <div class="j-sec">
-        <div class="d-fd two">
-          <label for="isi">Teks dokumen</label>
-          <textarea
-            class="d-ta jr-body"
-            id="isi"
-            name="isi"
-            rows="30"
-            spellcheck="true"
-            aria-invalid={e('isi') ? 'true' : undefined}
-            aria-describedby="isi-bantuan"
-          >{text}</textarea>
-          {e('isi') && <span class="j-err">{e('isi')}</span>}
+  <div class="d-cols">
+    <form id="legal-form" method="post" action={self} data-once>
+      <input type="hidden" name="aksi" value="simpan" />
+      <section class="d-pn" aria-labelledby="h-isi">
+        <header>
+          <h2 id="h-isi">
+            Isi {d.draft ? `draf versi ${versionLabel(d.draft.version)}` : 'versi berikutnya'}
+          </h2>
+        </header>
+        <div class="j-sec">
+          <div class="d-fd wide">
+            <label for="isi">Teks dokumen</label>
+            <textarea
+              class="d-ta jr-body"
+              id="isi"
+              name="isi"
+              rows="30"
+              spellcheck="true"
+              aria-invalid={e('isi') ? 'true' : undefined}
+              aria-describedby="isi-bantuan"
+            >{text}</textarea>
+            {e('isi') && <span class="j-err">{e('isi')}</span>}
+          </div>
+          <details class="jr-help wide" id="isi-bantuan">
+            <summary>Cara menulis</summary>
+            <p>Baris sejenis yang berurutan menjadi satu blok; baris kosong memisahkan blok.</p>
+            <dl>
+              <dt>
+                <code>* teks</code>
+              </dt>
+              <dd>Butir "Ringkasan singkat" (sebelum pasal pertama)</dd>
+              <dt>
+                <code># Judul | Label {'{#jangkar}'}</code>
+              </dt>
+              <dd>
+                Pasal baru. Label daftar isi dan jangkar tautan opsional; jangan ubah jangkar yang
+                sudah dipakai tautan.
+              </dd>
+              <dt>
+                <code>1.1 teks</code>
+              </dt>
+              <dd>Butir pasal</dd>
+              <dt>
+                <code>[Confirmed|ok] teks</code>
+              </dt>
+              <dd>Status berlencana (ok, pending, full, default)</dd>
+              <dt>
+                <code>- Kunci: nilai</code>
+              </dt>
+              <dd>Baris kunci-nilai</dd>
+              <dt>
+                <code>| A | #B |</code>
+              </dt>
+              <dd>
+                Tabel; baris pertama judul kolom, <code>#</code> = kolom angka, <code>//</code> =
+                pindah baris di sel. Opsional di atasnya: <code>Tabel: keterangan</code>
+              </dd>
+              <dt>
+                <code>1) Judul | teks</code>
+              </dt>
+              <dd>Langkah berurutan</dd>
+              <dt>
+                <code>Catatan: teks</code>
+              </dt>
+              <dd>Catatan kecil</dd>
+            </dl>
+            <p>
+              Di dalam teks: <code>**tebal**</code>, <code>*miring*</code>,{' '}
+              <code>[tautan](/contact)</code>.
+            </p>
+          </details>
         </div>
-        <div class="jr-help" id="isi-bantuan">
-          <b>Cara menulis</b>
-          <p>Baris sejenis yang berurutan menjadi satu blok; baris kosong memisahkan blok.</p>
-          <dl>
-            <dt>
-              <code>* teks</code>
-            </dt>
-            <dd>Butir "Ringkasan singkat" (sebelum pasal pertama)</dd>
-            <dt>
-              <code># Judul | Label {'{#jangkar}'}</code>
-            </dt>
-            <dd>
-              Pasal baru. Label daftar isi dan jangkar tautan opsional; jangan ubah jangkar yang
-              sudah dipakai tautan.
-            </dd>
-            <dt>
-              <code>1.1 teks</code>
-            </dt>
-            <dd>Butir pasal</dd>
-            <dt>
-              <code>[Confirmed|ok] teks</code>
-            </dt>
-            <dd>Status berlencana (ok, pending, full, default)</dd>
-            <dt>
-              <code>- Kunci: nilai</code>
-            </dt>
-            <dd>Baris kunci-nilai</dd>
-            <dt>
-              <code>| A | #B |</code>
-            </dt>
-            <dd>
-              Tabel; baris pertama judul kolom, <code>#</code> = kolom angka, <code>//</code> =
-              pindah baris di sel. Opsional di atasnya: <code>Tabel: keterangan</code>
-            </dd>
-            <dt>
-              <code>1) Judul | teks</code>
-            </dt>
-            <dd>Langkah berurutan</dd>
-            <dt>
-              <code>Catatan: teks</code>
-            </dt>
-            <dd>Catatan kecil</dd>
-          </dl>
-          <p>
-            Di dalam teks: <code>**tebal**</code>, <code>*miring*</code>,{' '}
-            <code>[tautan](/contact)</code>.
-          </p>
-        </div>
-      </div>
-    </section>
-    <div class="j-acts">
-      <button class="d-bt" data-tone="primary" type="submit">
-        Simpan draf
-      </button>
-    </div>
-  </form>
+      </section>
+    </form>
 
-  {d.draft && (
-    <section class="d-pn" aria-labelledby="h-terbit">
-      <header>
-        <h2 id="h-terbit">Terbitkan draf versi {versionLabel(d.draft.version)}</h2>
-      </header>
-      {owner ? (
-        <form
-          class="j-sec"
-          method="post"
-          action={self}
-          data-once
-          data-confirm="Terbitkan versi ini? Versi yang sudah terbit tidak bisa diubah."
-        >
-          <input type="hidden" name="aksi" value="terbitkan" />
-          <div class="d-fd two">
-            <label for="catatan">Catatan perubahan</label>
-            <input
-              class="d-in"
-              id="catatan"
-              name="catatan"
-              type="text"
-              required
-              maxlength={CHANGE_NOTE_MAX}
-              placeholder="Mis. Masa pengajuan refund diperjelas di Pasal 2."
-              value={posted.catatan}
-              aria-invalid={e('catatan') ? 'true' : undefined}
-            />
-            {e('catatan') ? (
-              <span class="j-err">{e('catatan')}</span>
-            ) : (
-              <span class="d-help">Tampil di riwayat versi di situs.</span>
-            )}
-          </div>
-          <div class="d-fd">
-            <label for="berlaku">Berlaku mulai (WIB)</label>
-            <input
-              class="d-in"
-              id="berlaku"
-              name="berlaku"
-              type="date"
-              min={today}
-              value={posted.berlaku || today}
-              aria-invalid={e('berlaku') ? 'true' : undefined}
-            />
-            {e('berlaku') ? (
-              <span class="j-err">{e('berlaku')}</span>
-            ) : (
-              <span class="d-help">
-                Hari ini = langsung berlaku. Paling jauh {MAX_EFFECTIVE_DAYS} hari.
-              </span>
-            )}
-          </div>
-          {e('isi') && <span class="j-err wide">{e('isi')}</span>}
-          <div class="wide r-acts">
-            <button class="d-bt" data-tone="primary" type="submit">
-              Terbitkan
+    <div class="d-stack">
+      {d.draft && (
+        <section class="d-pn" aria-labelledby="h-terbit">
+          <header>
+            <h2 id="h-terbit">Terbitkan draf versi {versionLabel(d.draft.version)}</h2>
+          </header>
+          {owner ? (
+            <form
+              class="j-sec ds-side"
+              method="post"
+              action={self}
+              data-once
+              data-confirm="Terbitkan versi ini? Versi yang sudah terbit tidak bisa diubah."
+            >
+              <input type="hidden" name="aksi" value="terbitkan" />
+              <div class="d-fd">
+                <label for="catatan">Catatan perubahan</label>
+                <input
+                  class="d-in"
+                  id="catatan"
+                  name="catatan"
+                  type="text"
+                  required
+                  maxlength={CHANGE_NOTE_MAX}
+                  placeholder="Mis. Masa pengajuan refund diperjelas di Pasal 2."
+                  value={posted.catatan}
+                  aria-invalid={e('catatan') ? 'true' : undefined}
+                />
+                {e('catatan') ? (
+                  <span class="j-err">{e('catatan')}</span>
+                ) : (
+                  <span class="d-help">Tampil di riwayat versi di situs.</span>
+                )}
+              </div>
+              <div class="d-fd">
+                <label for="berlaku">Berlaku mulai (WIB)</label>
+                <input
+                  class="d-in"
+                  id="berlaku"
+                  name="berlaku"
+                  type="date"
+                  min={today}
+                  value={posted.berlaku || today}
+                  aria-invalid={e('berlaku') ? 'true' : undefined}
+                />
+                {e('berlaku') ? (
+                  <span class="j-err">{e('berlaku')}</span>
+                ) : (
+                  <span class="d-help">
+                    Hari ini = langsung berlaku. Paling jauh {MAX_EFFECTIVE_DAYS} hari.
+                  </span>
+                )}
+              </div>
+              {e('isi') && <span class="j-err">{e('isi')}</span>}
+              <div class="r-acts">
+                <button class="d-bt" data-tone="primary" type="submit">
+                  Terbitkan
+                </button>
+              </div>
+            </form>
+          ) : (
+            <p class="d-note">Draf siap ditinjau. Minta Owner menerbitkannya dari halaman ini.</p>
+          )}
+          <form
+            class="r-acts"
+            method="post"
+            action={self}
+            data-once
+            data-confirm="Buang draf ini? Isinya hilang dan tidak bisa dikembalikan."
+          >
+            <input type="hidden" name="aksi" value="buang" />
+            <button class="d-bt" data-tone="danger" type="submit">
+              Buang draf
             </button>
-          </div>
-        </form>
-      ) : (
-        <p class="d-note">Draf siap ditinjau. Minta Owner menerbitkannya dari halaman ini.</p>
+          </form>
+        </section>
       )}
-      <form
-        class="r-acts"
-        method="post"
-        action={self}
-        data-once
-        data-confirm="Buang draf ini? Isinya hilang dan tidak bisa dikembalikan."
-      >
-        <input type="hidden" name="aksi" value="buang" />
-        <button class="d-bt" data-tone="danger" type="submit">
-          Buang draf
-        </button>
-      </form>
-    </section>
-  )}
 
-  <section class="d-pn" aria-labelledby="h-riwayat">
-    <header>
-      <h2 id="h-riwayat">Riwayat versi</h2>
-      <span class="d-help">Versi terbit tidak bisa diubah atau dihapus.</span>
-    </header>
-    <table class="d-tbl r-tbl">
-      <caption class="d-sr">Riwayat versi{d.title}</caption>
-      <colgroup>
-        <col style="width:120px" />
-        <col />
-        <col style="width:200px" />
-        <col style="width:130px" />
-      </colgroup>
-      <thead>
-        <tr>
-          <th scope="col">Versi</th>
-          <th scope="col">Catatan perubahan</th>
-          <th scope="col">Berlaku</th>
-          <th scope="col">Disetujui</th>
-        </tr>
-      </thead>
-      <tbody>
-        {d.history.map((h) => (
-          <tr>
-            <th scope="row">
-              <a
-                class="rowlink"
-                href={`/legal/${d.slug}?versi=${h.version}`}
-                target="_blank"
-                rel="noopener"
-              >
-                {versionLabel(h.version)}
-              </a>
-              {h.current && <span class="sub">Berlaku</span>}
-              {h.upcoming && <span class="sub">Terjadwal</span>}
-            </th>
-            <td>
-              {h.changeNote ?? '-'}
-              <span class="sub">oleh {h.publishedByName}</span>
-            </td>
-            <td>
-              {h.upcoming ? 'mulai' : 'sejak'} {legalDate(h.effectiveAt)}
-              <span class="sub">{stamp(h.effectiveAt, true)} WIB</span>
-            </td>
-            <td>{h.bookings} reservasi</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </section>
+      {!d.draft && (
+        <section class="d-pn" aria-labelledby="h-status">
+          <header>
+            <h2 id="h-status">Terbitkan</h2>
+          </header>
+          <p class="d-note">
+            Belum ada draf. Ubah teks lalu simpan sebagai draf; setelah itu draf bisa diterbitkan.
+          </p>
+        </section>
+      )}
+
+      <section class="d-pn" aria-labelledby="h-riwayat">
+        <header>
+          <h2 id="h-riwayat">Riwayat versi</h2>
+        </header>
+        <ul class="k-versions">
+          {d.history.map((h) => (
+            <li>
+              <span>
+                <a
+                  class="ac"
+                  href={`/legal/${d.slug}?versi=${h.version}`}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  Versi {versionLabel(h.version)}
+                </a>
+                <small>{h.changeNote ?? '-'}</small>
+                <small>
+                  {h.upcoming ? 'mulai' : 'sejak'} {stamp(h.effectiveAt, true)} WIB · oleh{' '}
+                  {h.publishedByName} · {h.bookings} reservasi
+                </small>
+              </span>
+              {h.current && <Badge tone="ok" label="Berlaku" />}
+              {h.upcoming && <Badge tone="info" label="Terjadwal" />}
+            </li>
+          ))}
+        </ul>
+        <p class="d-note">Versi terbit tidak bisa diubah atau dihapus.</p>
+      </section>
+    </div>
+  </div>
 </Dashboard>
 
 <script>

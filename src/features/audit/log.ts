@@ -590,3 +590,29 @@ export function auditCsv(rows: AuditRow[]): string {
   // BOM agar Excel membaca UTF-8 dengan benar.
   return `﻿${lines.join('\r\n')}\r\n`;
 }
+
+/** Perubahan konten terbaru (panel Riwayat di halaman Halaman). Hanya untuk pemegang izin `audit.lihat`. */
+export async function recentContentChanges(db: Db, limit = 3) {
+  return db
+    .select({
+      id: auditLogs.id,
+      at: auditLogs.createdAt,
+      actorName: users.name,
+      action: auditLogs.action,
+      entity: auditLogs.entity,
+    })
+    .from(auditLogs)
+    .leftJoin(users, eq(users.id, auditLogs.actorId))
+    .where(
+      inArray(auditLogs.entity, [
+        'page',
+        'post',
+        'media',
+        'documentation',
+        'legal_document',
+        'testimonial',
+      ]),
+    )
+    .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
+    .limit(limit);
+}

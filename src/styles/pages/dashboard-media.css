@@ -156,3 +156,59 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Kotak unggah bergaris putus, bilah saringan, dan kartu ringkas. */
+.m-drop {
+  border-style: dashed;
+}
+.m-bar,
+.m-types {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 20px 0;
+}
+.m-types {
+  justify-content: space-between;
+  padding-top: 12px;
+}
+ul.m-grid {
+  padding: 16px 20px;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+}
+.m-card {
+  border: 0;
+  background: none;
+}
+.m-pic {
+  position: relative;
+  display: block;
+}
+.m-pic img {
+  display: block;
+  border-radius: 8px;
+}
+.m-pic .d-bg {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+}
+.m-cap {
+  padding: 6px 0 0;
+}
+.m-cap small[data-used] {
+  color: var(--color-status-ok);
+}
+.m-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.m-actions form {
+  margin: 0 0 0 auto;
+}
+.m-drop[data-over] {
+  border-color: var(--color-status-full);
+  background: var(--color-dash-bg);
+}
