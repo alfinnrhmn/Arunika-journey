@@ -5,6 +5,8 @@ import { quoteRequests } from '../../src/server/db/schema';
 import { makeBooking, makeSchedule, makeTrip } from './factories';
 import {
   countAlmostFullSchedules,
+  monthlyReservations,
+  weeklyReservations,
   countAwaitingDeposit,
   requestWorkload,
 } from '../../src/features/overview';
@@ -87,5 +89,31 @@ describe('countAlmostFullSchedules', () => {
     await mk(405, { status: 'draft', seatsTaken: 0, capacity: 3 }); // draf: tidak
     await mk(-30, { status: 'open', seatsTaken: 8 }); // sudah lewat: tidak
     expect((await countAlmostFullSchedules(db())) - before).toBe(2);
+  });
+});
+
+describe('angka Ringkasan', () => {
+  it('reservasi per bulan dan per minggu mengabaikan draf dan batal, memakai tanggal WIB', async () => {
+    // Waktu jauh di depan supaya tidak tercampur data tes lain.
+    const now = new Date('2031-03-12T03:00:00Z'); // Rabu, 10.00 WIB
+    const schedule = await makeSchedule((await makeTrip()).id);
+    const mk = (
+      createdAt: string,
+      status: 'confirmed' | 'pending_payment' | 'draft' | 'cancelled',
+    ) => makeBooking(schedule.id, { createdAt: new Date(createdAt), status });
+    await mk('2031-03-09T17:30:00Z', 'confirmed'); // Senin 00.30 WIB: minggu ini
+    await mk('2031-03-09T16:30:00Z', 'pending_payment'); // Minggu 23.30 WIB: minggu lalu
+    await mk('2031-02-28T17:00:00Z', 'confirmed'); // 1 Maret 00.00 WIB: bulan ini
+    await mk('2031-02-10T03:00:00Z', 'confirmed'); // bulan lalu
+    await mk('2031-03-10T03:00:00Z', 'draft');
+    await mk('2031-03-10T03:00:00Z', 'cancelled');
+
+    expect(await monthlyReservations(db(), now)).toEqual({ bulanIni: 3, bulanLalu: 1 });
+    const weekly = await weeklyReservations(db(), 3, now);
+    expect(weekly).toEqual([
+      { label: 'W9', n: 1 },
+      { label: 'W10', n: 1 },
+      { label: 'W11', n: 1 },
+    ]);
   });
 });

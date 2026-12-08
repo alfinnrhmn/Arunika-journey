@@ -37,7 +37,8 @@ test('masuk dengan 2FA, lalu keluar', async ({ page }) => {
   await page.locator('input[name="kode"]').fill(totp(secret));
   await expect(page).toHaveURL(/\/dashboard$/);
 
-  await page.locator('form[action="/dashboard/keluar"] button').first().click();
+  await page.getByText('Menu akun').locator('..').click();
+  await page.getByRole('button', { name: 'Keluar' }).click();
   await page.goto('/dashboard/reservasi');
   await expect(page).toHaveURL(/\/dashboard\/masuk/);
 });
