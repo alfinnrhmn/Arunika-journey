@@ -12,25 +12,28 @@ const { staff, crumb } = Astro.props;
 ---
 
 <header class="d-tb">
+  <button type="button" class="d-bt d-menu" popovertarget="menu-dashboard" aria-label="Buka menu">
+    <Icon name="menu" size={18} />
+  </button>
   <nav class="d-cr" aria-label="Lokasi halaman">
     {crumb.map((c, i) => (
       <>
-        {i > 0 && ' / '}
+        {i > 0 && <span class="sep">{' / '}</span>}
         <span aria-current={i === crumb.length - 1 ? 'page' : undefined}>{c}</span>
       </>
     ))}
   </nav>
   <div class="rt">
     <a class="d-bt" href="/" target="_blank" rel="noopener">
-      Lihat website <Icon name="external" size={16} />
+      <span class="tx">Lihat website</span> <Icon name="external" size={16} />
     </a>
     <a class="d-bt" data-tone="ghost" href="/dashboard/keamanan/2fa">
-      <Icon name="shield" size={16} /> Keamanan akun
+      <Icon name="shield" size={16} /> <span class="tx">Keamanan akun</span>
     </a>
     <!-- Keluar lewat POST (dilindungi cek asal): sesi dihapus di server, bukan sekadar cookie dibuang. -->
     <form method="post" action="/dashboard/keluar">
       <button type="submit" class="d-bt">
-        <Icon name="logout" size={16} /> Keluar
+        <Icon name="logout" size={16} /> <span class="tx">Keluar</span>
       </button>
     </form>
     <span class="d-av" aria-hidden="true" title={staff.email}>

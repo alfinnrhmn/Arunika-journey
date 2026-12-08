@@ -2,7 +2,7 @@ import tseslint from 'typescript-eslint';
 import astro from 'eslint-plugin-astro';
 
 export default [
-  { ignores: ['dist/', '.astro/', 'node_modules/', 'drizzle/'] },
+  { ignores: ['dist/', '.astro/', 'node_modules/', 'drizzle/', '.e2e/', 'test-results/', 'playwright-report/'] },
   ...tseslint.configs.recommended,
   ...astro.configs.recommended,
   // Berkas tipe bawaan Astro memang memakai triple-slash reference.

@@ -42,45 +42,47 @@ const description = trip
 ---
 
 <Public title={title} description={description}>
-  {trip ? (
-    <>
-      <DetailHero trip={trip} />
-      <DetailCrumbs trip={trip} />
-      <DetailFacts trip={trip} />
-      <section class="td-main" data-closed={closed ? '' : undefined}>
-        <div class="td-left">
-          <DetailOverview trip={trip} />
-          <DetailItinerary trip={trip} />
-          <DetailInfo trip={trip} />
-        </div>
-        <DetailBooking
-          trip={trip}
-          dpPercent={booking.dpPercent}
-          maxParticipants={booking.maxParticipants}
-          holdMinutes={booking.holdMinutes}
-          notifyResult={Astro.url.searchParams.get('beri-tahu')}
+  <main>
+    {trip ? (
+      <>
+        <DetailHero trip={trip} />
+        <DetailCrumbs trip={trip} />
+        <DetailFacts trip={trip} />
+        <section class="td-main" data-closed={closed ? '' : undefined}>
+          <div class="td-left">
+            <DetailOverview trip={trip} />
+            <DetailItinerary trip={trip} />
+            <DetailInfo trip={trip} />
+          </div>
+          <DetailBooking
+            trip={trip}
+            dpPercent={booking.dpPercent}
+            maxParticipants={booking.maxParticipants}
+            holdMinutes={booking.holdMinutes}
+            notifyResult={Astro.url.searchParams.get('beri-tahu')}
+          />
+        </section>
+        <DetailVoices
+          reviews={reviews}
+          summary={summary}
+          photo={trip.coverPhoto}
+          tripTitle={trip.title}
         />
-      </section>
-      <DetailVoices
-        reviews={reviews}
-        summary={summary}
-        photo={trip.coverPhoto}
-        tripTitle={trip.title}
-      />
-      <DetailAsk />
-      <DetailCta />
-      <DetailSticky trip={trip} />
-    </>
-  ) : (
-    <>
-      <HFNavRD tone="solid" cta="Lihat jadwal" ctaHref="/trips" />
-      <section class="td-missing">
-        <h1>Trip tidak ditemukan</h1>
-        <p>Trip yang Anda cari tidak ada atau belum dibuka. Lihat Open Trip yang tersedia.</p>
-        <HFArrowButton tone="dark" label="Lihat Open Trip" href="/trips" />
-      </section>
-    </>
-  )}
+        <DetailAsk />
+        <DetailCta />
+        <DetailSticky trip={trip} />
+      </>
+    ) : (
+      <>
+        <HFNavRD tone="solid" cta="Lihat jadwal" ctaHref="/trips" />
+        <section class="td-missing">
+          <h1>Trip tidak ditemukan</h1>
+          <p>Trip yang Anda cari tidak ada atau belum dibuka. Lihat Open Trip yang tersedia.</p>
+          <HFArrowButton tone="dark" label="Lihat Open Trip" href="/trips" />
+        </section>
+      </>
+    )}
+  </main>
 </Public>
 
 <script>
