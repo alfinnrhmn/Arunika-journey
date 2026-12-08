@@ -75,6 +75,11 @@ select.r-in {
   position: absolute;
   inset: 0;
 }
+/* Tautan dan tombol lain di baris tetap bisa diklik di atas lapisan tautan baris. */
+.r-tbl td :is(a, button) {
+  position: relative;
+  z-index: 1;
+}
 .r-tbl tbody tr:focus-within > * {
   background: var(--color-dash-hover);
 }

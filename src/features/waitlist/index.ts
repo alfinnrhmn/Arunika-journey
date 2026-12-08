@@ -340,3 +340,41 @@ export function waitlistCsv(items: WaitlistEntry[]): string {
   // BOM agar Excel membaca UTF-8; CRLF sesuai RFC 4180.
   return `\uFEFF${lines.join('\r\n')}\r\n`;
 }
+
+/** Ringkasan daftar tunggu per paket untuk Kotak Masuk (angka saja). */
+export async function waitlistOverview(db: Executor) {
+  const rows = await db
+    .select({
+      tripId: scheduleWaitlist.tripId,
+      title: trips.title,
+      total: count(),
+      waiting: sql<number>`count(*) filter (where ${scheduleWaitlist.notifiedAt} is null)::int`,
+    })
+    .from(scheduleWaitlist)
+    .innerJoin(trips, eq(trips.id, scheduleWaitlist.tripId))
+    .groupBy(scheduleWaitlist.tripId, trips.title)
+    .orderBy(sql`count(*) desc`, asc(trips.title));
+  const items = rows.map((r) => ({ ...r, total: Number(r.total), waiting: Number(r.waiting) }));
+  return {
+    items,
+    total: items.reduce((a, r) => a + r.total, 0),
+    waiting: items.reduce((a, r) => a + r.waiting, 0),
+  };
+}
+
+/** Pendaftar semua paket (atau satu paket), menunggu dulu. Halaman menampilkan email tersamar. */
+export async function listAllWaitlist(db: Executor, tripId?: string, limit = 200) {
+  return db
+    .select({
+      id: scheduleWaitlist.id,
+      email: scheduleWaitlist.email,
+      tripTitle: trips.title,
+      createdAt: scheduleWaitlist.createdAt,
+      notifiedAt: scheduleWaitlist.notifiedAt,
+    })
+    .from(scheduleWaitlist)
+    .innerJoin(trips, eq(trips.id, scheduleWaitlist.tripId))
+    .where(tripId ? eq(scheduleWaitlist.tripId, tripId) : undefined)
+    .orderBy(sql`${scheduleWaitlist.notifiedAt} is not null`, asc(scheduleWaitlist.createdAt))
+    .limit(limit);
+}

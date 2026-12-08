@@ -3,6 +3,7 @@
 // status). Semua diputuskan di server (features/journal/admin.ts). Galat isian: form tampil lagi (422); aksi status:
 // 303 kembali ke halaman ini dengan kunci tetap. Izin `konten.kelola`.
 import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-konten.css';
 import '../../../styles/pages/dashboard-jadwal.css';
 import '../../../styles/pages/dashboard-journal.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
@@ -102,10 +103,6 @@ const TONE = { terbit: 'ok', terjadwal: 'info', draf: 'warn', arsip: 'neutral' }
   crumb={['Konten', 'Journal', post ? post.title : 'Tidak ditemukan']}
   active="journal"
 >
-  <a class="r-back" href="/dashboard/journal">
-    <Icon name="arrow" size={14} /> Kembali ke Journal
-  </a>
-
   {flash && (
     <div class="d-flash" data-tone={flash.tone} role="status">
       <Icon name={flash.tone === 'bad' ? 'alert' : 'check'} size={16} />
@@ -146,7 +143,10 @@ const TONE = { terbit: 'ok', terjadwal: 'info', draf: 'warn', arsip: 'neutral' }
             Diubah {stamp(post.updatedAt, true)} WIB
           </p>
         </div>
-        <div class="btns">
+        <div class="d-row">
+          <a class="d-bt" data-tone="ghost" href="/dashboard/journal">
+            Kembali
+          </a>
           <a
             class="d-bt"
             href={`/dashboard/journal/${post.id}/pratinjau`}
@@ -166,17 +166,32 @@ const TONE = { terbit: 'ok', terjadwal: 'info', draf: 'warn', arsip: 'neutral' }
               Buka di situs
             </a>
           )}
+          <button
+            class="d-bt"
+            data-tone={view === 'terbit' ? 'primary' : undefined}
+            type="submit"
+            form="cerita-form"
+            name="aksi"
+            value="simpan"
+          >
+            {view === 'draf' ? 'Simpan draf' : 'Simpan perubahan'}
+          </button>
+          {view !== 'terbit' && (
+            <button
+              class="d-bt"
+              data-tone="primary"
+              type="submit"
+              form="cerita-form"
+              name="aksi"
+              value="terbitkan"
+            >
+              <Icon name="arrow" size={16} /> Terbitkan
+            </button>
+          )}
         </div>
       </div>
 
-      <PostForm
-        action={self}
-        values={values}
-        issues={issues}
-        options={options}
-        view={view}
-        cancelHref="/dashboard/journal"
-      />
+      <PostForm action={self} values={values} issues={issues} options={options} view={view} />
 
       <section class="d-pn jr-status" aria-labelledby="h-status">
         <header>

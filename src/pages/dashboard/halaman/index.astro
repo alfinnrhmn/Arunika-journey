@@ -1,78 +1,436 @@
 ---
-// Halaman (CMS): daftar halaman situs yang isinya bisa disunting dari dashboard (saat ini dua FAQ). Isi bawaan ada di
-// kode; setelah diterbitkan dari sini, situs memakai isi terbitan sampai dikembalikan ke bawaan. Aturan di
-// features/pages. Izin `konten.kelola` dicek di server.
+// Halaman (CMS), mengikuti frame Doop "Dashboard 05": daftar halaman publik beserta tempat mengelola isinya, hal yang
+// perlu perhatian, peran, dan riwayat perubahan. Yang bisa disunting di sini hanya dua FAQ (features/pages); halaman
+// lain mengikuti modulnya atau tetap di kode (tombol nonaktif). Izin `konten.kelola` dicek di server; daftar staf
+// hanya untuk `pengguna.kelola` dan riwayat hanya untuk `audit.lihat`.
 import '../../../styles/pages/dashboard-reservasi.css';
-import '../../../styles/pages/dashboard-jadwal.css';
+import '../../../styles/pages/dashboard-konten.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Badge from '../../../components/dashboard/Badge.astro';
-import { stamp } from '../../../components/dashboard/lib';
+import Icon from '../../../components/dashboard/Icon.astro';
+import { ROLE_LABEL, ago, initials, stamp } from '../../../components/dashboard/lib';
+import { actionLabel, entityLabel, recentContentChanges } from '../../../features/audit/log';
+import { listDocItems } from '../../../features/documentation/admin';
+import { listPosts } from '../../../features/journal/admin';
+import { ensureLegalBaseline, legalOverview, versionLabel } from '../../../features/legal';
+import { mediaTotals } from '../../../features/media';
 import { pageOverview } from '../../../features/pages';
+import { listStaff } from '../../../features/staff/admin';
 import { guard } from '../../../server/auth/guard';
+import { can } from '../../../server/auth/permissions';
 import { getDb } from '../../../server/db';
 
 const g = guard(Astro.locals, 'konten.kelola');
 if ('response' in g) return g.response;
-const rows = await pageOverview(getDb());
+const db = getDb();
+const role = g.staff.role;
+await ensureLegalBaseline(db);
+const [faqs, posts, docs, legal, files] = await Promise.all([
+  pageOverview(db),
+  listPosts(db, { pageSize: 1 }),
+  listDocItems(db),
+  legalOverview(db),
+  mediaTotals(db),
+]);
+const staff = can(role, 'pengguna.kelola')
+  ? (await listStaff(db)).filter((s) => s.status === 'active').slice(0, 4)
+  : [];
+const changes = can(role, 'audit.lihat') ? await recentContentChanges(db) : [];
+const now = new Date();
+
+type State = 'terbit' | 'perhatian';
+interface Row {
+  title: string;
+  path: string;
+  note: string;
+  /** Alamat yang bisa dibuka pengunjung; kosong untuk halaman templat. */
+  open?: string;
+  edit?: string;
+  state: State;
+  badge: string;
+  changed: string;
+}
+const faq = (key: string) => faqs.find((f) => f.key === key);
+const changed = (key: string) => {
+  const f = faq(key);
+  return f?.custom && f.updatedAt ? stamp(f.updatedAt) : 'Isi bawaan';
+};
+const row = (r: Partial<Row> & Pick<Row, 'title' | 'path' | 'changed'>): Row => ({
+  note: r.path,
+  open: r.path,
+  state: 'terbit',
+  badge: 'Terbit',
+  ...r,
+});
+const noPhotos = docs.counts.tampil === 0;
+const all: Row[] = [
+  row({ title: 'Beranda', path: '/', changed: 'Isi di kode' }),
+  row({
+    title: 'Open Trip',
+    path: '/trips',
+    note: '/trips · daftar otomatis dari Paket Trip',
+    edit: '/dashboard/paket',
+    changed: 'Otomatis',
+  }),
+  row({
+    title: 'Detail Trip',
+    path: '/trips/…',
+    note: 'Templat · isi dari Paket Trip',
+    open: undefined,
+    edit: '/dashboard/paket',
+    changed: 'Otomatis',
+  }),
+  row({ title: 'Private Trip', path: '/private-trip', changed: 'Isi di kode' }),
+  row({
+    title: 'Tentang Kami',
+    path: '/about',
+    note: '/about · pertanyaan umum bisa disunting',
+    edit: '/dashboard/halaman/about-faq',
+    changed: changed('about-faq'),
+  }),
+  row({
+    title: 'FAQ dan bantuan',
+    path: '/help',
+    edit: '/dashboard/halaman/help-faq',
+    changed: changed('help-faq'),
+  }),
+  row({
+    title: 'Journal',
+    path: '/journal',
+    note: `/journal · ${posts.counts.terbit} cerita terbit`,
+    edit: '/dashboard/journal',
+    changed: 'Otomatis',
+  }),
+  row({
+    title: 'Dokumentasi',
+    path: '/dokumentasi',
+    edit: '/dashboard/dokumentasi',
+    state: noPhotos ? 'perhatian' : 'terbit',
+    badge: noPhotos ? 'Perlu foto asli' : 'Terbit',
+    changed: 'Otomatis',
+  }),
+  row({ title: 'Kontak', path: '/contact', changed: 'Isi di kode' }),
+  row({ title: 'Cek status pesanan', path: '/cek-status', changed: 'Otomatis' }),
+];
+
+const params = Astro.url.searchParams;
+const filter =
+  params.get('saring') === 'perhatian'
+    ? 'perhatian'
+    : params.get('saring') === 'terbit'
+      ? 'terbit'
+      : '';
+const q = (params.get('q') ?? '').trim().slice(0, 80);
+const needle = q.toLowerCase();
+const rows = all.filter(
+  (r) =>
+    (!filter || r.state === filter) &&
+    (!needle || `${r.title} ${r.path}`.toLowerCase().includes(needle)),
+);
+const chips = [
+  { key: '', label: 'Semua', n: all.length },
+  { key: 'terbit', label: 'Terbit', n: all.filter((r) => r.state === 'terbit').length },
+  {
+    key: 'perhatian',
+    label: 'Perlu perhatian',
+    n: all.filter((r) => r.state === 'perhatian').length,
+  },
+];
+
+const tabs = [
+  { href: '/dashboard/halaman', label: 'Halaman', n: all.length },
+  { href: '/dashboard/journal', label: 'Journal', n: posts.counts.semua },
+  { href: '/dashboard/dokumentasi', label: 'Dokumentasi', n: docs.counts.semua },
+  { href: '/dashboard/legal', label: 'Dokumen legal', n: legal.length },
+  { href: '/dashboard/media', label: 'Pustaka media', n: files.files },
+];
+
+const notes = [
+  ...legal
+    .filter((d) => d.draft)
+    .map((d) => ({
+      icon: 'file' as const,
+      title: `${d.title}: draf belum diterbitkan`,
+      text: `Draf versi ${versionLabel(d.draft!.version)}, diubah ${stamp(d.draft!.updatedAt)}.`,
+      href: `/dashboard/legal/${d.type}`,
+      cta: 'Tinjau draf',
+    })),
+  ...(noPhotos
+    ? [
+        {
+          icon: 'camera' as const,
+          title: 'Dokumentasi masih memakai foto contoh',
+          text: 'Ganti dengan foto asli dari trip yang sudah berangkat.',
+          href: '/dashboard/dokumentasi',
+          cta: 'Buka dokumentasi',
+        },
+      ]
+    : []),
+  ...(posts.counts.draf > 0
+    ? [
+        {
+          icon: 'pencil' as const,
+          title: `${posts.counts.draf} cerita Journal masih draf`,
+          text: 'Terbitkan bila sudah siap dibaca pengunjung.',
+          href: '/dashboard/journal',
+          cta: 'Buka Journal',
+        },
+      ]
+    : []),
+];
 ---
 
 <Dashboard title="Halaman" crumb={['Konten (CMS)', 'Halaman']} active="halaman">
   <div class="d-ph">
     <div>
       <h1>Halaman</h1>
-      <p>Bagian halaman situs yang bisa Anda sunting sendiri tanpa mengubah kode.</p>
+      <p>Kelola konten website publik.</p>
+    </div>
+    <div class="d-row">
+      <a class="d-bt" href="/" target="_blank" rel="noopener">
+        <Icon name="eye" size={16} /> Lihat website
+      </a>
+      <button
+        class="d-bt"
+        data-tone="primary"
+        type="button"
+        disabled
+        title="Halaman baru segera hadir"
+      >
+        <Icon name="plus" size={16} /> Halaman baru <span class="d-soon">Segera</span>
+      </button>
     </div>
   </div>
 
-  <section class="d-pn" aria-labelledby="judul-daftar">
-    <header>
-      <h2 id="judul-daftar">Bagian yang bisa disunting</h2>
-    </header>
-    <table class="d-tbl">
-      <caption class="d-sr">Halaman yang bisa disunting</caption>
-      <thead>
-        <tr>
-          <th scope="col">Bagian</th>
-          <th scope="col">Di situs</th>
-          <th scope="col">Isi saat ini</th>
-          <th scope="col">Terakhir diubah</th>
-          <th scope="col">
-            <span class="d-sr">Aksi</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr>
-            <th scope="row">{r.title}</th>
-            <td>
-              <a class="ac" href={r.path} target="_blank" rel="noopener">
-                {r.path}
-              </a>
-            </td>
-            <td>
-              {r.custom ? (
-                <Badge tone="ok" label={`Dari dashboard, versi ${r.version}`} />
-              ) : (
-                <Badge tone="neutral" label="Isi bawaan" />
-              )}
-            </td>
-            <td>{r.updatedAt && r.custom ? stamp(r.updatedAt, true) : '-'}</td>
-            <td>
-              <a class="d-bt" data-size="sm" href={`/dashboard/halaman/${r.key}`}>
-                Sunting
-              </a>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-    <p class="d-note">
-      Isi bawaan tersimpan di kode dan dipakai sampai Anda menerbitkan dari sini. Setiap terbitan
-      menjadi versi baru dan riwayatnya tidak dihapus. Bagian lain (beranda, tim, rincian layanan)
-      belum bisa disunting dari dashboard.
-    </p>
-  </section>
+  <nav class="d-utabs" aria-label="Jenis konten">
+    {tabs.map((t) => (
+      <a href={t.href} aria-current={t.href === '/dashboard/halaman' ? 'page' : undefined}>
+        {t.label} <i>{t.n}</i>
+      </a>
+    ))}
+  </nav>
+
+  <div class="d-tools">
+    <nav class="d-chips" aria-label="Saring halaman">
+      {chips.map((c) => (
+        <a
+          class="d-ch"
+          href={c.key ? `/dashboard/halaman?saring=${c.key}` : '/dashboard/halaman'}
+          aria-current={c.key === filter ? 'page' : undefined}
+        >
+          <span>{c.label}</span>
+          <i>{c.n}</i>
+        </a>
+      ))}
+    </nav>
+    <form class="r-search" method="get" action="/dashboard/halaman" role="search">
+      <Icon name="search" size={16} />
+      <label class="d-sr" for="cari">
+        Cari halaman
+      </label>
+      {filter && <input type="hidden" name="saring" value={filter} />}
+      <input
+        class="r-in"
+        id="cari"
+        name="q"
+        type="search"
+        maxlength="80"
+        value={q}
+        placeholder="Cari halaman"
+      />
+    </form>
+  </div>
+
+  <div class="d-cols">
+    <section class="d-pn" aria-labelledby="judul-daftar">
+      <header>
+        <h2 id="judul-daftar">Struktur situs</h2>
+        <a class="ac" href="/sitemap.xml" target="_blank" rel="noopener">
+          Lihat sitemap
+        </a>
+      </header>
+      {rows.length === 0 ? (
+        <div class="d-empty">
+          <b>Tidak ada halaman yang cocok</b>
+          <a class="ac" href="/dashboard/halaman">
+            Lihat semua
+          </a>
+        </div>
+      ) : (
+        <table class="d-tbl h-tbl">
+          <caption class="d-sr">Halaman publik situs</caption>
+          <thead>
+            <tr>
+              <th scope="col">Halaman</th>
+              <th scope="col">Status</th>
+              <th scope="col">Terakhir diubah</th>
+              <th scope="col">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr>
+                <th scope="row">
+                  {r.title}
+                  <span class="sub">{r.note}</span>
+                </th>
+                <td>
+                  <Badge tone={r.state === 'terbit' ? 'ok' : 'warn'} label={r.badge} />
+                </td>
+                <td>{r.changed}</td>
+                <td>
+                  <span class="h-acts">
+                    {r.edit ? (
+                      <a class="h-edit" href={r.edit}>
+                        Edit<span class="d-sr"> {r.title}</span>
+                      </a>
+                    ) : (
+                      <span
+                        class="h-edit"
+                        aria-disabled="true"
+                        title="Penyuntingan halaman ini segera hadir"
+                      >
+                        Edit<span class="d-sr"> {r.title}: segera hadir</span>
+                      </span>
+                    )}
+                    {r.open && (
+                      <a
+                        class="h-eye"
+                        href={r.open}
+                        target="_blank"
+                        rel="noopener"
+                        aria-label={`Buka ${r.title}`}
+                      >
+                        <Icon name="eye" size={16} />
+                      </a>
+                    )}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p class="d-note">
+        Tombol Edit yang redup menandai halaman yang isinya masih tersimpan di kode.
+      </p>
+    </section>
+
+    <div class="d-stack">
+      <section class="d-pn" aria-labelledby="judul-perhatian">
+        <header>
+          <h2 id="judul-perhatian">Perlu perhatian</h2>
+        </header>
+        {notes.length === 0 ? (
+          <div class="d-empty">
+            <b>Tidak ada yang tertunda</b>
+          </div>
+        ) : (
+          <ul class="h-list">
+            {notes.map((n) => (
+              <li>
+                <span class="h-ico" data-tone="warn" aria-hidden="true">
+                  <Icon name={n.icon} size={16} />
+                </span>
+                <span>
+                  <b>{n.title}</b>
+                  <small>{n.text}</small>
+                  <a class="ac" href={n.href}>
+                    {n.cta}
+                  </a>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section class="d-pn" aria-labelledby="judul-peran">
+        <header>
+          <h2 id="judul-peran">Peran dan izin</h2>
+          {can(role, 'pengguna.kelola') && (
+            <a class="ac" href="/dashboard/pengguna">
+              Kelola
+            </a>
+          )}
+        </header>
+        <ul class="h-list">
+          {staff.length > 0 ? (
+            staff.map((s) => (
+              <li>
+                <span class="d-av" aria-hidden="true">
+                  {initials(s.name)}
+                </span>
+                <span>
+                  <b>{s.name}</b>
+                  <small>
+                    {ROLE_LABEL[s.role]} ·{' '}
+                    {s.role === 'owner' ? 'edit dan terbitkan' : 'edit dan kelola konten'}
+                  </small>
+                </span>
+                <Badge
+                  tone={s.role === 'owner' ? 'info' : 'neutral'}
+                  label={s.role === 'owner' ? 'Penuh' : 'Terbatas'}
+                />
+              </li>
+            ))
+          ) : (
+            <>
+              <li>
+                <span>
+                  <b>{ROLE_LABEL.owner}</b>
+                  <small>edit dan terbitkan</small>
+                </span>
+                <Badge tone="info" label="Penuh" />
+              </li>
+              <li>
+                <span>
+                  <b>{ROLE_LABEL.admin_ops}</b>
+                  <small>edit dan kelola konten</small>
+                </span>
+                <Badge tone="neutral" label="Terbatas" />
+              </li>
+            </>
+          )}
+        </ul>
+        <p class="d-note">Harga paket diubah oleh Owner. Dokumen legal hanya diterbitkan Owner.</p>
+      </section>
+
+      {can(role, 'audit.lihat') && (
+        <section class="d-pn" aria-labelledby="judul-riwayat">
+          <header>
+            <h2 id="judul-riwayat">Riwayat perubahan</h2>
+            <a class="ac" href="/dashboard/audit">
+              Semua
+            </a>
+          </header>
+          {changes.length === 0 ? (
+            <div class="d-empty">
+              <b>Belum ada perubahan konten</b>
+            </div>
+          ) : (
+            <ul class="h-list">
+              {changes.map((c) => (
+                <li>
+                  <span class="d-av" aria-hidden="true">
+                    {initials(c.actorName ?? 'Sistem')}
+                  </span>
+                  <span>
+                    <b>
+                      {c.actorName ?? 'Sistem'}: {actionLabel(c.action)}
+                    </b>
+                    <small>
+                      {entityLabel(c.entity)} · {ago(c.at, now)}
+                    </small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
+  </div>
 </Dashboard>
 
 <script>

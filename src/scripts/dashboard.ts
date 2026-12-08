@@ -47,6 +47,45 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-autosub
   });
 }
 
+// Pustaka Media: berkas yang diseret ke kotak unggah mengisi pilihan berkasnya (diunggah lewat tombol).
+const drop = document.querySelector<HTMLElement>('.m-drop');
+const dropInput = drop?.querySelector<HTMLInputElement>('input[type=file]');
+if (drop && dropInput) {
+  for (const type of ['dragenter', 'dragover'] as const) {
+    drop.addEventListener(type, (e) => {
+      e.preventDefault();
+      drop.setAttribute('data-over', '');
+    });
+  }
+  drop.addEventListener('dragleave', () => drop.removeAttribute('data-over'));
+  drop.addEventListener('drop', (e) => {
+    e.preventDefault();
+    drop.removeAttribute('data-over');
+    const file = e.dataTransfer?.files[0];
+    if (!file) return;
+    const files = new DataTransfer();
+    files.items.add(file);
+    dropInput.files = files.files;
+  });
+}
+
+// Pustaka Media: salin alamat berkas (alamat penuh) ke papan klip.
+document
+  .querySelector<HTMLButtonElement>('[data-copy-link]')
+  ?.addEventListener('click', async (e) => {
+    const button = e.currentTarget as HTMLButtonElement;
+    const label = button.textContent ?? '';
+    try {
+      await navigator.clipboard.writeText(
+        new URL(button.dataset.copyLink ?? '', location.origin).href,
+      );
+      button.textContent = 'Tersalin';
+    } catch {
+      button.textContent = 'Gagal menyalin';
+    }
+    setTimeout(() => (button.textContent = label), 1800);
+  });
+
 // Detail reservasi: salin kontak pemesan (email dan telepon) ke papan klip. Hanya ada bila JS aktif.
 for (const el of document.querySelectorAll<HTMLElement>('[data-js-only]')) el.hidden = false;
 document

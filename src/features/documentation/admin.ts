@@ -241,6 +241,7 @@ export interface DocRow {
   status: DocStatus;
   tripId: string | null;
   tripTitle: string | null;
+  tripType: 'open' | 'private' | null;
   departureDate: string | null;
   mediaKey: string;
   thumbKey: string | null;
@@ -257,6 +258,7 @@ export async function listDocItems(db: Executor, filters: { tab?: DocTab } = {})
       status: documentationItems.status,
       tripId: documentationItems.tripId,
       tripTitle: trips.title,
+      tripType: trips.type,
       departureDate: tripSchedules.departureDate,
       mediaKey: media.storageKey,
       variants: media.variants,
