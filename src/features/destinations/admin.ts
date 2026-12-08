@@ -319,7 +319,9 @@ export async function listDestinations(
       status: destinations.status,
       updatedAt: destinations.updatedAt,
       tripCount,
-      photoKey: sql<string | null>`coalesce(${media.variants}->'thumb'->>'key', ${media.storageKey})`,
+      photoKey: sql<
+        string | null
+      >`coalesce(${media.variants}->'thumb'->>'key', ${media.storageKey})`,
       // Nama pengubah terakhir diambil dari log audit.
       updatedBy: sql<
         string | null
