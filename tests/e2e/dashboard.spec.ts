@@ -10,6 +10,7 @@ const EXTRA = [
   '/dashboard/journal/baru',
   '/dashboard/dokumentasi/baru',
   '/dashboard/halaman/help-faq',
+  '/dashboard/audit',
 ];
 
 const hrefs = (page: Page, selector: string) =>

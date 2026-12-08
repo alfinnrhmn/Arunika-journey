@@ -66,7 +66,7 @@ describe('guard', () => {
   it('peran tidak berizin: ke halaman Tidak ada akses; berizin: staf dikembalikan', () => {
     const denied = guard({ staff: staff('admin_ops') }, 'refund.setujui');
     expect('response' in denied && denied.response.headers.get('Location')).toBe(
-      '/dashboard/tidak-ada-akses',
+      '/dashboard/tidak-ada-akses?izin=refund.setujui',
     );
     const ok = guard({ staff: staff('owner') }, 'refund.setujui');
     expect('staff' in ok && ok.staff.role).toBe('owner');

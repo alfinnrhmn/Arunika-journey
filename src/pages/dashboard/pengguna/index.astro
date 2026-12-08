@@ -220,6 +220,9 @@ const when = (d: Date | null) => (d ? stamp(d, true) : 'Belum masuk');
         menonaktifkan pengguna.
       </p>
     </div>
+    <a class="d-bt" data-tone="primary" href="#email">
+      <Icon name="plus" size={16} /> Undang pengguna
+    </a>
   </div>
 
   {flash && (
@@ -323,7 +326,9 @@ const when = (d: Date | null) => (d ? stamp(d, true) : 'Belum masuk');
       <section class="d-pn" aria-labelledby="h-user">
         <header>
           <h2 id="h-user">Pengguna</h2>
-          <span class="d-help">{rows.length} akun</span>
+          <span class="d-help">
+            Ekspor daftar <span class="d-soon">Segera</span>
+          </span>
         </header>
         <table class="d-tbl u-tbl">
           <caption class="d-sr">Daftar pengguna dashboard</caption>
@@ -331,6 +336,7 @@ const when = (d: Date | null) => (d ? stamp(d, true) : 'Belum masuk');
             <tr>
               <th scope="col">Pengguna</th>
               <th scope="col">Peran</th>
+              <th scope="col">Terakhir aktif</th>
               <th scope="col">Status</th>
               <th scope="col">
                 <span class="d-sr">Aksi</span>
@@ -352,9 +358,6 @@ const when = (d: Date | null) => (d ? stamp(d, true) : 'Belum masuk');
                         <b>{r.name}</b>
                         {me && <em>Anda</em>}
                         <span class="sub">{r.email}</span>
-                        {r.status === 'active' && (
-                          <span class="sub">Terakhir aktif: {when(r.lastLoginAt)}</span>
-                        )}
                       </div>
                     </div>
                   </th>
@@ -364,6 +367,7 @@ const when = (d: Date | null) => (d ? stamp(d, true) : 'Belum masuk');
                       label={ROLE_LABEL[r.role]}
                     />
                   </td>
+                  <td>{when(r.lastLoginAt)}</td>
                   <td>
                     <Badge tone={st.tone} label={st.label} />
                     {r.status === 'active' && !r.twoFactorEnabled && (
@@ -371,75 +375,93 @@ const when = (d: Date | null) => (d ? stamp(d, true) : 'Belum masuk');
                     )}
                   </td>
                   <td class="u-acts">
-                    {!me && r.status === 'active' && r.twoFactorEnabled && (
-                      <a class="d-bt" data-size="sm" href={`${self}/${r.id}/peran`}>
-                        {r.role === 'owner' ? 'Jadikan Admin' : 'Jadikan Owner'}
-                      </a>
-                    )}
-                    {r.role !== 'owner' && !me && (
-                      <>
-                        {r.status === 'active' && (
-                          <form method="post" action={self} data-once>
-                            <input type="hidden" name="aksi" value="tautan-sandi" />
-                            <input type="hidden" name="id" value={r.id} />
-                            <button class="d-bt" data-size="sm" type="submit">
-                              Tautan sandi
-                            </button>
-                          </form>
-                        )}
-                        {r.status === 'active' && r.twoFactorEnabled && (
-                          <a class="d-bt" data-size="sm" href={`${self}/${r.id}/reset-2fa`}>
-                            Reset 2FA
-                          </a>
-                        )}
-                        {r.status === 'active' && (
-                          <form
-                            method="post"
-                            action={self}
-                            data-once
-                            data-confirm={`Nonaktifkan ${r.name}? Ia langsung keluar dari semua perangkat dan tidak bisa masuk lagi sampai diaktifkan.`}
-                          >
-                            <input type="hidden" name="aksi" value="nonaktifkan" />
-                            <input type="hidden" name="id" value={r.id} />
-                            <button class="d-bt" data-tone="danger" data-size="sm" type="submit">
-                              Nonaktifkan
-                            </button>
-                          </form>
-                        )}
-                        {r.status === 'disabled' && (
-                          <form method="post" action={self} data-once>
-                            <input type="hidden" name="aksi" value="aktifkan" />
-                            <input type="hidden" name="id" value={r.id} />
-                            <button class="d-bt" data-size="sm" type="submit">
-                              Aktifkan
-                            </button>
-                          </form>
-                        )}
-                        {(r.status === 'invited' || r.status === 'invite_expired') && (
-                          <>
-                            <form method="post" action={self} data-once>
-                              <input type="hidden" name="aksi" value="kirim-ulang" />
-                              <input type="hidden" name="id" value={r.id} />
-                              <button class="d-bt" data-size="sm" type="submit">
-                                Kirim ulang
-                              </button>
-                            </form>
-                            <form
-                              method="post"
-                              action={self}
-                              data-once
-                              data-confirm={`Batalkan undangan untuk ${r.name}? Tautan yang sudah dikirim tidak berlaku lagi.`}
-                            >
-                              <input type="hidden" name="aksi" value="batalkan-undangan" />
-                              <input type="hidden" name="id" value={r.id} />
-                              <button class="d-bt" data-tone="ghost" data-size="sm" type="submit">
-                                Batalkan
-                              </button>
-                            </form>
-                          </>
-                        )}
-                      </>
-                    )}
+                    {!me &&
+                      (r.role !== 'owner' || (r.status === 'active' && r.twoFactorEnabled)) && (
+                        <details class="u-menu">
+                          <summary aria-label={`Aksi untuk ${r.name}`}>⋯</summary>
+                          <div>
+                            {r.status === 'active' && r.twoFactorEnabled && (
+                              <a class="d-bt" data-size="sm" href={`${self}/${r.id}/peran`}>
+                                {r.role === 'owner' ? 'Jadikan Admin' : 'Jadikan Owner'}
+                              </a>
+                            )}
+                            {r.role !== 'owner' && (
+                              <>
+                                {r.status === 'active' && (
+                                  <form method="post" action={self} data-once>
+                                    <input type="hidden" name="aksi" value="tautan-sandi" />
+                                    <input type="hidden" name="id" value={r.id} />
+                                    <button class="d-bt" data-size="sm" type="submit">
+                                      Tautan sandi
+                                    </button>
+                                  </form>
+                                )}
+                                {r.status === 'active' && r.twoFactorEnabled && (
+                                  <a class="d-bt" data-size="sm" href={`${self}/${r.id}/reset-2fa`}>
+                                    Reset 2FA
+                                  </a>
+                                )}
+                                {r.status === 'active' && (
+                                  <form
+                                    method="post"
+                                    action={self}
+                                    data-once
+                                    data-confirm={`Nonaktifkan ${r.name}? Ia langsung keluar dari semua perangkat dan tidak bisa masuk lagi sampai diaktifkan.`}
+                                  >
+                                    <input type="hidden" name="aksi" value="nonaktifkan" />
+                                    <input type="hidden" name="id" value={r.id} />
+                                    <button
+                                      class="d-bt"
+                                      data-tone="danger"
+                                      data-size="sm"
+                                      type="submit"
+                                    >
+                                      Nonaktifkan
+                                    </button>
+                                  </form>
+                                )}
+                                {r.status === 'disabled' && (
+                                  <form method="post" action={self} data-once>
+                                    <input type="hidden" name="aksi" value="aktifkan" />
+                                    <input type="hidden" name="id" value={r.id} />
+                                    <button class="d-bt" data-size="sm" type="submit">
+                                      Aktifkan
+                                    </button>
+                                  </form>
+                                )}
+                                {(r.status === 'invited' || r.status === 'invite_expired') && (
+                                  <>
+                                    <form method="post" action={self} data-once>
+                                      <input type="hidden" name="aksi" value="kirim-ulang" />
+                                      <input type="hidden" name="id" value={r.id} />
+                                      <button class="d-bt" data-size="sm" type="submit">
+                                        Kirim ulang
+                                      </button>
+                                    </form>
+                                    <form
+                                      method="post"
+                                      action={self}
+                                      data-once
+                                      data-confirm={`Batalkan undangan untuk ${r.name}? Tautan yang sudah dikirim tidak berlaku lagi.`}
+                                    >
+                                      <input type="hidden" name="aksi" value="batalkan-undangan" />
+                                      <input type="hidden" name="id" value={r.id} />
+                                      <button
+                                        class="d-bt"
+                                        data-tone="ghost"
+                                        data-size="sm"
+                                        type="submit"
+                                      >
+                                        Batalkan
+                                      </button>
+                                    </form>
+                                  </>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </details>
+                      )}
                   </td>
                 </tr>
               );
@@ -542,14 +564,37 @@ const when = (d: Date | null) => (d ? stamp(d, true) : 'Belum masuk');
           </div>
           <div class="d-fd">
             <span class="d-lb">Peran</span>
+            <div class="u-role" data-off>
+              <b>Owner</b>
+              <small>
+                Akses penuh. Tidak bisa diundang langsung: jadikan Owner dari daftar pengguna
+                setelah akunnya aktif dan memakai 2FA.
+              </small>
+            </div>
             <div class="u-role">
               <b>Admin Operasional</b>
               <small>
                 Kelola reservasi, pembayaran, katalog, jadwal, dan konten. Menyunting draf dokumen
-                legal; tidak menerbitkannya. Peran Owner diberikan setelah undangan diterima dan 2FA
-                aktif.
+                legal; tidak menerbitkannya.
               </small>
             </div>
+          </div>
+          <div class="u-2fa">
+            <span>
+              Wajib verifikasi dua langkah
+              <small>Wajib untuk semua pengguna, diminta saat masuk pertama.</small>
+            </span>
+            <span class="d-sw">
+              <button
+                type="button"
+                role="switch"
+                aria-checked="true"
+                aria-label="Verifikasi dua langkah (selalu wajib)"
+                disabled
+              >
+                <i aria-hidden="true" />
+              </button>
+            </span>
           </div>
           <div class="d-fd">
             <label for="pesan">Pesan undangan (opsional)</label>
@@ -563,10 +608,10 @@ const when = (d: Date | null) => (d ? stamp(d, true) : 'Belum masuk');
             >{values.pesan}</textarea>
             {issues.pesan && <span class="j-err">{issues.pesan}</span>}
           </div>
-          <p class="d-help">
-            Verifikasi dua langkah wajib bagi semua pengguna dan diminta saat masuk pertama.
-          </p>
           <div class="j-acts">
+            <button class="d-bt" data-tone="ghost" type="reset">
+              Batalkan
+            </button>
             <button class="d-bt" data-tone="primary" type="submit">
               Kirim undangan
             </button>
