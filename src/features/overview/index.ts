@@ -1,4 +1,4 @@
-import { and, count, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import type { Executor } from '../../server/db/codes';
 import { todayInJakarta } from '../../lib/format';
 import { bookings, payments, quoteRequests, tripSchedules } from '../../server/db/schema';
@@ -85,4 +85,83 @@ export async function balanceWorkload(db: Executor): Promise<BalanceWorkload> {
     lewatTempo: n('overdue'),
     menungguVerifikasi: Number(proof?.n ?? 0),
   };
+}
+
+/** Status booking yang dihitung sebagai reservasi (bukan draf, kedaluwarsa, batal, atau refund). */
+const RESERVED = ['pending_payment', 'confirmed', 'completed', 'needs_attention'] as const;
+
+/** Reservasi Open Trip yang dibuat bulan kalender ini dan bulan sebelumnya (WIB). */
+export async function monthlyReservations(db: Executor, now: Date = new Date()) {
+  const month = todayInJakarta(now).slice(0, 7);
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  const previous = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+  const bucket = sql<string>`to_char(${bookings.createdAt} at time zone 'Asia/Jakarta', 'YYYY-MM')`;
+  const rows = await db
+    .select({ bulan: bucket, n: count() })
+    .from(bookings)
+    .where(
+      and(
+        eq(bookings.type, 'open'),
+        inArray(bookings.status, [...RESERVED]),
+        sql`${bucket} in (${month}, ${previous})`,
+      ),
+    )
+    .groupBy(sql`1`);
+  const n = (k: string) => Number(rows.find((r) => r.bulan === k)?.n ?? 0);
+  return { bulanIni: n(month), bulanLalu: n(previous) };
+}
+
+/** Permintaan Private Trip yang masih berjalan (belum jadi booking, ditolak, atau kedaluwarsa). */
+export async function countActiveRequests(db: Executor): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(quoteRequests)
+    .where(
+      inArray(quoteRequests.status, [
+        'pending_review',
+        'in_progress',
+        'proposal_sent',
+        'approved',
+        'revision_requested',
+      ]),
+    );
+  return Number(row?.n ?? 0);
+}
+
+/** Permintaan Pending Review yang paling lama menunggu. */
+export async function oldestPendingRequest(db: Executor) {
+  const [row] = await db
+    .select({ code: quoteRequests.code, createdAt: quoteRequests.createdAt })
+    .from(quoteRequests)
+    .where(eq(quoteRequests.status, 'pending_review'))
+    .orderBy(asc(quoteRequests.createdAt))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Nomor minggu ISO dari tanggal kalender YYYY-MM-DD. */
+export function isoWeek(day: string): number {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 3 - ((d.getUTCDay() + 6) % 7)); // Kamis pada minggu yang sama
+  const jan1 = Date.UTC(d.getUTCFullYear(), 0, 1);
+  return Math.floor((d.getTime() - jan1) / (7 * 86_400_000)) + 1;
+}
+
+/** Reservasi per minggu (Senin sampai Minggu, WIB), urut lama ke baru; minggu tanpa reservasi bernilai 0. */
+export async function weeklyReservations(db: Executor, weeks = 8, now: Date = new Date()) {
+  const today = new Date(`${todayInJakarta(now)}T00:00:00Z`);
+  const monday = today.getTime() - ((today.getUTCDay() + 6) % 7) * 86_400_000;
+  const starts = Array.from({ length: weeks }, (_, i) =>
+    new Date(monday - (weeks - 1 - i) * 7 * 86_400_000).toISOString().slice(0, 10),
+  );
+  const bucket = sql<string>`to_char(date_trunc('week', ${bookings.createdAt} at time zone 'Asia/Jakarta'), 'YYYY-MM-DD')`;
+  const rows = await db
+    .select({ minggu: bucket, n: count() })
+    .from(bookings)
+    .where(and(inArray(bookings.status, [...RESERVED]), sql`${bucket} >= ${starts[0]}`))
+    .groupBy(sql`1`);
+  return starts.map((start) => ({
+    label: `W${isoWeek(start)}`,
+    n: Number(rows.find((r) => r.minggu === start)?.n ?? 0),
+  }));
 }

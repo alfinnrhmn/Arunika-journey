@@ -1,0 +1,224 @@
+/* Ringkasan (/dashboard), diport dari frame Doop "Dashboard 1". Dasar (kartu .d-st, panel .d-pn, tabel .d-tbl) ada di
+   dashboard.css; di sini hanya susunan dua kolom, daftar tindakan, grafik mingguan, corong, dan aktivitas. */
+.rk-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rk-head .d-bt:disabled {
+  cursor: default;
+}
+.rk-st-soon {
+  align-self: flex-start;
+}
+.rk-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 20px;
+  align-items: start;
+}
+.rk-act {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--color-dash-border);
+}
+.rk-act:last-child {
+  border-bottom: 0;
+}
+.rk-ai {
+  display: flex;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--color-dash-hover);
+}
+.rk-ai.w {
+  background: var(--color-status-pending-soft);
+  color: var(--color-status-pending);
+}
+.rk-ai.f {
+  background: var(--color-status-full-soft);
+  color: var(--color-status-full);
+}
+.rk-at {
+  flex: 1;
+  min-width: 0;
+}
+.rk-at b {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+.rk-at span {
+  display: block;
+  margin-top: 1px;
+  font-size: 13px;
+  color: var(--color-dash-muted);
+}
+.rk-tbl {
+  table-layout: auto;
+}
+.d-tbl.rk-tbl th,
+.d-tbl.rk-tbl td {
+  padding-right: 16px;
+  padding-left: 16px;
+}
+.d-tbl.rk-tbl th:first-child {
+  padding-left: 20px;
+}
+.d-tbl.rk-tbl td:last-child {
+  padding-right: 20px;
+}
+.d-tbl.rk-tbl thead th {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.d-tbl.rk-tbl thead th.num {
+  text-align: right;
+}
+.rk-tbl td,
+.rk-tbl tbody th {
+  white-space: nowrap;
+}
+.rk-q {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--color-dash-muted);
+  font-variant-numeric: tabular-nums;
+}
+.rk-q > span:last-child {
+  min-width: 38px;
+  text-align: right;
+}
+.rk-pg {
+  display: block;
+  width: 96px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--color-dash-hover);
+}
+.rk-pg i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--color-dash-text);
+}
+.rk-pg[data-tone='few'] i {
+  background: var(--color-status-pending);
+}
+.rk-pg[data-tone='full'] i {
+  background: var(--color-status-full);
+}
+.rk-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  height: 190px;
+  padding: 20px 20px 14px;
+}
+.rk-bar {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  height: 100%;
+}
+.rk-bar i {
+  display: block;
+  width: 100%;
+  border-radius: 6px 6px 0 0;
+  background: var(--color-dash-border-strong);
+}
+.rk-bar.on i {
+  background: var(--color-dash-text);
+}
+.rk-bar span {
+  font-size: 12px;
+  font-weight: 600;
+}
+.rk-bar em {
+  font-size: 11px;
+  font-style: normal;
+  color: var(--color-dash-muted);
+}
+.rk-funnel li {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--color-dash-border);
+}
+.rk-fh {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.rk-fh b {
+  font-size: 14px;
+  font-weight: 500;
+}
+.rk-fh .n {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-dash-muted);
+}
+.rk-funnel .rk-pg {
+  width: 100%;
+  margin-top: 6px;
+}
+.rk-ins {
+  padding: 14px 20px;
+  background: var(--color-dawn-soft);
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--color-dawn-deep);
+}
+.rk-fd {
+  display: flex;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--color-dash-border);
+}
+.rk-fd:last-child {
+  border-bottom: 0;
+}
+.rk-fd p {
+  font-size: 13px;
+  line-height: 19px;
+}
+.rk-fd small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--color-dash-muted);
+}
+
+@media (max-width: 1023px) {
+  .rk-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rk-head {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 640px) {
+  .rk-act {
+    flex-wrap: wrap;
+  }
+  .rk-at {
+    flex-basis: calc(100% - 50px);
+  }
+  .rk-act .d-bt {
+    margin-left: 50px;
+  }
+  .rk-tbl {
+    min-width: 560px;
+  }
+}

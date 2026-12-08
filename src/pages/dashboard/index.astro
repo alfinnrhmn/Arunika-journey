@@ -1,47 +1,204 @@
 ---
-// Ringkasan: kartu hanya untuk hal yang menuntut tindakan staf (pembayaran menunggu verifikasi, request baru,
-// request siap dibuat booking, revisi diminta, booking menunggu DP). Setiap kartu hanya muncul bila perannya boleh
-// membuka halaman tujuannya. KPI lain (jadwal hampir penuh) menyusul bersama halamannya. Izin `ringkasan.lihat`
-// dicek di server.
+// Ringkasan (frame Doop "Dashboard 1"): empat angka utama, daftar yang perlu tindakan, keberangkatan terdekat,
+// reservasi per minggu, dan aktivitas terbaru. Setiap bagian hanya dimuat bila perannya boleh membuka halaman
+// tujuannya (aktivitas = Log Audit, hanya Owner). Corong booking dan "checkout ditinggalkan" belum punya data:
+// kunjungan tidak dilacak, jadi digambar kosong bertanda Segera. Izin `ringkasan.lihat` dicek di server.
+import '../../styles/pages/dashboard-ringkasan.css';
 import Dashboard from '../../layouts/Dashboard.astro';
 import Icon from '../../components/dashboard/Icon.astro';
-import { countAwaitingVerification } from '../../features/payments';
-import { countCancelRequests, refundCounts } from '../../features/refunds';
+import { ago, initials } from '../../components/dashboard/lib';
+import { actionLabel, entityLabel, listAudit, parseAuditFilter } from '../../features/audit/log';
+import { countNewMessages } from '../../features/contact';
 import {
-  countAlmostFullSchedules,
   balanceWorkload,
+  countActiveRequests,
+  countAlmostFullSchedules,
   countAwaitingDeposit,
+  monthlyReservations,
+  oldestPendingRequest,
   requestWorkload,
+  weeklyReservations,
 } from '../../features/overview';
+import { countAwaitingVerification, listPayments } from '../../features/payments';
+import { countCancelRequests, refundCounts } from '../../features/refunds';
+import { countPendingReviews } from '../../features/reviews';
+import { listSchedules } from '../../features/schedules/admin';
+import { seatLabel, seatsLeft, seatStatus } from '../../features/schedules/seats';
+import { formatDateShort, formatDuration } from '../../lib/format';
 import { guard } from '../../server/auth/guard';
-import { can } from '../../server/auth/permissions';
+import { can, type Ability } from '../../server/auth/permissions';
 import { getDb } from '../../server/db';
 
 const g = guard(Astro.locals, 'ringkasan.lihat');
 if ('response' in g) return g.response;
 
-const canVerify = can(g.staff.role, 'pembayaran.verifikasi');
-const canRequests = can(g.staff.role, 'request.kelola');
-const canReservations = can(g.staff.role, 'reservasi.kelola');
+const allow = (a: Ability) => can(g.staff.role, a);
 const db = getDb();
-const awaiting = canVerify ? await countAwaitingVerification(db) : 0;
-const work = canRequests ? await requestWorkload(db) : null;
-const awaitingDeposit = canReservations ? await countAwaitingDeposit(db) : 0;
-const balance = canReservations ? await balanceWorkload(db) : null;
-const cancelRequests = canReservations ? await countCancelRequests(db) : 0;
-const refunds = canVerify ? await refundCounts(db) : null;
-const canSchedules = can(g.staff.role, 'jadwal.kelola');
-const almostFull = canSchedules ? await countAlmostFullSchedules(db) : 0;
+const now = new Date();
+
+const awaiting = allow('pembayaran.verifikasi') ? await countAwaitingVerification(db) : 0;
+const oldestPayment = awaiting > 0 ? (await listPayments(db, 'verifikasi', 1))[0] : undefined;
+const monthly = allow('reservasi.kelola') ? await monthlyReservations(db, now) : null;
+const weekly = allow('reservasi.kelola') ? await weeklyReservations(db, 8, now) : null;
+const work = allow('request.kelola') ? await requestWorkload(db) : null;
+const activeRequests = work ? await countActiveRequests(db) : 0;
+const oldestRequest = work && work.baru > 0 ? await oldestPendingRequest(db) : null;
+const deposits = allow('reservasi.kelola') ? await countAwaitingDeposit(db) : 0;
+const balance = allow('reservasi.kelola') ? await balanceWorkload(db) : null;
+const cancels = allow('reservasi.kelola') ? await countCancelRequests(db) : 0;
+const refunds = allow('pembayaran.verifikasi') ? await refundCounts(db) : null;
+const almostFull = allow('jadwal.kelola') ? await countAlmostFullSchedules(db) : 0;
+const nearlyFull =
+  almostFull > 0
+    ? (await listSchedules(db, { tab: 'hampir_penuh', pageSize: 1, now })).items[0]
+    : undefined;
+const departures = allow('jadwal.kelola')
+  ? (await listSchedules(db, { pageSize: 30, now })).items
+      .filter((s) => s.status === 'open' || s.status === 'full')
+      .slice(0, 5)
+  : null;
+const reviews = allow('konten.kelola') ? await countPendingReviews(db) : 0;
+const messages = allow('pesan.kelola') ? await countNewMessages(db) : 0;
+const activity = allow('audit.lihat')
+  ? (await listAudit(db, parseAuditFilter(new URLSearchParams()))).items.slice(0, 4)
+  : null;
+
+interface Action {
+  icon: 'wallet' | 'inbox' | 'alert' | 'filecheck' | 'camera' | 'calcheck' | 'clock';
+  tone?: 'w' | 'f';
+  title: string;
+  sub: string;
+  href: string;
+  button: string;
+}
+const actions: Action[] = [];
+const add = (n: number, a: Action) => {
+  if (n > 0) actions.push(a);
+};
+add(awaiting, {
+  icon: 'wallet',
+  tone: 'w',
+  title: `${awaiting} pembayaran menunggu verifikasi`,
+  sub: 'Status reservasi baru berubah setelah bukti diverifikasi.',
+  href: '/dashboard/pembayaran',
+  button: 'Verifikasi',
+});
+add(work?.baru ?? 0, {
+  icon: 'inbox',
+  tone: 'w',
+  title: `${work?.baru} permintaan Private Trip berstatus Pending Review`,
+  sub: oldestRequest
+    ? `Tertua ${oldestRequest.code}, masuk ${ago(oldestRequest.createdAt, now)}.`
+    : 'Menunggu ditinjau.',
+  href: '/dashboard/request?tab=pending_review',
+  button: 'Tinjau',
+});
+add(balance?.lewatTempo ?? 0, {
+  icon: 'alert',
+  tone: 'f',
+  title: `${balance?.lewatTempo} pelunasan lewat tempo`,
+  sub: 'Hubungi pemesan atau putuskan tindak lanjut.',
+  href: '/dashboard/reservasi?tab=confirmed',
+  button: 'Lihat',
+});
+add(cancels, {
+  icon: 'alert',
+  tone: 'f',
+  title: `${cancels} pengajuan pembatalan`,
+  sub: 'Pelanggan meminta batal: putuskan di detail reservasi.',
+  href: '/dashboard/reservasi?tab=confirmed',
+  button: 'Putuskan',
+});
+if (nearlyFull) {
+  const others = almostFull - 1;
+  actions.push({
+    icon: 'alert',
+    tone: 'f',
+    title: `${nearlyFull.tripTitle}, ${formatDateShort(nearlyFull.departureDate)}: sisa ${seatsLeft(nearlyFull.capacity, nearlyFull.seatsTaken)} kursi`,
+    sub: `${nearlyFull.seatsTaken} dari ${nearlyFull.capacity} kursi terisi.${others > 0 ? ` ${others} jadwal lain juga hampir penuh.` : ''}`,
+    href: '/dashboard/jadwal?tab=hampir_penuh',
+    button: 'Atur kuota',
+  });
+}
+add(work?.siapBooking ?? 0, {
+  icon: 'calcheck',
+  title: `${work?.siapBooking} proposal disetujui pelanggan`,
+  sub: 'Siap dibuatkan booking dan tagihan DP.',
+  href: '/dashboard/request?tab=disetujui',
+  button: 'Buat booking',
+});
+add(work?.revisi ?? 0, {
+  icon: 'inbox',
+  title: `${work?.revisi} proposal diminta direvisi`,
+  sub: 'Perlu proposal versi baru.',
+  href: '/dashboard/request?tab=terkirim',
+  button: 'Susun ulang',
+});
+const refundTotal = refunds ? refunds.menunggu + refunds.transfer : 0;
+add(refundTotal, {
+  icon: 'wallet',
+  title: `${refundTotal} refund diproses`,
+  sub: `${refunds?.menunggu} menunggu Owner, ${refunds?.transfer} menunggu transfer.`,
+  href:
+    (refunds?.menunggu ?? 0) > 0
+      ? '/dashboard/refund?tab=menunggu'
+      : '/dashboard/refund?tab=transfer',
+  button: 'Proses',
+});
+add(reviews, {
+  icon: 'camera',
+  title: `${reviews} ulasan menunggu moderasi`,
+  sub: 'Hanya peserta yang tercatat berangkat yang dapat menulis ulasan.',
+  href: '/dashboard/testimoni',
+  button: 'Moderasi',
+});
+add(messages, {
+  icon: 'clock',
+  title: `${messages} pesan belum dibalas`,
+  sub: 'Dari formulir Kontak di situs.',
+  href: '/dashboard/kotak-masuk',
+  button: 'Balas',
+});
+add(deposits, {
+  icon: 'calcheck',
+  title: `${deposits} booking menunggu DP`,
+  sub: 'Belum dibayar atau buktinya sedang diperiksa.',
+  href: '/dashboard/reservasi?tab=pending_payment',
+  button: 'Lihat',
+});
+
+const change =
+  monthly && monthly.bulanLalu > 0
+    ? Math.round(((monthly.bulanIni - monthly.bulanLalu) / monthly.bulanLalu) * 100)
+    : null;
+const peak = Math.max(1, ...(weekly ?? []).map((w) => w.n));
+const funnel = ['Lihat trip', 'Pilih jadwal', 'Mulai checkout', 'DP dibayar', 'Confirmed'];
+const today = new Intl.DateTimeFormat('id-ID', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'Asia/Jakarta',
+}).format(now);
 // Kunci tetap dari redirect aktivasi 2FA; nilai query lain tidak dipantulkan.
 const justEnabled2fa = Astro.url.searchParams.get('2fa') === 'aktif';
-const firstName = g.staff.name.trim().split(/\s+/)[0] ?? g.staff.name;
 ---
 
 <Dashboard title="Ringkasan" crumb={['Ringkasan']} active="ringkasan" awaiting={awaiting}>
   <div class="d-ph">
     <div>
       <h1>Ringkasan</h1>
-      <p>Halo, {firstName}. Berikut yang perlu perhatian Anda hari ini.</p>
+      <p>{today}</p>
+    </div>
+    <div class="rk-head">
+      <button type="button" class="d-bt" disabled title="Ekspor laporan segera hadir">
+        <Icon name="download" size={16} /> Ekspor laporan <span class="d-soon">Segera</span>
+      </button>
+      {allow('jadwal.kelola') && (
+        <a class="d-bt" data-tone="primary" href="/dashboard/jadwal/baru">
+          <Icon name="plus" size={16} /> Tambah jadwal
+        </a>
+      )}
     </div>
   </div>
 
@@ -53,125 +210,217 @@ const firstName = g.staff.name.trim().split(/\s+/)[0] ?? g.staff.name;
   )}
 
   <div class="d-stats">
-    {canVerify && (
-      <a class="d-st" data-tone={awaiting > 0 ? 'warn' : 'good'} href="/dashboard/pembayaran">
-        <span class="l">Menunggu verifikasi</span>
-        <span class="v">{awaiting}</span>
-        <span class="n">{awaiting > 0 ? 'Buka antrean pembayaran' : 'Antrean kosong'}</span>
+    {monthly && (
+      <a
+        class="d-st"
+        data-tone={change === null ? 'neutral' : change >= 0 ? 'good' : 'bad'}
+        href="/dashboard/reservasi"
+      >
+        <span class="l">Reservasi Open Trip</span>
+        <span class="v">{monthly.bulanIni}</span>
+        <span class="n">
+          {change === null ? 'Bulan ini' : `${change >= 0 ? '+' : ''}${change}% dari bulan lalu`}
+        </span>
       </a>
     )}
     {work && (
-      <>
-        <a
-          class="d-st"
-          data-tone={work.baru > 0 ? 'warn' : 'good'}
-          href="/dashboard/request?tab=pending_review"
-        >
-          <span class="l">Request baru</span>
-          <span class="v">{work.baru}</span>
-          <span class="n">{work.baru > 0 ? 'Menunggu ditinjau' : 'Tidak ada yang menunggu'}</span>
-        </a>
-        <a
-          class="d-st"
-          data-tone={work.siapBooking > 0 ? 'warn' : 'good'}
-          href="/dashboard/request?tab=disetujui"
-        >
-          <span class="l">Siap dibuat booking</span>
-          <span class="v">{work.siapBooking}</span>
-          <span class="n">
-            {work.siapBooking > 0 ? 'Proposal disetujui pelanggan' : 'Tidak ada yang menunggu'}
-          </span>
-        </a>
-        <a
-          class="d-st"
-          data-tone={work.revisi > 0 ? 'warn' : 'good'}
-          href="/dashboard/request?tab=terkirim"
-        >
-          <span class="l">Revisi diminta</span>
-          <span class="v">{work.revisi}</span>
-          <span class="n">
-            {work.revisi > 0 ? 'Perlu proposal versi baru' : 'Tidak ada yang menunggu'}
-          </span>
-        </a>
-      </>
-    )}
-    {canReservations && (
-      <a class="d-st" data-tone="neutral" href="/dashboard/reservasi?tab=pending_payment">
-        <span class="l">Menunggu DP</span>
-        <span class="v">{awaitingDeposit}</span>
-        <span class="n">Booking belum dibayar atau sedang diperiksa</span>
-      </a>
-    )}
-    {balance && (
-      <>
-        <a
-          class="d-st"
-          data-tone={balance.lewatTempo > 0 ? 'bad' : 'good'}
-          href="/dashboard/reservasi?tab=confirmed"
-        >
-          <span class="l">Pelunasan lewat tempo</span>
-          <span class="v">{balance.lewatTempo}</span>
-          <span class="n">
-            {balance.lewatTempo > 0
-              ? 'Hubungi pemesan atau putuskan tindak lanjut'
-              : 'Tidak ada yang terlambat'}
-          </span>
-        </a>
-        <a class="d-st" data-tone="neutral" href="/dashboard/reservasi?tab=confirmed">
-          <span class="l">Menunggu pelunasan</span>
-          <span class="v">{balance.belumLunas}</span>
-          <span class="n">
-            {balance.menungguVerifikasi > 0
-              ? `${balance.menungguVerifikasi} bukti menunggu verifikasi`
-              : 'Booking Confirmed dengan sisa tagihan'}
-          </span>
-        </a>
-      </>
-    )}
-    {canReservations && (
-      <a
-        class="d-st"
-        data-tone={cancelRequests > 0 ? 'warn' : 'good'}
-        href="/dashboard/reservasi?tab=confirmed"
-      >
-        <span class="l">Pengajuan pembatalan</span>
-        <span class="v">{cancelRequests}</span>
+      <a class="d-st" data-tone={work.baru > 0 ? 'warn' : 'good'} href="/dashboard/request">
+        <span class="l">Permintaan Private Trip</span>
+        <span class="v">{activeRequests}</span>
         <span class="n">
-          {cancelRequests > 0
-            ? 'Pelanggan meminta batal: putuskan di detail reservasi'
-            : 'Tidak ada pengajuan'}
+          {work.baru > 0 ? `${work.baru} menunggu review` : 'Tidak ada yang menunggu'}
         </span>
       </a>
     )}
-    {refunds && (
-      <a
-        class="d-st"
-        data-tone={refunds.menunggu + refunds.transfer > 0 ? 'warn' : 'good'}
-        href={
-          refunds.menunggu > 0 ? '/dashboard/refund?tab=menunggu' : '/dashboard/refund?tab=transfer'
-        }
-      >
-        <span class="l">Refund diproses</span>
-        <span class="v">{refunds.menunggu + refunds.transfer}</span>
+    {allow('pembayaran.verifikasi') && (
+      <a class="d-st" data-tone={awaiting > 0 ? 'warn' : 'good'} href="/dashboard/pembayaran">
+        <span class="l">Pembayaran perlu verifikasi</span>
+        <span class="v">{awaiting}</span>
         <span class="n">
-          {refunds.menunggu + refunds.transfer > 0
-            ? `${refunds.menunggu} menunggu Owner, ${refunds.transfer} menunggu transfer`
-            : 'Tidak ada refund yang menunggu'}
+          {oldestPayment ? `Tertua ${ago(oldestPayment.submittedAt, now)}` : 'Antrean kosong'}
         </span>
       </a>
     )}
-    {canSchedules && (
-      <a
-        class="d-st"
-        data-tone={almostFull > 0 ? 'warn' : 'good'}
-        href="/dashboard/jadwal?tab=hampir_penuh"
-      >
-        <span class="l">Jadwal hampir penuh</span>
-        <span class="v">{almostFull}</span>
-        <span class="n">
-          {almostFull > 0 ? 'Sisa 5 kursi atau kurang' : 'Tidak ada yang hampir penuh'}
-        </span>
-      </a>
-    )}
+    <div class="d-st" data-tone="neutral">
+      <span class="l">Checkout ditinggalkan</span>
+      <span class="v" aria-label="Belum ada data">
+        –
+      </span>
+      <span class="d-soon rk-st-soon">Segera</span>
+    </div>
+  </div>
+
+  <div class="rk-cols">
+    <div class="d-stack">
+      <section class="d-pn" aria-labelledby="rk-perlu">
+        <header>
+          <h2 id="rk-perlu">Perlu tindakan</h2>
+        </header>
+        {actions.length === 0 ? (
+          <p class="d-empty">
+            <b>Tidak ada yang menunggu</b>
+            Antrean pembayaran, permintaan, dan pesan sudah tertangani.
+          </p>
+        ) : (
+          <ul>
+            {actions.map((a) => (
+              <li class="rk-act">
+                <span class:list={['rk-ai', a.tone]}>
+                  <Icon name={a.icon} />
+                </span>
+                <span class="rk-at">
+                  <b>{a.title}</b>
+                  <span>{a.sub}</span>
+                </span>
+                <a class="d-bt" href={a.href}>
+                  {a.button}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {departures && (
+        <section class="d-pn" aria-labelledby="rk-berangkat">
+          <header>
+            <h2 id="rk-berangkat">Keberangkatan terdekat</h2>
+            <a class="ac" href="/dashboard/jadwal">
+              Jadwal dan kuota
+            </a>
+          </header>
+          {departures.length === 0 ? (
+            <p class="d-empty">Belum ada jadwal terbuka.</p>
+          ) : (
+            <table class="d-tbl rk-tbl">
+              <thead>
+                <tr>
+                  <th scope="col">Trip</th>
+                  <th scope="col">Berangkat</th>
+                  <th scope="col" class="num">
+                    Kuota
+                  </th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {departures.map((s) => {
+                  const left = seatsLeft(s.capacity, s.seatsTaken);
+                  const state = seatStatus(left);
+                  const fill = Math.round((s.seatsTaken / Math.max(1, s.capacity)) * 100);
+                  return (
+                    <tr>
+                      <th scope="row">
+                        <a href={`/dashboard/jadwal/${s.id}`}>{s.tripTitle}</a>
+                        <span class="sub">
+                          Open Trip · {formatDuration(s.durationDays, s.nights)}
+                        </span>
+                      </th>
+                      <td>{formatDateShort(s.departureDate)}</td>
+                      <td>
+                        <span class="rk-q">
+                          <span class="rk-pg" data-tone={state} aria-hidden="true">
+                            <i style={`width:${fill}%`} />
+                          </span>
+                          <span>
+                            {s.seatsTaken}/{s.capacity}
+                          </span>
+                        </span>
+                      </td>
+                      <td>
+                        <span
+                          class="d-bg"
+                          data-tone={state === 'full' ? 'bad' : state === 'few' ? 'warn' : 'ok'}
+                        >
+                          <i />
+                          {seatLabel(left)}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+    </div>
+
+    <div class="d-stack">
+      {weekly && (
+        <section class="d-pn" aria-labelledby="rk-minggu">
+          <header>
+            <h2 id="rk-minggu">Reservasi per minggu</h2>
+            <span class="ac">8 minggu</span>
+          </header>
+          <ul class="rk-chart">
+            {weekly.map((w, i) => (
+              <li class:list={['rk-bar', { on: i === weekly.length - 1 }]}>
+                <span>{w.n}</span>
+                <i
+                  style={`height:${Math.max(2, Math.round((w.n / peak) * 116))}px`}
+                  aria-hidden="true"
+                />
+                <em>{w.label}</em>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section class="d-pn" aria-labelledby="rk-corong">
+        <header>
+          <h2 id="rk-corong">Corong booking, 30 hari</h2>
+          <span class="d-soon">Segera</span>
+        </header>
+        <ul class="rk-funnel">
+          {funnel.map((step, i) => (
+            <li>
+              <span class="rk-fh">
+                <b>{step}</b>
+                <span class="n">–</span>
+              </span>
+              {i > 0 && <span class="rk-pg" aria-hidden="true" />}
+            </li>
+          ))}
+        </ul>
+        <p class="rk-ins">
+          Corong terisi setelah pelacakan kunjungan dan langkah checkout dipasang.
+        </p>
+      </section>
+
+      {activity && (
+        <section class="d-pn" aria-labelledby="rk-aktivitas">
+          <header>
+            <h2 id="rk-aktivitas">Aktivitas terbaru</h2>
+            <a class="ac" href="/dashboard/audit">
+              Lihat riwayat
+            </a>
+          </header>
+          {activity.length === 0 ? (
+            <p class="d-empty">Belum ada aktivitas.</p>
+          ) : (
+            <ul>
+              {activity.map((e) => (
+                <li class="rk-fd">
+                  <span class="d-av" data-tone={e.actorRole === 'owner' ? undefined : 'b'}>
+                    {initials(e.actorName ?? 'Sistem')}
+                  </span>
+                  <div>
+                    <p>
+                      {e.actorName ?? 'Sistem'}: {actionLabel(e.action)}
+                      {e.ref.title ? ` · ${e.ref.title}` : ''}
+                    </p>
+                    <small>
+                      {ago(e.at, now)} · {entityLabel(e.entity)}
+                    </small>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
   </div>
 </Dashboard>

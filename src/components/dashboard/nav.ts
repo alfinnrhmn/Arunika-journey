@@ -118,6 +118,8 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
         ability: 'konten.kelola',
         href: '/dashboard/halaman',
       },
+      // Di desain ada menu Post terpisah; fiturnya kini ditangani Journal.
+      { key: 'post', label: 'Post', icon: 'pencil', ability: 'konten.kelola' },
       {
         key: 'journal',
         label: 'Journal',
