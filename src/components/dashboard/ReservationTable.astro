@@ -5,16 +5,17 @@ import Badge from './Badge.astro';
 import { bookingTone, dateWithDay } from './lib';
 
 /**
- * Tabel daftar reservasi. Setiap baris adalah tautan ke halaman detail (kode booking menjadi tautan yang meluas
- * ke seluruh baris), sehingga bisa diklik dan difokus keyboard tanpa JavaScript. Private Trip tanpa jadwal tampil
- * dengan tanggal "-". `back` (jalur daftar beserta filternya) dibawa ke detail lewat `?balik=`.
+ * Tabel daftar reservasi. Setiap baris adalah tautan yang membuka panel ringkas (kode booking menjadi tautan yang
+ * meluas ke seluruh baris), sehingga bisa diklik dan difokus keyboard tanpa JavaScript. Private Trip tanpa jadwal tampil
+ * dengan tanggal "-". `back` adalah jalur daftar beserta filternya; baris terpilih ditambahkan sebagai `pilih=`.
  */
 interface Props {
   rows: ReservationRow[];
   back: string;
+  selectedId?: string | null;
 }
-const { rows, back } = Astro.props;
-const href = (id: string) => `/dashboard/reservasi/${id}?balik=${encodeURIComponent(back)}`;
+const { rows, back, selectedId = null } = Astro.props;
+const href = (id: string) => `${back}${back.includes('?') ? '&' : '?'}pilih=${id}`;
 ---
 
 <table class="d-tbl r-tbl">
@@ -37,9 +38,13 @@ const href = (id: string) => `/dashboard/reservasi/${id}?balik=${encodeURICompon
   </thead>
   <tbody>
     {rows.map((r) => (
-      <tr>
+      <tr class={r.id === selectedId ? 'sel' : undefined}>
         <th scope="row">
-          <a class="rowlink" href={href(r.id)}>
+          <a
+            class="rowlink"
+            href={href(r.id)}
+            aria-current={r.id === selectedId ? 'true' : undefined}
+          >
             {r.code}
           </a>
           <span class="who">

@@ -683,7 +683,7 @@ a.ac:hover {
 /* Kode booking menjadi tautan pemilih baris; area klik diperluas ke seluruh sel pertama. */
 .d-tbl .pick {
   white-space: nowrap;
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: 0.01em;
 }
 .d-tbl .pick:hover {
@@ -1268,5 +1268,10 @@ a.d-ch:hover {
   }
   .d-scan {
     flex-direction: column;
+  }
+  /* Nominal rupiah panjang tidak muat di kartu dua kolom dengan ukuran desktop. */
+  .d-st .v {
+    font-size: 20px;
+    overflow-wrap: anywhere;
   }
 }

@@ -1,0 +1,196 @@
+/* Pembayaran (/dashboard/pembayaran), diport dari frame Doop "Dashboard 14". Dasar (kartu, tabel, panel rincian) ada di
+   dashboard.css; di sini lebar kolom, pilihan alasan penolakan, dan garis waktu. */
+.d-cols.p-cols {
+  grid-template-columns: minmax(0, 1fr) 360px;
+}
+.d-cols.p-cols[data-solo] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.p-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.p-proof {
+  height: 176px;
+  border-style: dashed;
+  border-color: var(--color-dash-border-strong);
+}
+.p-proof img {
+  max-height: 176px;
+}
+.p-note {
+  height: 36px;
+  font-size: 13px;
+}
+.p-note:disabled {
+  background: var(--color-dash-bg);
+}
+.p-two {
+  display: flex;
+  gap: 8px;
+}
+.p-two > * {
+  flex: 1;
+}
+.p-opts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.p-opts button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-dash-border-strong);
+  border-radius: 10px;
+  background: var(--color-dash-surface);
+  color: var(--color-dash-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.p-opts i {
+  flex: 0 0 16px;
+  height: 16px;
+  border: 1.5px solid var(--color-dash-border-strong);
+  border-radius: 50%;
+}
+.p-opts button[aria-pressed='true'] {
+  border-color: var(--color-dash-text);
+  box-shadow: inset 0 0 0 1px var(--color-dash-text);
+}
+.p-opts button[aria-pressed='true'] i {
+  border: 5px solid var(--color-dash-text);
+}
+.d-body .p-tl {
+  padding: 4px 20px 8px;
+}
+.p-tl li {
+  display: flex;
+  gap: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-dash-border);
+}
+.p-tl li:first-child {
+  border-top: 0;
+}
+.p-tl i {
+  flex: 0 0 10px;
+  height: 10px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--color-dash-border-strong);
+}
+.p-tl li:first-child i {
+  background: var(--color-dash-text);
+}
+.p-tl b {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+@media (max-width: 1023px) {
+  .d-cols.p-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Di layar sempit rincian ditaruh sebelum daftar: yang baru dipilih langsung terlihat tanpa menggulir. */
+  .p-cols > .d-detail {
+    order: -1;
+  }
+}
+
+/* ---- Pelunasan dan Refund (frame "Dashboard 29") ---- */
+.p-scroll {
+  /* Tanpa ini label .d-sr (absolute) di tabel lolos dari wadah gulir dan melebarkan halaman. */
+  position: relative;
+  overflow-x: auto;
+}
+.p-lunas th,
+.p-lunas td {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.p-lunas b {
+  font-weight: 500;
+}
+.p-ppn {
+  padding: 10px 20px;
+  border-top: 1px solid var(--color-dash-border);
+  color: var(--color-dash-muted);
+  font-size: 12px;
+  text-align: right;
+}
+.d-body .p-pol {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px;
+}
+.p-pol li {
+  display: flex;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 21px;
+}
+.p-pol i {
+  flex: 0 0 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--color-dash-hover);
+  color: var(--color-dash-muted);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+}
+.p-lunas th,
+.p-lunas td {
+  white-space: nowrap;
+}
+.p-lunas tbody th .pick {
+  color: var(--color-dash-muted);
+  font-size: 12px;
+}
+.p-right {
+  text-align: right;
+}
+.p-sub {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.p-sub a {
+  color: var(--color-dash-muted);
+}
+.p-sub a[aria-current='page'] {
+  color: var(--color-dash-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+.p-sub i {
+  margin-left: 4px;
+  font-style: normal;
+}
+.d-tbl.p-lunas {
+  table-layout: auto;
+}
+.r-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+@media (max-width: 1023px) {
+  /* Panel yang terbuka sendiri tidak mendorong daftar ke bawah di layar sempit. */
+  .p-cols > .d-detail[data-auto] {
+    display: none;
+  }
+}

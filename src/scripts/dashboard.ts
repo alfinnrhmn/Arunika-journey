@@ -11,6 +11,9 @@ document.addEventListener('click', (event) => {
   const target = document.getElementById(button.getAttribute('aria-controls') ?? '');
   if (!(target instanceof HTMLTextAreaElement)) return;
   target.value = button.dataset.preset ?? '';
+  for (const other of button.parentElement?.querySelectorAll('[aria-pressed]') ?? []) {
+    other.setAttribute('aria-pressed', String(other === button));
+  }
   target.focus();
 });
 

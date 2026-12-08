@@ -1,0 +1,62 @@
+---
+import { countAwaitingVerification, paymentStats } from '../../features/payments';
+import { refundCounts } from '../../features/refunds';
+import { getDb } from '../../server/db';
+
+/**
+ * Baris tab bersama halaman Pembayaran dan Refund (frame Doop "Dashboard 14" dan "29"): Refund tampil sebagai tab
+ * "Pelunasan dan Refund", bukan menu tersendiri. Saringan bulan dan trip ada di desain tetapi belum dibangun.
+ */
+interface Props {
+  active: 'verifikasi' | 'terverifikasi' | 'ditolak' | 'semua' | 'pelunasan';
+  /** Jumlah booking yang menunggu pelunasan (hanya dipakai di halaman Pelunasan). */
+  balances?: number;
+}
+const { active, balances = 0 } = Astro.props;
+const db = getDb();
+const [awaiting, stats, refunds] = await Promise.all([
+  countAwaitingVerification(db),
+  paymentStats(db),
+  refundCounts(db),
+]);
+const refundOpen = refunds.menunggu + refunds.transfer;
+// Frame "Dashboard 29" memakai susunan tab yang berbeda dari frame "Dashboard 14".
+const settlement = [
+  ['verifikasi', 'Antrean verifikasi', awaiting, '/dashboard/pembayaran'],
+  ['pelunasan', 'Pelunasan', balances, '/dashboard/refund'],
+  ['refund', 'Refund', refundOpen, '/dashboard/refund#refund'],
+  ['semua', 'Riwayat', stats.semua, '/dashboard/pembayaran?tab=semua'],
+] as const;
+const verification = [
+  ['verifikasi', 'Perlu verifikasi', awaiting, '/dashboard/pembayaran'],
+  [
+    'terverifikasi',
+    'Terverifikasi',
+    stats.terverifikasi,
+    '/dashboard/pembayaran?tab=terverifikasi',
+  ],
+  ['ditolak', 'Ditolak', stats.ditolak, '/dashboard/pembayaran?tab=ditolak'],
+  ['semua', 'Semua', stats.semua, '/dashboard/pembayaran?tab=semua'],
+  ['refund', 'Pelunasan dan Refund', refundOpen, '/dashboard/refund'],
+] as const;
+const tabs = active === 'pelunasan' ? settlement : verification;
+---
+
+<div class="d-tools">
+  <nav class="d-chips" aria-label="Tab pembayaran">
+    {tabs.map(([key, label, n, href]) => (
+      <a class="d-ch" href={href} aria-current={key === active ? 'page' : undefined}>
+        <span>{label}</span>
+        <i>{n}</i>
+      </a>
+    ))}
+  </nav>
+  <div class="d-row">
+    <button type="button" class="d-bt" disabled title="Saringan bulan segera hadir">
+      Semua bulan <span class="d-soon">Segera</span>
+    </button>
+    <button type="button" class="d-bt" disabled title="Saringan trip segera hadir">
+      Semua trip <span class="d-soon">Segera</span>
+    </button>
+  </div>
+</div>

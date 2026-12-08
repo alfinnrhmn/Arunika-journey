@@ -8,7 +8,6 @@ import { countPendingReviews } from '../features/reviews';
 import { countAwaitingDeposit } from '../features/overview';
 import { countAwaitingVerification } from '../features/payments';
 import { countPendingRequests } from '../features/quotes';
-import { refundCounts } from '../features/refunds';
 import { countPendingAccessRequests } from '../features/staff/access';
 import { can } from '../server/auth/permissions';
 import { getDb } from '../server/db';
@@ -37,10 +36,6 @@ const awaitingDeposit =
     : 0;
 const pendingRequests =
   showShell && staff && can(staff.role, 'request.kelola') ? await countPendingRequests(getDb()) : 0;
-const pendingRefunds =
-  showShell && staff && can(staff.role, 'pembayaran.verifikasi')
-    ? await refundCounts(getDb()).then((c) => c.menunggu + c.transfer)
-    : 0;
 const newMessages =
   showShell && staff && can(staff.role, 'pesan.kelola') ? await countNewMessages(getDb()) : 0;
 const pendingReviews =
@@ -76,7 +71,6 @@ const pendingAccess =
             deposits={awaitingDeposit}
             requests={pendingRequests}
             access={pendingAccess}
-            refunds={pendingRefunds}
             messages={newMessages}
             reviews={pendingReviews}
           />

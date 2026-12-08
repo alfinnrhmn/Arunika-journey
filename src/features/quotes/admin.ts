@@ -79,6 +79,8 @@ export interface RequestRow {
   contactName: string;
   destination: string | null;
   startDate: string | null;
+  endDate: string | null;
+  budget: string | null;
   participants: number;
   children: number;
   createdAt: Date;
@@ -132,6 +134,8 @@ export async function listRequests(
       contactName: quoteRequests.contactName,
       destination: quoteRequests.destination,
       startDate: quoteRequests.startDate,
+      endDate: quoteRequests.endDate,
+      budget: quoteRequests.budget,
       participants: quoteRequests.participants,
       children: quoteRequests.children,
       createdAt: quoteRequests.createdAt,
@@ -168,6 +172,26 @@ export async function listRequests(
   } satisfies Record<RequestTab, number>;
 
   return { items, total, page, pageSize, counts };
+}
+
+/** Proposal versi tertinggi tiap permintaan (kartu papan menampilkan harga dan keadaannya). */
+function latestProposalRows(db: Executor, requestIds: string[]) {
+  return db
+    .select({
+      requestId: proposals.quoteRequestId,
+      priceTotal: proposals.priceTotal,
+      status: proposals.status,
+      validUntil: proposals.validUntil,
+    })
+    .from(proposals)
+    .where(inArray(proposals.quoteRequestId, requestIds))
+    .orderBy(asc(proposals.version));
+}
+
+export async function latestProposals(db: Executor, requestIds: string[]) {
+  const rows = requestIds.length > 0 ? await latestProposalRows(db, requestIds) : [];
+  // Urut naik: entri terakhir per permintaan (versi tertinggi) yang tersisa di peta.
+  return new Map(rows.map((r) => [r.requestId, r]));
 }
 
 /** Jumlah permintaan Pending Review, untuk lencana menu. */
