@@ -40,16 +40,16 @@ export default defineConfig({
       dependencies: ['masuk'],
       use: { viewport: { width: 1440, height: 900 } },
     },
-    // Ponsel dan tablet diemulasikan di Chromium/Edge (tanpa mengunduh WebKit). Dashboard diuji di desktop saja.
+    // Ponsel dan tablet diemulasikan di Chromium/Edge (tanpa mengunduh WebKit). Staf memakai ukuran project juga.
     {
       name: 'ponsel',
-      testMatch: /(booking|quote|publik)\.spec\.ts/,
+      testMatch: /(booking|dashboard|quote|publik)\.spec\.ts/,
       dependencies: ['masuk'],
       use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
     },
     {
       name: 'tablet',
-      testMatch: /publik\.spec\.ts/,
+      testMatch: /(dashboard|publik)\.spec\.ts/,
       dependencies: ['masuk'],
       use: { viewport: { width: 810, height: 1080 }, hasTouch: true },
     },
