@@ -1,12 +1,14 @@
 ---
-// Pengaturan (SY-02), hanya Owner: kuota dan checkout, DP default, dan rekening transfer manual. Hanya
-// pengaturan yang benar-benar ada di server yang tampil. Server hanya memakai kolom milik tab yang disimpan
+// Pengaturan (SY-02), hanya Owner: kuota dan checkout, DP default, dan rekening transfer manual. Tata letak mengikuti
+// frame Doop "Dashboard 22"; bagian yang belum ada di server digambar nonaktif bertanda Segera. Server hanya memakai kolom milik tab yang disimpan
 // (formForTab); tab lain tidak tersentuh walau halaman yang dikirim sudah basi. Validasi,
 // penyimpanan, dan log audit milik features/settings; halaman ini membaca form, memanggilnya, dan menyajikan hasil.
 // Pola Post/Redirect/Get: sukses 303 ke GET dengan penanda jumlah perubahan; galat dirender ulang (422).
 import '../../../styles/pages/dashboard-pengaturan.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Icon from '../../../components/dashboard/Icon.astro';
+import SettingsTabs from '../../../components/dashboard/SettingsTabs.astro';
+import { BUSINESS } from '../../../content/business';
 import { getBookingSettings } from '../../../features/booking/settings';
 import { calcPrice } from '../../../features/pricing/pricing';
 import {
@@ -170,6 +172,12 @@ const focusId = summary[0]?.href.slice(1);
 
 const actionUrl = `/dashboard/pengaturan?tab=${tab}`;
 const onBooking = tab === 'booking';
+const NOTIFICATIONS = [
+  ['Booking baru', 'Saat pelanggan menyelesaikan checkout'],
+  ['Bukti pembayaran diunggah', 'Perlu diverifikasi sebelum Confirmed'],
+  ['Request Private Trip baru', 'Nomor permintaan dikirim bersama ringkasan'],
+  ['Kuota hampir penuh', 'Saat sisa kursi tinggal sedikit'],
+];
 const onPolicy = tab === 'pembatalan';
 ---
 
@@ -192,20 +200,7 @@ const onPolicy = tab === 'pembatalan';
     </button>
   </div>
 
-  <nav class="s-tabs" aria-label="Kelompok pengaturan">
-    <a href="/dashboard/pengaturan?tab=booking" aria-current={onBooking ? 'page' : undefined}>
-      Booking dan kuota
-    </a>
-    <a
-      href="/dashboard/pengaturan?tab=pembayaran"
-      aria-current={tab === 'pembayaran' ? 'page' : undefined}
-    >
-      Pembayaran
-    </a>
-    <a href="/dashboard/pengaturan?tab=pembatalan" aria-current={onPolicy ? 'page' : undefined}>
-      Pembatalan dan refund
-    </a>
-  </nav>
+  <SettingsTabs current={tab} />
 
   {saved !== null && (
     <div class="d-flash" data-tone={saved > 0 ? 'ok' : 'warn'} role="status">
@@ -359,80 +354,93 @@ const onPolicy = tab === 'pembatalan';
                 <h2 id="h-kuota">Kuota dan checkout</h2>
               </header>
               <div class="s-body">
-                <div class="d-fd">
-                  <label for="hold_minutes">Lama kursi dikunci (menit)</label>
-                  <input
-                    class="d-in s-num"
-                    id="hold_minutes"
-                    name="hold_minutes"
-                    type="text"
-                    inputmode="numeric"
-                    autocomplete="off"
-                    required
-                    value={f.holdMinutes}
-                    autofocus={focusId === 'hold_minutes'}
-                    aria-invalid={errors.holdMinutes ? 'true' : undefined}
-                    aria-describedby={`help-hold${errors.holdMinutes ? ' err-hold' : ''}`}
-                  />
-                  <p class="d-help" id="help-hold">
-                    Kursi ditahan selama pelanggan menyelesaikan pembayaran. Antara 5 dan 1440
-                    menit.
-                  </p>
-                  {errors.holdMinutes && (
-                    <p class="s-err" id="err-hold">
-                      {errors.holdMinutes}
+                <div class="s-row2">
+                  <div class="d-fd">
+                    <label for="hold_minutes">Lama kursi dikunci (menit)</label>
+                    <input
+                      class="d-in s-num"
+                      id="hold_minutes"
+                      name="hold_minutes"
+                      type="text"
+                      inputmode="numeric"
+                      autocomplete="off"
+                      required
+                      value={f.holdMinutes}
+                      autofocus={focusId === 'hold_minutes'}
+                      aria-invalid={errors.holdMinutes ? 'true' : undefined}
+                      aria-describedby={`help-hold${errors.holdMinutes ? ' err-hold' : ''}`}
+                    />
+                    <p class="d-help" id="help-hold">
+                      Kursi ditahan selama pelanggan menyelesaikan pembayaran. Antara 5 dan 1440
+                      menit.
                     </p>
-                  )}
+                    {errors.holdMinutes && (
+                      <p class="s-err" id="err-hold">
+                        {errors.holdMinutes}
+                      </p>
+                    )}
+                  </div>
+                  <div class="d-fd">
+                    <label for="draft_hours">Lama draf booking (jam)</label>
+                    <input
+                      class="d-in s-num"
+                      id="draft_hours"
+                      name="draft_hours"
+                      type="text"
+                      inputmode="numeric"
+                      autocomplete="off"
+                      required
+                      value={f.draftHours}
+                      autofocus={focusId === 'draft_hours'}
+                      aria-invalid={errors.draftHours ? 'true' : undefined}
+                      aria-describedby={`help-draft${errors.draftHours ? ' err-draft' : ''}`}
+                    />
+                    <p class="d-help" id="help-draft">
+                      Draf booking yang ditinggalkan dibuang setelah jam ini. Antara 1 dan 336 jam
+                      (14 hari).
+                    </p>
+                    {errors.draftHours && (
+                      <p class="s-err" id="err-draft">
+                        {errors.draftHours}
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <div class="d-fd">
-                  <label for="draft_hours">Lama draf booking (jam)</label>
-                  <input
-                    class="d-in s-num"
-                    id="draft_hours"
-                    name="draft_hours"
-                    type="text"
-                    inputmode="numeric"
-                    autocomplete="off"
-                    required
-                    value={f.draftHours}
-                    autofocus={focusId === 'draft_hours'}
-                    aria-invalid={errors.draftHours ? 'true' : undefined}
-                    aria-describedby={`help-draft${errors.draftHours ? ' err-draft' : ''}`}
-                  />
-                  <p class="d-help" id="help-draft">
-                    Draf booking yang ditinggalkan dibuang setelah jam ini. Antara 1 dan 336 jam (14
-                    hari).
-                  </p>
-                  {errors.draftHours && (
-                    <p class="s-err" id="err-draft">
-                      {errors.draftHours}
-                    </p>
-                  )}
+                <div class="s-switch">
+                  <span>
+                    Lepas kuota otomatis setelah batas
+                    <small>
+                      Booking yang tidak dibayar dibatalkan dan kursinya kembali tersedia.
+                    </small>
+                  </span>
+                  <span class="d-sw">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked="true"
+                      aria-label="Lepas kuota otomatis (selalu aktif)"
+                      disabled
+                    >
+                      <i aria-hidden="true" />
+                    </button>
+                  </span>
                 </div>
-                <div class="d-fd">
-                  <label for="balance_due_days">Batas pelunasan (hari sebelum berangkat)</label>
-                  <input
-                    class="d-in s-num"
-                    id="balance_due_days"
-                    name="balance_due_days"
-                    type="text"
-                    inputmode="numeric"
-                    autocomplete="off"
-                    required
-                    value={f.balanceDueDays}
-                    autofocus={focusId === 'balance_due_days'}
-                    aria-invalid={errors.balanceDueDays ? 'true' : undefined}
-                    aria-describedby={`help-balance${errors.balanceDueDays ? ' err-balance' : ''}`}
-                  />
-                  <p class="d-help" id="help-balance">
-                    Sisa pembayaran jatuh tempo sekian hari sebelum tanggal berangkat. Antara 0 dan
-                    90 hari. Berlaku untuk booking yang DP-nya disetujui setelah ini.
-                  </p>
-                  {errors.balanceDueDays && (
-                    <p class="s-err" id="err-balance">
-                      {errors.balanceDueDays}
-                    </p>
-                  )}
+                <div class="s-switch">
+                  <span>
+                    Tutup booking otomatis <span class="d-soon">Segera</span>
+                    <small>Jadwal berhenti menerima booking menjelang berangkat.</small>
+                  </span>
+                  <span class="d-sw">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked="false"
+                      aria-label="Tutup booking otomatis (segera hadir)"
+                      disabled
+                    >
+                      <i aria-hidden="true" />
+                    </button>
+                  </span>
                 </div>
                 <div class="d-fd">
                   <label for="max_participants">Maksimal peserta per booking</label>
@@ -464,7 +472,7 @@ const onPolicy = tab === 'pembatalan';
 
             <section class="d-pn" aria-labelledby="h-dp">
               <header>
-                <h2 id="h-dp">Uang muka</h2>
+                <h2 id="h-dp">Uang muka dan pelunasan</h2>
               </header>
               <div class="s-body">
                 <div class="d-fd">
@@ -491,6 +499,39 @@ const onPolicy = tab === 'pembatalan';
                       {errors.dpPercent}
                     </p>
                   )}
+                </div>
+                <div class="d-fd">
+                  <label for="balance_due_days">Batas pelunasan (hari sebelum berangkat)</label>
+                  <input
+                    class="d-in s-num"
+                    id="balance_due_days"
+                    name="balance_due_days"
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    required
+                    value={f.balanceDueDays}
+                    autofocus={focusId === 'balance_due_days'}
+                    aria-invalid={errors.balanceDueDays ? 'true' : undefined}
+                    aria-describedby={`help-balance${errors.balanceDueDays ? ' err-balance' : ''}`}
+                  />
+                  <p class="d-help" id="help-balance">
+                    Sisa pembayaran jatuh tempo sekian hari sebelum tanggal berangkat. Antara 0 dan
+                    90 hari. Berlaku untuk booking yang DP-nya disetujui setelah ini.
+                  </p>
+                  {errors.balanceDueDays && (
+                    <p class="s-err" id="err-balance">
+                      {errors.balanceDueDays}
+                    </p>
+                  )}
+                </div>
+                <div class="d-fd">
+                  <span class="d-lb">
+                    Biaya tambahan default <span class="d-soon">Segera</span>
+                  </span>
+                  <p class="d-help">
+                    Biaya di luar harga paket yang muncul di ringkasan sebelum bayar.
+                  </p>
                 </div>
                 <div class="s-example" aria-live="polite">
                   <h3 class="d-h">Contoh hitungan</h3>
@@ -521,6 +562,112 @@ const onPolicy = tab === 'pembatalan';
               </p>
             </section>
           </div>
+
+          <div class="s-grid">
+            <section class="d-pn" aria-labelledby="h-batal">
+              <header>
+                <h2 id="h-batal">Kebijakan pembatalan dan refund</h2>
+              </header>
+              <table class="d-tbl s-policy">
+                <caption class="d-sr">Tingkat refund yang berlaku</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Rentang waktu pembatalan</th>
+                    <th scope="col">Dana kembali</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {policy.tiers.map((t) => (
+                    <tr>
+                      <th scope="row">{tierText(t).split(':')[0]}</th>
+                      <td>{t.refundPercent}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div class="s-body">
+                <a class="d-bt" href="/dashboard/pengaturan?tab=pembatalan">
+                  <Icon name="pencil" size={16} /> Ubah tingkat refund
+                </a>
+              </div>
+              <p class="d-note">Dana kembali dihitung dari jumlah yang sudah dibayar.</p>
+            </section>
+
+            <section class="d-pn" aria-labelledby="h-bisnis">
+              <header>
+                <h2 id="h-bisnis">Info bisnis</h2>
+                <span class="d-soon">Segera</span>
+              </header>
+              <div class="s-body">
+                <div class="d-fd">
+                  <label for="b-nama">Nama usaha</label>
+                  <input class="d-in" id="b-nama" disabled value={BUSINESS.brand} />
+                </div>
+                <div class="s-row2">
+                  <div class="d-fd">
+                    <label for="b-wa">WhatsApp</label>
+                    <input class="d-in" id="b-wa" disabled value={BUSINESS.whatsapp.display} />
+                  </div>
+                  <div class="d-fd">
+                    <label for="b-email">Email</label>
+                    <input class="d-in" id="b-email" disabled value={BUSINESS.email} />
+                  </div>
+                </div>
+                <div class="d-fd">
+                  <label for="b-alamat">Alamat</label>
+                  <input class="d-in" id="b-alamat" disabled value={BUSINESS.address} />
+                </div>
+                <div class="d-fd">
+                  <label for="b-jam">Jam layanan</label>
+                  <input class="d-in" id="b-jam" disabled value={BUSINESS.serviceHours} />
+                </div>
+              </div>
+              <p class="d-note">Mengubah info bisnis dari dashboard belum tersedia.</p>
+            </section>
+          </div>
+
+          <section class="d-pn" aria-labelledby="h-notif">
+            <header>
+              <h2 id="h-notif">Notifikasi</h2>
+              <span class="d-soon">Segera</span>
+            </header>
+            <table class="d-tbl s-notif">
+              <caption class="d-sr">Notifikasi untuk tim (segera hadir)</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Peristiwa</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">WhatsApp</th>
+                </tr>
+              </thead>
+              <tbody>
+                {NOTIFICATIONS.map((n) => (
+                  <tr>
+                    <th scope="row">
+                      {n[0]}
+                      <span class="sub">{n[1]}</span>
+                    </th>
+                    {['Email', 'WhatsApp'].map((channel) => (
+                      <td>
+                        <span class="d-sw">
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked="false"
+                            aria-label={`${channel}: ${n[0]} (segera hadir)`}
+                            disabled
+                          >
+                            <i aria-hidden="true" />
+                          </button>
+                        </span>
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p class="d-note">Pengaturan penerima notifikasi tim belum tersedia.</p>
+          </section>
           {f.accounts.map((a) => (
             <>
               <input type="hidden" name="bank" value={a.bank} />
@@ -631,10 +778,6 @@ const onPolicy = tab === 'pembatalan';
           </section>
         </>
       )}
-
-      <p class="d-help">
-        Pengaturan lain (info bisnis, notifikasi, template email) menyusul bersama halamannya.
-      </p>
 
       <div class="s-dirty" role="status" data-dirty hidden>
         <span class="dot" aria-hidden="true"></span>

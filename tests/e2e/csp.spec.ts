@@ -42,6 +42,7 @@ test('seluruh menu dashboard bebas pelanggaran', async ({ staff }) => {
       '/dashboard/journal/baru',
       '/dashboard/dokumentasi/baru',
       '/dashboard/halaman/help-faq',
+      '/dashboard/audit',
     ]),
   ];
   expect(paths.length).toBeGreaterThan(15);
