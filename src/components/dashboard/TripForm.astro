@@ -4,7 +4,8 @@
 // kolom dari domain (features/trips/admin.ts) tampil di bawah kolomnya. Baris itinerary kosong cadangan selalu ada,
 // jadi menambah kegiatan cukup dengan mengisinya lalu menyimpan (tanpa JavaScript). Tiap baris bisa diberi foto
 // kegiatan serta nama dan foto penginapan dari Pustaka Media (pratinjau diperbarui dengan JavaScript bila ada).
-// Kategori dan biaya tambahan dari frame belum ada.
+// Kategori dan biaya tambahan dari frame belum ada (digambar bertanda Segera). Mode tambah tidak punya bagian
+// Status: tombol "Simpan draf" dan "Terbitkan" di kepala halaman mengirim nilai `status`.
 import { LIMITS } from '../../features/trips/admin';
 import type { TripFormValues } from '../../features/trips/form';
 import type { MediaChoice } from '../../features/media';
@@ -25,6 +26,8 @@ interface Props {
   slugWarning?: boolean;
   /** Pilihan foto dari Pustaka Media untuk itinerary dan penginapan. */
   photos?: MediaChoice[];
+  /** Persentase DP dari Pengaturan (hanya ditampilkan). */
+  dpPercent?: number;
 }
 const {
   action,
@@ -37,6 +40,7 @@ const {
   submit,
   slugWarning = false,
   photos = [],
+  dpPercent,
 } = Astro.props;
 const photoById = new Map(photos.map((m) => [m.id, m]));
 const photoLabel = (m: MediaChoice) =>
@@ -69,7 +73,7 @@ const rows = [
 ].slice(0, LIMITS.activities);
 ---
 
-<form class="j-form" method="post" action={action} data-once>
+<form class="j-form" id="paket-form" method="post" action={action} data-once>
   {aksi && <input type="hidden" name="aksi" value={aksi} />}
 
   {mode === 'baru' && (
@@ -200,6 +204,18 @@ const rows = [
         {e('malam') && <span class="j-err">{e('malam')}</span>}
       </div>
       <div class="d-fd wide">
+        <span class="d-lb">
+          Kategori <span class="d-soon">Segera</span>
+        </span>
+        <div class="t-cats">
+          {['Pasangan', 'Keluarga', 'Solo', 'Alam dan satwa', 'Premium'].map((c) => (
+            <button type="button" disabled>
+              {c}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div class="d-fd wide">
         <label for="ringkasan">Ringkasan singkat</label>
         <textarea
           class="d-ta"
@@ -289,6 +305,24 @@ const rows = [
               <span class="d-help">Opsional; diubah per jadwal.</span>
             )}
           </div>
+          {dpPercent != null && (
+            <div class="d-fd two">
+              <label for="dp">Uang muka (DP)</label>
+              <input class="d-in" id="dp" readonly value={`${dpPercent}% dari total`} />
+              <span class="d-help">Diatur di Pengaturan, berlaku untuk semua paket.</span>
+            </div>
+          )}
+          <div class="d-fd">
+            <label for="kebijakan">Kebijakan pembatalan</label>
+            <input class="d-in" id="kebijakan" readonly value="Pakai kebijakan umum" />
+            <span class="d-help">Tertulis sebelum DP dibayar.</span>
+          </div>
+          <div class="d-fd wide">
+            <label for="biaya">
+              Biaya tambahan <span class="d-soon">Segera</span>
+            </label>
+            <input class="d-in" id="biaya" disabled placeholder="Belum ada biaya tambahan" />
+          </div>
         </>
       )}
     </div>
@@ -302,136 +336,146 @@ const rows = [
     <div class="j-sec">
       {e('itinerary') && <span class="j-err wide">{e('itinerary')}</span>}
       {rows.map((r, i) => (
-        <fieldset class="t-row wide">
-          <legend>Kegiatan {i + 1}</legend>
-          <div class="d-fd">
-            <label for={`r-hari-${i}`}>Hari</label>
-            <input
-              class="d-in"
-              id={`r-hari-${i}`}
-              name="r_hari"
-              type="number"
-              min="1"
-              max={LIMITS.maxDays}
-              value={r.hari}
-              aria-invalid={e(`baris-${i + 1}-hari`) ? 'true' : undefined}
-            />
-            {e(`baris-${i + 1}-hari`) && <span class="j-err">{e(`baris-${i + 1}-hari`)}</span>}
-          </div>
-          <div class="d-fd">
-            <label for={`r-jam-${i}`}>Jam</label>
-            <input
-              class="d-in"
-              id={`r-jam-${i}`}
-              name="r_jam"
-              type="text"
-              maxlength={LIMITS.time}
-              placeholder="08.00"
-              value={r.jam}
-              aria-invalid={e(`baris-${i + 1}-jam`) ? 'true' : undefined}
-            />
-            {e(`baris-${i + 1}-jam`) && <span class="j-err">{e(`baris-${i + 1}-jam`)}</span>}
-          </div>
-          <div class="d-fd">
-            <label for={`r-tempat-${i}`}>Tempat</label>
-            <input
-              class="d-in"
-              id={`r-tempat-${i}`}
-              name="r_tempat"
-              type="text"
-              maxlength={LIMITS.place}
-              value={r.tempat}
-              aria-invalid={e(`baris-${i + 1}-tempat`) ? 'true' : undefined}
-            />
-            {e(`baris-${i + 1}-tempat`) && <span class="j-err">{e(`baris-${i + 1}-tempat`)}</span>}
-          </div>
-          <div class="d-fd t-judul">
-            <label for={`r-judul-${i}`}>Judul kegiatan</label>
-            <input
-              class="d-in"
-              id={`r-judul-${i}`}
-              name="r_judul"
-              type="text"
-              maxlength={LIMITS.activityTitle}
-              value={r.judul}
-              aria-invalid={e(`baris-${i + 1}-judul`) ? 'true' : undefined}
-            />
-            {e(`baris-${i + 1}-judul`) && <span class="j-err">{e(`baris-${i + 1}-judul`)}</span>}
-          </div>
-          <div class="d-fd t-isi">
-            <label for={`r-isi-${i}`}>Keterangan</label>
-            <textarea
-              class="d-ta"
-              id={`r-isi-${i}`}
-              name="r_isi"
-              rows="2"
-              maxlength={LIMITS.activityBody}
-              aria-invalid={e(`baris-${i + 1}-isi`) ? 'true' : undefined}
-            >{r.isi}</textarea>
-            {e(`baris-${i + 1}-isi`) && <span class="j-err">{e(`baris-${i + 1}-isi`)}</span>}
-          </div>
-          <div class="t-media">
-            {mediaFields.map((f) => {
-              const value = r[f.key] ?? '';
-              const thumb = thumbOf(value);
-              const err = e(`baris-${i + 1}-${f.key}`);
-              return (
-                <>
-                  {f.key === 'inapFoto' && (
-                    <div class="d-fd">
-                      <label for={`r-inap-${i}`}>Menginap di</label>
-                      <input
-                        class="d-in"
-                        id={`r-inap-${i}`}
-                        name="r_inap"
-                        type="text"
-                        maxlength={LIMITS.lodging}
-                        placeholder="Kosongkan bila tidak menginap"
-                        value={r.inap ?? ''}
-                        aria-invalid={e(`baris-${i + 1}-inap`) ? 'true' : undefined}
-                      />
-                      {e(`baris-${i + 1}-inap`) && (
-                        <span class="j-err">{e(`baris-${i + 1}-inap`)}</span>
-                      )}
-                    </div>
-                  )}
-                  <div class="d-fd t-pick">
-                    <label for={`r-${f.key}-${i}`}>{f.label}</label>
-                    <div class="t-pick-row">
-                      <span class="t-thumb" aria-hidden="true">
-                        <img src={thumb ?? undefined} alt="" hidden={!thumb} loading="lazy" />
-                      </span>
-                      <select
-                        class="d-in"
-                        id={`r-${f.key}-${i}`}
-                        name={f.name}
-                        data-thumb-pick
-                        aria-invalid={err ? 'true' : undefined}
-                      >
-                        <option value="">Tanpa foto</option>
-                        {value && !photoById.has(value) && (
-                          <option value={value} selected>
-                            Foto tersimpan
-                          </option>
+        <details
+          class="t-day wide"
+          open={i === 0 || Object.keys(issues).some((k) => k.startsWith(`baris-${i + 1}-`))}
+        >
+          <summary>
+            <b>Kegiatan {i + 1}</b>
+            <span>{r.judul ? `Hari ${r.hari} · ${r.judul}` : 'Belum diisi'}</span>
+          </summary>
+          <div class="t-row">
+            <div class="d-fd">
+              <label for={`r-hari-${i}`}>Hari</label>
+              <input
+                class="d-in"
+                id={`r-hari-${i}`}
+                name="r_hari"
+                type="number"
+                min="1"
+                max={LIMITS.maxDays}
+                value={r.hari}
+                aria-invalid={e(`baris-${i + 1}-hari`) ? 'true' : undefined}
+              />
+              {e(`baris-${i + 1}-hari`) && <span class="j-err">{e(`baris-${i + 1}-hari`)}</span>}
+            </div>
+            <div class="d-fd">
+              <label for={`r-jam-${i}`}>Jam</label>
+              <input
+                class="d-in"
+                id={`r-jam-${i}`}
+                name="r_jam"
+                type="text"
+                maxlength={LIMITS.time}
+                placeholder="08.00"
+                value={r.jam}
+                aria-invalid={e(`baris-${i + 1}-jam`) ? 'true' : undefined}
+              />
+              {e(`baris-${i + 1}-jam`) && <span class="j-err">{e(`baris-${i + 1}-jam`)}</span>}
+            </div>
+            <div class="d-fd">
+              <label for={`r-tempat-${i}`}>Tempat</label>
+              <input
+                class="d-in"
+                id={`r-tempat-${i}`}
+                name="r_tempat"
+                type="text"
+                maxlength={LIMITS.place}
+                value={r.tempat}
+                aria-invalid={e(`baris-${i + 1}-tempat`) ? 'true' : undefined}
+              />
+              {e(`baris-${i + 1}-tempat`) && (
+                <span class="j-err">{e(`baris-${i + 1}-tempat`)}</span>
+              )}
+            </div>
+            <div class="d-fd t-judul">
+              <label for={`r-judul-${i}`}>Judul kegiatan</label>
+              <input
+                class="d-in"
+                id={`r-judul-${i}`}
+                name="r_judul"
+                type="text"
+                maxlength={LIMITS.activityTitle}
+                value={r.judul}
+                aria-invalid={e(`baris-${i + 1}-judul`) ? 'true' : undefined}
+              />
+              {e(`baris-${i + 1}-judul`) && <span class="j-err">{e(`baris-${i + 1}-judul`)}</span>}
+            </div>
+            <div class="d-fd t-isi">
+              <label for={`r-isi-${i}`}>Keterangan</label>
+              <textarea
+                class="d-ta"
+                id={`r-isi-${i}`}
+                name="r_isi"
+                rows="2"
+                maxlength={LIMITS.activityBody}
+                aria-invalid={e(`baris-${i + 1}-isi`) ? 'true' : undefined}
+              >{r.isi}</textarea>
+              {e(`baris-${i + 1}-isi`) && <span class="j-err">{e(`baris-${i + 1}-isi`)}</span>}
+            </div>
+            <div class="t-media">
+              {mediaFields.map((f) => {
+                const value = r[f.key] ?? '';
+                const thumb = thumbOf(value);
+                const err = e(`baris-${i + 1}-${f.key}`);
+                return (
+                  <>
+                    {f.key === 'inapFoto' && (
+                      <div class="d-fd">
+                        <label for={`r-inap-${i}`}>Menginap di</label>
+                        <input
+                          class="d-in"
+                          id={`r-inap-${i}`}
+                          name="r_inap"
+                          type="text"
+                          maxlength={LIMITS.lodging}
+                          placeholder="Kosongkan bila tidak menginap"
+                          value={r.inap ?? ''}
+                          aria-invalid={e(`baris-${i + 1}-inap`) ? 'true' : undefined}
+                        />
+                        {e(`baris-${i + 1}-inap`) && (
+                          <span class="j-err">{e(`baris-${i + 1}-inap`)}</span>
                         )}
-                        {photos.map((m) => (
-                          <option
-                            value={m.id}
-                            selected={m.id === value}
-                            data-src={mediaUrl(m.thumbKey ?? m.key)}
-                          >
-                            {photoLabel(m)}
-                          </option>
-                        ))}
-                      </select>
+                      </div>
+                    )}
+                    <div class="d-fd t-pick">
+                      <label for={`r-${f.key}-${i}`}>{f.label}</label>
+                      <div class="t-pick-row">
+                        <span class="t-thumb" aria-hidden="true">
+                          <img src={thumb ?? undefined} alt="" hidden={!thumb} loading="lazy" />
+                        </span>
+                        <select
+                          class="d-in"
+                          id={`r-${f.key}-${i}`}
+                          name={f.name}
+                          data-thumb-pick
+                          aria-invalid={err ? 'true' : undefined}
+                        >
+                          <option value="">Tanpa foto</option>
+                          {value && !photoById.has(value) && (
+                            <option value={value} selected>
+                              Foto tersimpan
+                            </option>
+                          )}
+                          {photos.map((m) => (
+                            <option
+                              value={m.id}
+                              selected={m.id === value}
+                              data-src={mediaUrl(m.thumbKey ?? m.key)}
+                            >
+                              {photoLabel(m)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      {err && <span class="j-err">{err}</span>}
                     </div>
-                    {err && <span class="j-err">{err}</span>}
-                  </div>
-                </>
-              );
-            })}
+                  </>
+                );
+              })}
+            </div>
           </div>
-        </fieldset>
+        </details>
       ))}
     </div>
   </section>
@@ -472,46 +516,79 @@ const rows = [
     </div>
   </section>
 
-  <section class="d-pn" aria-labelledby="h-status">
-    <header>
-      <h2 id="h-status">{mode === 'baru' ? '6. ' : ''}Status</h2>
-    </header>
-    <div class="j-sec">
-      <div class="d-fd wide">
-        <span class="d-lb" id="status-lb">
-          Status setelah disimpan
-        </span>
-        <div class="j-choice" role="radiogroup" aria-labelledby="status-lb">
-          <label>
-            <input type="radio" name="status" value="terbit" checked={values.status === 'terbit'} />
-            <span>
-              <b>Terbit</b>
-              <small>
-                Tampil di situs. Wajib: ringkasan, destinasi, minimal satu kegiatan
-                {type === 'open' ? ', titik kumpul' : ''}.
-              </small>
-            </span>
-          </label>
-          <label>
-            <input type="radio" name="status" value="draf" checked={values.status !== 'terbit'} />
-            <span>
-              <b>Draf</b>
-              <small>Hanya terlihat oleh tim, belum tampil di situs.</small>
-            </span>
-          </label>
-        </div>
+  {mode === 'baru' ? (
+    <section class="d-pn" aria-labelledby="h-foto">
+      <header>
+        <h2 id="h-foto">6. Foto dan media</h2>
+        <a class="ac" href="/dashboard/media">
+          Buka pustaka media
+        </a>
+      </header>
+      <div class="t-tiles" aria-hidden="true">
+        <span>Sampul</span>
+        <span />
+        <span />
+        <span />
       </div>
-    </div>
-  </section>
+      <p class="d-note">
+        Foto paket ditambahkan di halaman paket setelah disimpan. Foto sampul tampil di kartu paket
+        dan di bagian atas halaman detail.
+      </p>
+    </section>
+  ) : (
+    <>
+      <section class="d-pn" aria-labelledby="h-status">
+        <header>
+          <h2 id="h-status">Status</h2>
+        </header>
+        <div class="j-sec">
+          <div class="d-fd wide">
+            <span class="d-lb" id="status-lb">
+              Status setelah disimpan
+            </span>
+            <div class="j-choice" role="radiogroup" aria-labelledby="status-lb">
+              <label>
+                <input
+                  type="radio"
+                  name="status"
+                  value="terbit"
+                  checked={values.status === 'terbit'}
+                />
+                <span>
+                  <b>Terbit</b>
+                  <small>
+                    Tampil di situs. Wajib: ringkasan, destinasi, minimal satu kegiatan
+                    {type === 'open' ? ', titik kumpul' : ''}.
+                  </small>
+                </span>
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="status"
+                  value="draf"
+                  checked={values.status !== 'terbit'}
+                />
+                <span>
+                  <b>Draf</b>
+                  <small>Hanya terlihat oleh tim, belum tampil di situs.</small>
+                </span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
 
-  <div class="j-acts">
-    <button class="d-bt" data-tone="primary" type="submit">
-      {submit}
-    </button>
-    <a class="d-bt" data-tone="ghost" href="/dashboard/paket">
-      Batal
-    </a>
-  </div>
+      <div class="j-acts">
+        <button class="d-bt" data-tone="primary" type="submit">
+          {submit}
+        </button>
+        <a class="d-bt" data-tone="ghost" href="/dashboard/paket">
+          Batal
+        </a>
+      </div>
+    </>
+  )}
 </form>
 
 <script>

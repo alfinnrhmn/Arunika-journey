@@ -11,7 +11,9 @@ import Dashboard from '../../../layouts/Dashboard.astro';
 import Badge from '../../../components/dashboard/Badge.astro';
 import Icon from '../../../components/dashboard/Icon.astro';
 import ScheduleFields from '../../../components/dashboard/ScheduleFields.astro';
+import ScheduleToggle from '../../../components/dashboard/ScheduleToggle.astro';
 import {
+  BOOKING_STATUS_LABEL,
   dateWithDay,
   bookingTone,
   safeBack,
@@ -31,6 +33,7 @@ import {
 import { seatLabel, seatsLeft } from '../../../features/schedules/seats';
 import { formatDuration, formatRupiah } from '../../../lib/format';
 import { guard, isUuid } from '../../../server/auth/guard';
+import { can } from '../../../server/auth/permissions';
 import { getDb } from '../../../server/db';
 
 const g = guard(Astro.locals, 'jadwal.kelola');
@@ -92,7 +95,16 @@ if (Astro.request.method === 'POST' && isUuid(id)) {
         actorId: g.staff.id,
         action: aksi as ScheduleStatusAction,
       });
-      return Astro.redirect(to(`hasil=${aksi === 'terbitkan' ? 'terbit' : aksi}`), 303);
+      const done = `hasil=${aksi === 'terbitkan' ? 'terbit' : aksi}`;
+      // Sakelar di daftar mengembalikan staf ke daftarnya; `back` sudah dibatasi safeBack.
+      const trip = field('paket', 40);
+      if (field('kembali', 6) === 'paket' && isUuid(trip)) {
+        return Astro.redirect(`/dashboard/paket?pilih=${trip}&jadwal=${done.slice(6)}`, 303);
+      }
+      if (field('kembali', 6) === 'daftar') {
+        return Astro.redirect(`${back}${back.includes('?') ? '&' : '?'}${done}`, 303);
+      }
+      return Astro.redirect(to(done), 303);
     } else if (aksi === 'batal') {
       await cancelSchedule(db, {
         id,
@@ -172,6 +184,12 @@ const KIND = {
   cancelled: 'warn',
 } as const;
 const STATUS_ID = 'jadwal-status';
+const canAudit = can(g.staff.role, 'audit.lihat');
+// Angka untuk dialog pembatalan: yang terdampak dihitung dari booking jadwal ini.
+const active = (detail?.bookings ?? []).filter((b) =>
+  ['pending_payment', 'confirmed', 'needs_attention'].includes(b.status),
+);
+const activeConfirmed = active.filter((b) => b.status !== 'pending_payment').length;
 ---
 
 <Dashboard
@@ -179,10 +197,6 @@ const STATUS_ID = 'jadwal-status';
   crumb={['Katalog', 'Jadwal dan Kuota', s ? dateWithDay(s.departureDate) : 'Tidak ditemukan']}
   active="jadwal"
 >
-  <a class="r-back" href={back}>
-    <Icon name="arrow" size={14} /> Kembali ke Jadwal dan Kuota
-  </a>
-
   {flash && (
     <div class="d-flash" data-tone={flash.tone} role={flash.tone === 'bad' ? 'alert' : 'status'}>
       <Icon name={flash.tone === 'bad' ? 'alert' : 'check'} size={16} />
@@ -202,16 +216,110 @@ const STATUS_ID = 'jadwal-status';
     </section>
   ) : (
     <>
-      <div>
-        <div class="r-head">
-          <h1>{dateWithDay(s.departureDate)}</h1>
-          <Badge tone={KIND[s.status]} label={SCHEDULE_STATUS_LABEL[s.status]} />
+      {editable && (
+        <div class="d-modal" id="batal-jadwal" popover aria-labelledby="h-batal">
+          <h2 id="h-batal">Batalkan jadwal {dateWithDay(s.departureDate)}?</h2>
+          <p class="d-help">
+            {detail.tripTitle} akan ditutup untuk pemesanan. Tindakan ini tidak bisa diurungkan.
+          </p>
+          <dl>
+            <div class="d-rw">
+              <dt>Booking terdampak</dt>
+              <dd>
+                {active.length} booking ·{' '}
+                {detail.seatBreakdown.confirmed + detail.seatBreakdown.pending} peserta
+              </dd>
+            </div>
+            <div class="d-rw">
+              <dt>Sudah membayar (diajukan refund)</dt>
+              <dd>{activeConfirmed} booking</dd>
+            </div>
+            <div class="d-rw">
+              <dt>Menunggu pembayaran (kursi dilepas)</dt>
+              <dd>{active.length - activeConfirmed} booking</dd>
+            </div>
+          </dl>
+          <form method="post" action={self} data-once>
+            <input type="hidden" name="aksi" value="batal" />
+            <div class="d-fd">
+              <label for="alasan">Alasan pembatalan</label>
+              <textarea
+                class="d-ta"
+                id="alasan"
+                name="alasan"
+                rows="3"
+                required
+                minlength="3"
+                maxlength={CANCEL_REASON_MAX}
+                placeholder="Mis. minimal peserta tidak terpenuhi atau cuaca buruk."
+              />
+              <span class="d-help">
+                Tercatat di log audit. Bila booking ikut dibatalkan, alasan ini dikirim ke peserta
+                lewat email.
+              </span>
+            </div>
+            <label class="d-chk">
+              <input type="checkbox" name="batalkan-booking" value="ya" />
+              <span>
+                Batalkan juga semua booking aktif di jadwal ini. Kursi dilepas, peserta diberi tahu,
+                dan uang yang sudah masuk diajukan refund penuh ke Owner.
+              </span>
+            </label>
+            <label class="d-chk">
+              <input type="checkbox" disabled />
+              <span>
+                Kirim juga lewat WhatsApp <span class="d-soon">Segera</span>
+              </span>
+            </label>
+            <div class="d-fd">
+              <label for="ketik">Ketik BATALKAN untuk melanjutkan</label>
+              <input
+                class="d-in"
+                id="ketik"
+                required
+                pattern="BATALKAN"
+                autocomplete="off"
+                placeholder="BATALKAN"
+              />
+            </div>
+            <div class="d-modal-acts">
+              <button class="d-bt" data-tone="ghost" type="button" popovertarget="batal-jadwal">
+                Kembali
+              </button>
+              <button class="d-bt" data-tone="danger" type="submit">
+                Batalkan jadwal ini
+              </button>
+            </div>
+          </form>
         </div>
-        <p class="r-sub">
-          {detail.tripTitle} · {formatDuration(detail.durationDays, detail.nights)} ·{' '}
-          {formatRupiah(price)} per orang
-          {s.priceOverride != null && ' (harga khusus)'}
-        </p>
+      )}
+      <div class="d-ph">
+        <div>
+          <div class="r-head">
+            <h1>{dateWithDay(s.departureDate)}</h1>
+            <Badge tone={KIND[s.status]} label={SCHEDULE_STATUS_LABEL[s.status]} />
+          </div>
+          <p class="r-sub">
+            {detail.tripTitle} · {formatDuration(detail.durationDays, detail.nights)} ·{' '}
+            {formatRupiah(price)} per orang
+            {s.priceOverride != null && ' (harga khusus)'}
+          </p>
+        </div>
+        <div class="d-row">
+          <a class="d-bt" data-tone="ghost" href={back}>
+            Kembali
+          </a>
+          {detail.tripStatus === 'published' && (
+            <a class="d-bt" href={`/trips/${detail.tripSlug}`} target="_blank" rel="noopener">
+              <Icon name="eye" size={16} /> Lihat di website
+            </a>
+          )}
+          {editable && (
+            <button class="d-bt" data-tone="primary" type="submit" form="jadwal-ubah">
+              <Icon name="check" size={16} /> Simpan perubahan
+            </button>
+          )}
+        </div>
       </div>
 
       <div class="d-cols">
@@ -219,9 +327,14 @@ const STATUS_ID = 'jadwal-status';
           <section class="d-pn" aria-labelledby="h-detail">
             <header>
               <h2 id="h-detail">Detail jadwal</h2>
+              {canAudit && (
+                <a class="ac" href="/dashboard/audit?entitas=schedule">
+                  Riwayat perubahan jadwal
+                </a>
+              )}
             </header>
             {editable ? (
-              <form class="j-form" method="post" action={self} data-once>
+              <form class="j-form" id="jadwal-ubah" method="post" action={self} data-once>
                 <input type="hidden" name="aksi" value="simpan" />
                 <div class="j-sec">
                   <div class="d-fd">
@@ -247,29 +360,59 @@ const STATUS_ID = 'jadwal-status';
                     )}
                   </div>
                   <ScheduleFields values={values} issues={issues} />
-                </div>
-                <div class="j-acts" style="padding:0 20px 20px">
-                  <button class="d-bt" data-tone="primary" type="submit">
-                    Simpan perubahan
-                  </button>
+                  <div class="d-fd wide">
+                    <label for="titik">Titik kumpul</label>
+                    <input class="d-in" id="titik" readonly value={detail.meetingPoint ?? ''} />
+                    <span class="d-help">Diubah di halaman paket</span>
+                  </div>
                 </div>
               </form>
             ) : (
               <p class="d-note">Jadwal yang dibatalkan tidak dapat diubah.</p>
             )}
+            {editable && (
+              <div class="j-states">
+                <div class="pk-state">
+                  <span>
+                    Terima booking
+                    <small>Matikan untuk menutup pemesanan tanpa membatalkan jadwal</small>
+                  </span>
+                  <ScheduleToggle
+                    id={s.id}
+                    status={s.status}
+                    label={dateWithDay(s.departureDate)}
+                    back={back}
+                    stay
+                  />
+                </div>
+                <div class="pk-state">
+                  <span>
+                    Tampilkan di website
+                    <small>Jadwal terlihat di kartu pemesanan trip setelah diterbitkan</small>
+                  </span>
+                  <Badge
+                    tone={s.status === 'draft' ? 'neutral' : 'ok'}
+                    label={s.status === 'draft' ? 'Tidak' : 'Ya'}
+                  />
+                </div>
+              </div>
+            )}
           </section>
 
           <section class="d-pn" aria-labelledby="h-booking">
             <header>
-              <h2 id="h-booking">Booking jadwal ini</h2>
-              <span class="d-help">{detail.bookings.length} booking</span>
+              <h2 id="h-booking">Peserta terdaftar</h2>
+              <span class="d-help">
+                {detail.bookings.length} booking · Ekspor daftar peserta{' '}
+                <span class="d-soon">Segera</span>
+              </span>
             </header>
             {detail.bookings.length === 0 ? (
               <div class="d-empty">
                 <b>Belum ada booking</b>Booking yang masuk ke jadwal ini tampil di sini.
               </div>
             ) : (
-              <table class="d-tbl">
+              <table class="d-tbl j-peserta">
                 <caption class="d-sr">Booking untuk jadwal ini</caption>
                 <thead>
                   <tr>
@@ -299,7 +442,10 @@ const STATUS_ID = 'jadwal-status';
                       </td>
                       <td class="num">{formatRupiah(b.totalAmount)}</td>
                       <td>
-                        <Badge tone={bookingTone(b.status)} label={b.status.replace('_', ' ')} />
+                        <Badge
+                          tone={bookingTone(b.status)}
+                          label={BOOKING_STATUS_LABEL[b.status]}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -381,41 +527,19 @@ const STATUS_ID = 'jadwal-status';
                 </form>
               )}
               {editable && (
-                <details class="j-cancel">
-                  <summary class="d-bt" data-tone="danger">
+                <>
+                  <a class="d-bt" href={`/dashboard/jadwal/baru?dari=${s.id}`}>
+                    Duplikasi ke tanggal lain
+                  </a>
+                  <button
+                    class="d-bt"
+                    data-tone="danger"
+                    type="button"
+                    popovertarget="batal-jadwal"
+                  >
                     Batalkan jadwal
-                  </summary>
-                  <form method="post" action={self} data-once>
-                    <input type="hidden" name="aksi" value="batal" />
-                    <div class="d-fd">
-                      <label for="alasan">Alasan pembatalan</label>
-                      <textarea
-                        class="d-ta"
-                        id="alasan"
-                        name="alasan"
-                        rows="3"
-                        required
-                        minlength="3"
-                        maxlength={CANCEL_REASON_MAX}
-                        placeholder="Mis. minimal peserta tidak terpenuhi atau cuaca buruk."
-                      ></textarea>
-                      <span class="d-help">
-                        Alasan tercatat di log audit. Bila booking ikut dibatalkan, alasan ini juga
-                        dikirim ke peserta lewat email.
-                      </span>
-                    </div>
-                    <label class="d-chk">
-                      <input type="checkbox" name="batalkan-booking" value="ya" />
-                      <span>
-                        Batalkan juga semua booking aktif di jadwal ini. Kursi dilepas, peserta
-                        diberi tahu, dan uang yang sudah masuk diajukan refund penuh ke Owner.
-                      </span>
-                    </label>
-                    <button class="d-bt" data-tone="danger" type="submit">
-                      Batalkan jadwal ini
-                    </button>
-                  </form>
-                </details>
+                  </button>
+                </>
               )}
               <p class="d-help">
                 Tanpa pilihan "batalkan juga semua booking aktif", jadwal hanya bisa dibatalkan

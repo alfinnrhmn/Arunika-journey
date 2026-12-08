@@ -1,9 +1,9 @@
 ---
 // Tambah jadwal (frame Doop "Dashboard 11"): satu tanggal atau pengulangan mingguan untuk satu paket Open Trip.
-// GET menampilkan form; POST (satu form, tombol "Simpan jadwal") divalidasi dan disimpan di server
-// (features/schedules/admin.ts). Gagal validasi: halaman yang sama tampil lagi dengan isian pengguna dan galat per
-// kolom (422). Berhasil: 303 ke daftar. Titik kumpul, jam, pemandu, kendaraan, DP khusus jadwal, dan terbit
-// terjadwal pada tanggal tertentu dari frame belum ada di model data, jadi tidak ada di form ini.
+// GET menampilkan form; POST divalidasi dan disimpan di server (features/schedules/admin.ts). Gagal validasi: halaman
+// yang sama tampil lagi dengan isian pengguna dan galat per kolom (422). Berhasil: 303 ke daftar. `?dari=<id>` mengisi
+// form dari jadwal lain (Duplikasi). Jam kumpul, pemandu, kendaraan, catatan peserta, dan terbit terjadwal dari frame
+// belum ada di model data: digambar nonaktif bertanda Segera. Panel kanan hanya pratinjau di peramban.
 // Izin `jadwal.kelola` dicek di server.
 import '../../../styles/pages/dashboard-reservasi.css';
 import '../../../styles/pages/dashboard-jadwal.css';
@@ -12,10 +12,12 @@ import Icon from '../../../components/dashboard/Icon.astro';
 import ScheduleFields from '../../../components/dashboard/ScheduleFields.astro';
 import {
   createSchedules,
+  getScheduleDetail,
   isScheduleError,
   listSchedulableTrips,
   parseCreateInput,
 } from '../../../features/schedules/admin';
+import { getBookingSettings } from '../../../features/booking';
 import { formatDuration, formatRupiah } from '../../../lib/format';
 import { guard } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
@@ -42,6 +44,19 @@ type Values = typeof blank;
 // Tautan dari halaman Paket (?paket=<id>) memilihkan paketnya; hanya id yang ada di daftar yang diterima.
 const preselect = tripList.find((t) => t.id === Astro.url.searchParams.get('paket'))?.id ?? '';
 let values: Values = { ...blank, paket: preselect };
+const source = await getScheduleDetail(db, Astro.url.searchParams.get('dari') ?? '');
+if (source && tripList.some((t) => t.id === source.schedule.tripId)) {
+  const s = source.schedule;
+  values = {
+    ...blank,
+    paket: s.tripId,
+    kuota: String(s.capacity),
+    minimal: String(s.minParticipants),
+    tutup: String(s.bookingCutoffDays),
+    harga: s.priceOverride != null ? String(s.priceOverride) : '',
+    catatan: s.note ?? '',
+  };
+}
 let issues: Record<string, string> = {};
 let notice: string | null = null;
 
@@ -57,6 +72,8 @@ if (Astro.request.method === 'POST') {
     const v = form?.get(key);
     raw[key] = typeof v === 'string' ? v : '';
   }
+  // Tombol "Simpan draf" di kepala halaman mengalahkan pilihan Publikasi.
+  if (form?.get('simpan') === 'draf') raw.status = 'draft';
   values = { ...blank, ...(raw as Values) };
   const parsed = parseCreateInput(raw);
   if (!parsed.ok) {
@@ -90,6 +107,8 @@ const hintFor = (t: (typeof tripList)[number] | undefined) =>
     ? `Harga paket ${formatRupiah(t.basePrice ?? 0)} per orang · ${formatDuration(t.durationDays, t.nights)}`
     : 'Kosongkan untuk mengikuti harga paket';
 const err = (k: string) => issues[k];
+const { dpPercent } = await getBookingSettings(db);
+const WEEKDAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 ---
 
 <Dashboard
@@ -97,14 +116,27 @@ const err = (k: string) => issues[k];
   crumb={['Katalog', 'Jadwal dan Kuota', 'Tambah jadwal']}
   active="jadwal"
 >
-  <a class="r-back" href="/dashboard/jadwal">
-    <Icon name="arrow" size={14} /> Kembali ke Jadwal dan Kuota
-  </a>
   <div class="d-ph">
     <div>
       <h1>Tambah jadwal</h1>
-      <p>Buat satu tanggal keberangkatan, atau banyak tanggal mingguan sekaligus.</p>
+      <p>
+        Buat satu tanggal keberangkatan, atau banyak tanggal mingguan sekaligus. Jadwal tampil di
+        website setelah diterbitkan.
+      </p>
     </div>
+    {tripList.length > 0 && (
+      <div class="d-row">
+        <a class="d-bt" data-tone="ghost" href="/dashboard/jadwal">
+          Batalkan
+        </a>
+        <button class="d-bt" type="submit" form="jadwal-baru" name="simpan" value="draf">
+          Simpan draf
+        </button>
+        <button class="d-bt" data-tone="primary" type="submit" form="jadwal-baru">
+          <Icon name="arrow" size={16} /> <span data-publish-label>Simpan jadwal</span>
+        </button>
+      </div>
+    )}
   </div>
 
   {notice && (
@@ -122,163 +154,259 @@ const err = (k: string) => issues[k];
       </div>
     </section>
   ) : (
-    <form class="j-form" method="post" action="/dashboard/jadwal/baru" data-once>
-      <section class="d-pn" aria-labelledby="h-paket">
-        <header>
-          <h2 id="h-paket">1. Paket dan tanggal</h2>
-        </header>
-        <div class="j-sec">
-          <div class="d-fd wide">
-            <label for="paket">Paket</label>
-            <select
-              class="d-in"
-              id="paket"
-              name="paket"
-              required
-              aria-invalid={err('paket') ? 'true' : undefined}
-            >
-              <option value="">Pilih paket</option>
-              {tripList.map((t) => (
-                <option value={t.id} selected={t.id === values.paket}>
-                  {t.title} ({formatDuration(t.durationDays, t.nights)})
-                </option>
-              ))}
-            </select>
-            {err('paket') && <span class="j-err">{err('paket')}</span>}
-          </div>
+    <div class="d-cols">
+      <form class="j-form" id="jadwal-baru" method="post" action="/dashboard/jadwal/baru" data-once>
+        <section class="d-pn" aria-labelledby="h-paket">
+          <header>
+            <h2 id="h-paket">1. Paket dan tanggal</h2>
+          </header>
+          <div class="j-sec">
+            <div class="d-fd wide">
+              <label for="paket">Paket</label>
+              <select
+                class="d-in"
+                id="paket"
+                name="paket"
+                required
+                aria-invalid={err('paket') ? 'true' : undefined}
+              >
+                <option value="">Pilih paket</option>
+                {tripList.map((t) => (
+                  <option
+                    value={t.id}
+                    selected={t.id === values.paket}
+                    data-price={t.basePrice ?? 0}
+                    data-duration={formatDuration(t.durationDays, t.nights)}
+                    data-meeting={t.meetingPoint ?? ''}
+                  >
+                    {t.title} ({formatDuration(t.durationDays, t.nights)})
+                  </option>
+                ))}
+              </select>
+              {err('paket') && <span class="j-err">{err('paket')}</span>}
+            </div>
 
-          <div class="d-fd wide">
-            <span class="d-lb" id="jenis-lb">
-              Jenis jadwal
-            </span>
-            <div class="j-choice" role="radiogroup" aria-labelledby="jenis-lb">
-              <label>
-                <input
-                  type="radio"
-                  name="jenis"
-                  value="satu"
-                  checked={values.jenis !== 'mingguan'}
-                />
-                <span>
-                  <b>Satu tanggal</b>
-                  <small>Hanya tanggal berangkat di bawah</small>
-                </span>
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="jenis"
-                  value="mingguan"
-                  checked={values.jenis === 'mingguan'}
-                />
-                <span>
-                  <b>Ulangi mingguan</b>
-                  <small>Tiap 7 hari sampai tanggal akhir (maks. 53 tanggal)</small>
-                </span>
-              </label>
+            <div class="d-fd wide">
+              <span class="d-lb" id="jenis-lb">
+                Jenis jadwal
+              </span>
+              <div class="j-seg" role="radiogroup" aria-labelledby="jenis-lb">
+                <label>
+                  <input
+                    type="radio"
+                    name="jenis"
+                    value="satu"
+                    checked={values.jenis !== 'mingguan'}
+                  />
+                  <span>Satu tanggal</span>
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="jenis"
+                    value="mingguan"
+                    checked={values.jenis === 'mingguan'}
+                  />
+                  <span>Ulangi mingguan</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="d-fd two">
+              <label for="tanggal">Tanggal berangkat (pertama)</label>
+              <input
+                class="d-in"
+                id="tanggal"
+                name="tanggal"
+                type="date"
+                required
+                value={values.tanggal}
+                aria-invalid={err('tanggal') ? 'true' : undefined}
+              />
+              {err('tanggal') ? (
+                <span class="j-err">{err('tanggal')}</span>
+              ) : (
+                <span class="d-help">Tanggal kembali dihitung dari durasi paket</span>
+              )}
+            </div>
+            <div class="d-fd">
+              <label for="sampai">Ulangi sampai</label>
+              <input
+                class="d-in"
+                id="sampai"
+                name="sampai"
+                type="date"
+                value={values.sampai}
+                aria-invalid={err('sampai') ? 'true' : undefined}
+              />
+              {err('sampai') ? (
+                <span class="j-err">{err('sampai')}</span>
+              ) : (
+                <span class="d-help">Hanya dipakai bila "Ulangi mingguan"</span>
+              )}
+            </div>
+            <div class="d-fd wide">
+              <span class="d-lb">Berangkat</span>
+              <div class="j-days" aria-hidden="true">
+                {WEEKDAYS.map((d) => (
+                  <span data-day={d}>{d}</span>
+                ))}
+              </div>
+              <span class="d-help">Mengikuti hari tanggal pertama; pengulangan tiap 7 hari.</span>
+            </div>
+            <p class="d-help wide">
+              Tanggal yang sudah punya jadwal untuk paket yang sama otomatis dilewati. Kuota, harga,
+              dan catatan tiap tanggal bisa diubah setelah disimpan.
+            </p>
+          </div>
+        </section>
+
+        <section class="d-pn" aria-labelledby="h-kuota">
+          <header>
+            <h2 id="h-kuota">2. Kuota, harga, dan batas pemesanan</h2>
+          </header>
+          <div class="j-sec">
+            <ScheduleFields values={values} issues={issues} priceHint={hintFor(selected)} />
+            <div class="d-fd">
+              <label for="dp">Uang muka (DP)</label>
+              <input class="d-in" id="dp" readonly value={`${dpPercent}% dari total`} />
+              <span class="d-help">Diatur di Pengaturan</span>
             </div>
           </div>
+        </section>
 
-          <div class="d-fd two">
-            <label for="tanggal">Tanggal berangkat (pertama)</label>
-            <input
-              class="d-in"
-              id="tanggal"
-              name="tanggal"
-              type="date"
-              required
-              value={values.tanggal}
-              aria-invalid={err('tanggal') ? 'true' : undefined}
-            />
-            {err('tanggal') ? (
-              <span class="j-err">{err('tanggal')}</span>
-            ) : (
-              <span class="d-help">Tanggal kembali dihitung dari durasi paket</span>
+        <section class="d-pn" aria-labelledby="h-berangkat">
+          <header>
+            <h2 id="h-berangkat">3. Keberangkatan</h2>
+          </header>
+          <div class="j-sec">
+            <div class="d-fd two">
+              <label for="titik">Titik kumpul</label>
+              <input
+                class="d-in"
+                id="titik"
+                readonly
+                value={selected?.meetingPoint ?? ''}
+                placeholder="Mengikuti paket"
+              />
+              <span class="d-help">Diubah di halaman paket</span>
+            </div>
+            {['Jam kumpul', 'Pemandu bertugas', 'Kendaraan', 'Catatan untuk peserta'].map(
+              (label, i) => (
+                <div class="d-fd">
+                  <label for={`segera-${i}`}>
+                    {label} <span class="d-soon">Segera</span>
+                  </label>
+                  <input class="d-in" id={`segera-${i}`} disabled />
+                </div>
+              ),
             )}
           </div>
-          <div class="d-fd">
-            <label for="sampai">Ulangi sampai</label>
-            <input
-              class="d-in"
-              id="sampai"
-              name="sampai"
-              type="date"
-              value={values.sampai}
-              aria-invalid={err('sampai') ? 'true' : undefined}
-            />
-            {err('sampai') ? (
-              <span class="j-err">{err('sampai')}</span>
-            ) : (
-              <span class="d-help">Hanya dipakai bila "Ulangi mingguan"</span>
-            )}
+        </section>
+
+        <section class="d-pn" aria-labelledby="h-publikasi">
+          <header>
+            <h2 id="h-publikasi">4. Publikasi</h2>
+          </header>
+          <div class="j-sec">
+            <div class="d-fd wide">
+              <span class="d-lb" id="status-lb">
+                Status setelah disimpan
+              </span>
+              <div class="j-choice" role="radiogroup" aria-labelledby="status-lb">
+                <label>
+                  <input
+                    type="radio"
+                    name="status"
+                    value="open"
+                    checked={values.status !== 'draft'}
+                  />
+                  <span>
+                    <b>Terbit</b>
+                    <small>Langsung tampil di website dan bisa dipesan</small>
+                  </span>
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="status"
+                    value="draft"
+                    checked={values.status === 'draft'}
+                  />
+                  <span>
+                    <b>Draf</b>
+                    <small>Hanya terlihat oleh tim, belum bisa dipesan</small>
+                  </span>
+                </label>
+                <label data-off>
+                  <input type="radio" disabled />
+                  <span>
+                    <b>
+                      Jadwalkan <span class="d-soon">Segera</span>
+                    </b>
+                    <small>Terbit otomatis pada tanggal yang dipilih</small>
+                  </span>
+                </label>
+              </div>
+            </div>
           </div>
-          <p class="d-help wide">
-            Tanggal yang sudah punya jadwal untuk paket yang sama otomatis dilewati. Kuota, harga,
-            dan catatan tiap tanggal bisa diubah setelah disimpan.
+        </section>
+      </form>
+
+      <div class="d-stack" data-dp={dpPercent}>
+        <section class="d-pn" aria-labelledby="h-pratinjau">
+          <header>
+            <h2 id="h-pratinjau">Pratinjau di website</h2>
+          </header>
+          <ul class="j-prev" data-preview aria-live="polite">
+            <li class="d-help">Pilih paket dan tanggal untuk melihat pratinjau.</li>
+          </ul>
+          <p class="d-note">Begini tanggal tampil pada kartu pemesanan di halaman detail trip.</p>
+        </section>
+        <section class="d-pn" aria-labelledby="h-ringkas">
+          <header>
+            <h2 id="h-ringkas">Ringkasan</h2>
+          </header>
+          <dl class="d-sec">
+            <div class="d-rw">
+              <dt>Jadwal baru</dt>
+              <dd data-sum="jadwal">0</dd>
+            </div>
+            <div class="d-rw">
+              <dt>Total kursi</dt>
+              <dd data-sum="kursi">0</dd>
+            </div>
+            <div class="d-rw">
+              <dt>Potensi pendapatan</dt>
+              <dd data-sum="potensi">Rp 0</dd>
+            </div>
+            <div class="d-rw">
+              <dt>DP per peserta</dt>
+              <dd data-sum="dp">{dpPercent}%</dd>
+            </div>
+          </dl>
+          <p class="d-note">Potensi bila semua kursi terjual. Harga sudah termasuk PPN.</p>
+        </section>
+        <section class="d-pn" aria-labelledby="h-cek">
+          <header>
+            <h2 id="h-cek">Sebelum terbit</h2>
+          </header>
+          <ul class="j-cek">
+            <li data-cek="tanggal">Paket dan tanggal dipilih</li>
+            <li data-cek="harga">Kuota dan harga terisi</li>
+            <li data-cek="titik">Titik kumpul terisi di paket</li>
+          </ul>
+          <p class="d-note">
+            Anda bisa menyimpan sebagai draf kapan saja. Setelah terbit, kuota tidak bisa diturunkan
+            di bawah jumlah kursi yang sudah terisi.
           </p>
-        </div>
-      </section>
-
-      <section class="d-pn" aria-labelledby="h-kuota">
-        <header>
-          <h2 id="h-kuota">2. Kuota, harga, dan batas pemesanan</h2>
-        </header>
-        <div class="j-sec">
-          <ScheduleFields values={values} issues={issues} priceHint={hintFor(selected)} />
-        </div>
-      </section>
-
-      <section class="d-pn" aria-labelledby="h-publikasi">
-        <header>
-          <h2 id="h-publikasi">3. Publikasi</h2>
-        </header>
-        <div class="j-sec">
-          <div class="d-fd wide">
-            <span class="d-lb" id="status-lb">
-              Status setelah disimpan
-            </span>
-            <div class="j-choice" role="radiogroup" aria-labelledby="status-lb">
-              <label>
-                <input
-                  type="radio"
-                  name="status"
-                  value="open"
-                  checked={values.status !== 'draft'}
-                />
-                <span>
-                  <b>Terbit</b>
-                  <small>Langsung tampil di website dan bisa dipesan</small>
-                </span>
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="status"
-                  value="draft"
-                  checked={values.status === 'draft'}
-                />
-                <span>
-                  <b>Draf</b>
-                  <small>Hanya terlihat oleh tim, belum bisa dipesan</small>
-                </span>
-              </label>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div class="j-acts">
-        <button class="d-bt" data-tone="primary" type="submit">
-          Simpan jadwal
-        </button>
-        <a class="d-bt" data-tone="ghost" href="/dashboard/jadwal">
-          Batal
-        </a>
+        </section>
       </div>
-    </form>
+    </div>
   )}
 </Dashboard>
 
 <script>
   import '../../../scripts/dashboard';
+  import '../../../scripts/jadwal-pratinjau';
 </script>
