@@ -12,12 +12,14 @@ import { ago, dateWithDay, KIND_LABEL, paymentBadge, stamp } from './lib';
 interface Props {
   rows: PaymentQueueItem[];
   tab: QueueTab;
+  /** Tab yang dibawa tautan baris bila berbeda dari isi tabel (tabel "Diproses hari ini"). */
+  linkTab?: QueueTab;
   selectedId?: string | null;
   now: Date;
 }
-const { rows, tab, selectedId = null, now } = Astro.props;
+const { rows, tab, linkTab = tab, selectedId = null, now } = Astro.props;
 const timeHead = tab === 'verifikasi' ? 'Diunggah' : 'Diputuskan';
-const href = (id: string) => `/dashboard/pembayaran?tab=${tab}&pilih=${id}`;
+const href = (id: string) => `/dashboard/pembayaran?tab=${linkTab}&pilih=${id}`;
 ---
 
 <table class="d-tbl">
@@ -47,7 +49,7 @@ const href = (id: string) => `/dashboard/pembayaran?tab=${tab}&pilih=${id}`;
   <tbody>
     {rows.map((r) => {
       const badge = paymentBadge(r.status);
-      const when = tab === 'riwayat' ? (r.decidedAt ?? r.submittedAt) : r.submittedAt;
+      const when = tab !== 'verifikasi' ? (r.decidedAt ?? r.submittedAt) : r.submittedAt;
       return (
         <tr class={r.id === selectedId ? 'sel' : undefined}>
           <th scope="row">

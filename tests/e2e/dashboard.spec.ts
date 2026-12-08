@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 
 /** Halaman yang tidak ditautkan langsung dari menu. */
 const EXTRA = [
+  '/dashboard/refund',
   '/dashboard/keamanan/2fa',
   '/dashboard/paket/baru',
   '/dashboard/journal/baru',
@@ -72,7 +73,7 @@ test('halaman dashboard tidak melebar keluar layar', async ({ staff }) => {
     // Satu tingkat ke dalam: halaman rincian dan ubah dari tiap daftar.
     if (i < menuPages) {
       for (const href of await hrefs(staff, 'main a[href^="/dashboard/"]')) {
-        if (/ekspor|unduh|keluar|\.(csv|pdf)|\/bukti\//.test(href) || seen.has(shape(href)))
+        if (/ekspor|unduh|keluar|\.(csv|pdf)|\/bukti(\/|\?|$)/.test(href) || seen.has(shape(href)))
           continue;
         seen.add(shape(href));
         queue.push(href);

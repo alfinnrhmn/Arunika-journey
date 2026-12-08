@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { todayInJakarta } from '../../lib/format';
 import type { Executor } from '../../server/db/codes';
 import {
   bookingParticipants,
@@ -17,7 +18,7 @@ import {
  * `pembayaran.verifikasi`; pemeriksaan izin dilakukan pemanggil (halaman dan endpoint), bukan di sini.
  * Keputusan (setujui/tolak) memakai `approvePayment`/`rejectPayment` dari domain booking.
  */
-export type QueueTab = 'verifikasi' | 'riwayat';
+export type QueueTab = 'verifikasi' | 'terverifikasi' | 'ditolak' | 'semua' | 'riwayat';
 
 export interface PaymentQueueItem {
   id: string;
@@ -41,6 +42,9 @@ export interface PaymentQueueItem {
 /** Status yang tampil di tiap tab. Antrean berisi yang menunggu keputusan; riwayat berisi yang sudah diputuskan. */
 const TAB_STATUSES = {
   verifikasi: ['needs_verification'],
+  terverifikasi: ['paid'],
+  ditolak: ['rejected'],
+  semua: ['needs_verification', 'paid', 'rejected', 'refunded', 'partially_refunded'],
   riwayat: ['paid', 'rejected', 'refunded', 'partially_refunded'],
 } as const;
 
@@ -229,4 +233,74 @@ export async function getProofFile(db: Executor, paymentId: string) {
     .innerJoin(media, eq(media.id, payments.proofMediaId))
     .where(eq(payments.id, paymentId));
   return row ?? null;
+}
+
+/** Angka kartu dan tab halaman Pembayaran. "Hari ini" dan "bulan ini" memakai kalender WIB. */
+export async function paymentStats(db: Executor, now: Date = new Date()) {
+  const today = todayInJakarta(now);
+  const decided = sql`to_char(${payments.verifiedAt} at time zone 'Asia/Jakarta', 'YYYY-MM-DD')`;
+  const todayPaid = sql`${payments.status} = 'paid' and ${decided} = ${today}`;
+  const monthDp = sql`${payments.status} = 'paid' and ${payments.kind} = 'dp' and left(${decided}, 7) = ${today.slice(0, 7)}`;
+  const [row] = await db
+    .select({
+      terverifikasi: sql<string>`count(*) filter (where ${payments.status} = 'paid')`,
+      ditolak: sql<string>`count(*) filter (where ${payments.status} = 'rejected')`,
+      semua: sql<string>`count(*) filter (where ${payments.status} in ('needs_verification','paid','rejected','refunded','partially_refunded'))`,
+      hariIni: sql<string>`count(*) filter (where ${todayPaid})`,
+      hariIniTotal: sql<string>`coalesce(sum(${payments.amount}) filter (where ${todayPaid}), 0)`,
+      dpBulanIni: sql<string>`coalesce(sum(${payments.amount}) filter (where ${monthDp}), 0)`,
+      dpBooking: sql<string>`count(distinct ${payments.bookingId}) filter (where ${monthDp})`,
+    })
+    .from(payments);
+  const [attention] = await db
+    .select({ n: count() })
+    .from(bookings)
+    .where(eq(bookings.status, 'needs_attention'));
+  const n = (v: unknown) => Number(v ?? 0);
+  return {
+    terverifikasi: n(row?.terverifikasi),
+    ditolak: n(row?.ditolak),
+    semua: n(row?.semua),
+    hariIni: n(row?.hariIni),
+    hariIniTotal: n(row?.hariIniTotal),
+    dpBulanIni: n(row?.dpBulanIni),
+    dpBooking: n(row?.dpBooking),
+    perluPerhatian: n(attention?.n),
+  };
+}
+
+/** Booking Confirmed yang pelunasannya belum selesai, jatuh tempo terdekat di atas (tab Pelunasan). */
+export async function listOutstandingBalances(db: Executor, limit = 100) {
+  // Sama dengan paidAndRest: uang diterima dikurangi refund yang sudah ditransfer.
+  const received = sql<string>`(select coalesce(sum(p.amount), 0) from payments p where p.booking_id = ${bookings}.id and p.status in ('paid', 'partially_refunded', 'refunded'))`;
+  const returned = sql<string>`(select coalesce(sum(r.amount), 0) from refunds r inner join payments p on p.id = r.payment_id where p.booking_id = ${bookings}.id and r.status = 'processed')`;
+  const rows = await db
+    .select({
+      id: bookings.id,
+      code: bookings.code,
+      contactName: bookings.contactName,
+      seatCount: bookings.seatCount,
+      totalAmount: bookings.totalAmount,
+      balanceStatus: bookings.balanceStatus,
+      balanceDueDate: bookings.balanceDueDate,
+      remindedAt: bookings.balanceRemindedAt,
+      tripTitle: sql<string>`coalesce(${trips.title}, 'Private Trip ' || coalesce(${quoteRequests.destination}, ''))`,
+      departureDate: sql<string>`coalesce(${tripSchedules.departureDate}::text, ${quoteRequests.startDate}::text, '')`,
+      received,
+      returned,
+    })
+    .from(bookings)
+    .leftJoin(tripSchedules, eq(tripSchedules.id, bookings.scheduleId))
+    .leftJoin(trips, eq(trips.id, tripSchedules.tripId))
+    .leftJoin(proposals, eq(proposals.id, bookings.proposalId))
+    .leftJoin(quoteRequests, eq(quoteRequests.id, proposals.quoteRequestId))
+    .where(
+      and(eq(bookings.status, 'confirmed'), inArray(bookings.balanceStatus, ['due', 'overdue'])),
+    )
+    .orderBy(sql`${bookings.balanceDueDate} asc nulls last`, asc(bookings.code))
+    .limit(limit);
+  return rows.map(({ received: masuk, returned: kembali, ...r }) => {
+    const paid = Math.max(0, Number(masuk) - Number(kembali));
+    return { ...r, paid, rest: Math.max(0, r.totalAmount - paid) };
+  });
 }

@@ -42,6 +42,9 @@ export interface RefundCase {
   code: string;
   contactName: string;
   tripTitle: string;
+  /** Tanggal berangkat (YYYY-MM-DD) atau kosong bila belum ditentukan. */
+  departureDate: string;
+  seatCount: number;
   bookingStatus: (typeof bookings.$inferSelect)['status'];
   status: RefundStatus;
   /** Jumlah semua baris refund pada keputusan ini. */
@@ -83,7 +86,9 @@ export async function listRefundCases(
       contactName: bookings.contactName,
       bookingStatus: bookings.status,
       totalAmount: bookings.totalAmount,
+      seatCount: bookings.seatCount,
       tripTitle: sql<string>`coalesce(${trips.title}, 'Private Trip ' || coalesce(${quoteRequests.destination}, ''))`,
+      departureDate: sql<string>`coalesce(${tripSchedules.departureDate}::text, ${quoteRequests.startDate}::text, '')`,
     })
     .from(refunds)
     .innerJoin(payments, eq(payments.id, refunds.paymentId))
@@ -111,6 +116,8 @@ export async function listRefundCases(
       code: r.code,
       contactName: r.contactName,
       tripTitle: r.tripTitle.trim(),
+      departureDate: r.departureDate,
+      seatCount: r.seatCount,
       bookingStatus: r.bookingStatus,
       status: r.status,
       amount: r.amount,

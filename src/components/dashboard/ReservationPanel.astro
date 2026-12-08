@@ -1,0 +1,159 @@
+---
+import type { ReservationDetail } from '../../features/reservations/queries';
+import { BOOKING_STATUS_LABEL } from '../../features/reservations/queries';
+import { formatRupiah } from '../../lib/format';
+import Badge from './Badge.astro';
+import Icon from './Icon.astro';
+import { ago, bookingTone, dateWithDay, formatBytes, KIND_LABEL, whatsappLink } from './lib';
+
+/**
+ * Panel ringkas satu reservasi di samping daftar (frame Doop "Dashboard 2"). Semua angka dari getReservation; aksi
+ * berupa form dan tautan biasa ke endpoint yang sudah menjaga izin dan status.
+ */
+interface Props {
+  detail: ReservationDetail;
+  now: Date;
+  closeHref: string;
+  /** Alamat daftar sekarang, dibawa ke halaman detail agar bisa kembali. */
+  back: string;
+  canVerify: boolean;
+  /** Panel terbuka otomatis (bukan karena dipilih): disembunyikan di layar sempit. */
+  auto?: boolean;
+}
+const { detail, now, closeHref, back, canVerify, auto = false } = Astro.props;
+const { booking: b, trip, schedule, payments } = detail;
+const waiting = payments.find((p) => p.status === 'needs_verification') ?? null;
+const proof = waiting ?? payments.filter((p) => p.hasProof).at(-1) ?? null;
+const wa = whatsappLink(b.contactPhone);
+const fullHref = `/dashboard/reservasi/${b.id}?balik=${encodeURIComponent(back)}`;
+---
+
+<aside class="d-pn d-detail" aria-label={`Ringkasan ${b.code}`} data-auto={auto ? '' : undefined}>
+  <header>
+    <h2>{b.code}</h2>
+    <a class="ac" href={closeHref}>
+      Tutup
+    </a>
+  </header>
+
+  <div class="d-sec">
+    <div class="r-top">
+      <Badge tone={bookingTone(b.status)} label={BOOKING_STATUS_LABEL[b.status]} />
+      <span class="d-help">
+        {waiting
+          ? `Bukti diunggah ${ago(waiting.createdAt, now)}`
+          : `Dibuat ${ago(b.createdAt, now)}`}
+      </span>
+    </div>
+  </div>
+
+  <div class="d-sec">
+    <h3 class="d-h">Pemesan dan trip</h3>
+    <dl>
+      <div class="d-rw">
+        <dt>Pemesan</dt>
+        <dd>{b.contactName}</dd>
+      </div>
+      <div class="d-rw">
+        <dt>Kontak</dt>
+        <dd>{b.contactPhone}</dd>
+      </div>
+      <div class="d-rw">
+        <dt>Trip</dt>
+        <dd>{trip?.title ?? 'Private Trip'}</dd>
+      </div>
+      <div class="d-rw">
+        <dt>Berangkat</dt>
+        <dd>
+          {schedule ? dateWithDay(schedule.departureDate) : 'Belum ditentukan'} · {b.seatCount}{' '}
+          peserta
+        </dd>
+      </div>
+    </dl>
+  </div>
+
+  <div class="d-sec">
+    <h3 class="d-h">Rincian harga</h3>
+    <dl>
+      {b.priceLines.map((l) => (
+        <div class="d-rw">
+          <dt>
+            {l.label} × {l.qty}
+          </dt>
+          <dd>{formatRupiah(l.amount)}</dd>
+        </div>
+      ))}
+      <div class="d-rw">
+        <dt>Total</dt>
+        <dd>
+          <b>{formatRupiah(b.totalAmount)}</b>
+        </dd>
+      </div>
+      <div class="d-rw">
+        <dt>DP {b.dpPercent}%</dt>
+        <dd>{formatRupiah(b.dpAmount)}</dd>
+      </div>
+      <div class="d-rw">
+        <dt>Sisa pembayaran</dt>
+        <dd>{formatRupiah(detail.remainingAmount)}</dd>
+      </div>
+    </dl>
+    <p class="d-help">Harga sudah termasuk PPN</p>
+  </div>
+
+  <div class="d-sec">
+    <h3 class="d-h">Bukti pembayaran</h3>
+    {proof && proof.hasProof ? (
+      <div class="r-proof">
+        <span class="th">
+          <Icon name="image" size={18} />
+        </span>
+        <span class="t">
+          <b>Bukti {KIND_LABEL[proof.kind]}</b>
+          {formatRupiah(proof.amount)}
+          {proof.proofSize ? ` · ${formatBytes(proof.proofSize)}` : ''}
+        </span>
+        <a
+          class="d-bt"
+          href={`/dashboard/pembayaran/${proof.id}/bukti`}
+          target="_blank"
+          rel="noopener"
+        >
+          <Icon name="eye" size={16} /> Lihat
+        </a>
+      </div>
+    ) : (
+      <p class="d-help">Belum ada bukti yang diunggah.</p>
+    )}
+  </div>
+
+  <div class="d-btns">
+    {waiting && canVerify && (
+      <>
+        <form
+          method="post"
+          action={`/dashboard/pembayaran/${waiting.id}/setujui`}
+          data-once
+          data-confirm={`Setujui pembayaran ${b.code}? Booking akan menjadi Confirmed dan pemesan menerima email konfirmasi.`}
+        >
+          <button class="d-bt" data-tone="primary" data-full type="submit">
+            <Icon name="check" size={16} /> Verifikasi pembayaran
+          </button>
+        </form>
+        <a class="d-bt" data-tone="danger" href={`/dashboard/pembayaran?pilih=${waiting.id}#tolak`}>
+          Tolak bukti
+        </a>
+      </>
+    )}
+    <a class="d-bt" href={fullHref}>
+      Buka halaman reservasi
+    </a>
+    {wa && (
+      <a class="d-bt" data-tone="ghost" href={wa} target="_blank" rel="noopener noreferrer">
+        Hubungi via WhatsApp
+      </a>
+    )}
+  </div>
+
+  <p class="d-note">Perubahan jadwal, peserta, dan pembatalan dilakukan di halaman reservasi.</p>
+</aside>

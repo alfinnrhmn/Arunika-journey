@@ -374,3 +374,52 @@ input[type='month'].r-in {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---- Daftar: panel ringkas di samping tabel ---- */
+.r-tbl tbody tr.sel > * {
+  background: var(--color-dash-hover);
+}
+.r-proof {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px dashed var(--color-dash-border-strong);
+  border-radius: 8px;
+  background: var(--color-dash-bg);
+}
+.r-proof .th {
+  display: flex;
+  flex: 0 0 44px;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  border-radius: 8px;
+  background: var(--color-dash-hover);
+  color: var(--color-dash-muted);
+}
+.r-proof .t {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-dash-muted);
+  font-size: 12px;
+}
+.r-proof b {
+  display: block;
+  color: var(--color-dash-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ---- Detail: kepala dengan aksi di kanan ---- */
+.r-top-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.r-acts.r-tight {
+  padding-top: 8px;
+  padding-bottom: 0;
+}

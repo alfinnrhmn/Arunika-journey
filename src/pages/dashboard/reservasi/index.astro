@@ -4,17 +4,22 @@
 // features/reservations (masukan rusak diabaikan di sana); halaman hanya meneruskan nilai dari query string dan
 // hanya memantulkan nilai yang sudah divalidasi. Izin `reservasi.kelola` dicek di server.
 import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-pembayaran.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Icon from '../../../components/dashboard/Icon.astro';
+import ReservationPanel from '../../../components/dashboard/ReservationPanel.astro';
 import ReservationTable from '../../../components/dashboard/ReservationTable.astro';
+import { countAwaitingVerification } from '../../../features/payments';
 import {
+  getReservation,
   listReservations,
   listTripsWithBookings,
   parseReservationTab,
   RESERVATION_TABS,
   RESERVATION_TAB_LABEL,
 } from '../../../features/reservations/queries';
-import { guard } from '../../../server/auth/guard';
+import { guard, isUuid } from '../../../server/auth/guard';
+import { can } from '../../../server/auth/permissions';
 import { getDb } from '../../../server/db';
 
 const g = guard(Astro.locals, 'reservasi.kelola');
@@ -62,25 +67,40 @@ const to = Math.min(page * pageSize, total);
 const here = listUrl({ hal: page });
 const subtitle = filtered
   ? `${counts.semua} reservasi cocok dengan filter`
-  : `${counts.semua} reservasi · ${counts.pending_payment} menunggu pembayaran${counts.perlu_perhatian > 0 ? ` · ${counts.perlu_perhatian} perlu perhatian` : ''}`;
+  : `${counts.semua} reservasi · ${await countAwaitingVerification(db)} perlu verifikasi`;
+// Baris teratas langsung dibuka seperti di desain; `pilih=0` menutup panel.
+const pickRaw = params.get('pilih') ?? '';
+const pickId = isUuid(pickRaw) ? pickRaw : pickRaw === '' ? items[0]?.id : undefined;
+const detail = pickId ? await getReservation(db, pickId) : null;
+const closeHref = `${here}${here.includes('?') ? '&' : '?'}pilih=0`;
+const now = new Date();
+// Tab "Perlu perhatian" tidak ada di desain; ditampilkan hanya bila ada isinya.
+const tabs = RESERVATION_TABS.filter(
+  (t) => t !== 'perlu_perhatian' || counts.perlu_perhatian > 0 || tab === t,
+);
 const title = `Reservasi${tab !== 'semua' ? ` (${RESERVATION_TAB_LABEL[tab]})` : ''}`;
 ---
 
-<Dashboard title={title} crumb={['Reservasi']} active="reservasi">
+<Dashboard title={title} crumb={['Operasional', 'Reservasi']} active="reservasi">
   <div class="d-ph">
     <div>
       <h1>Reservasi</h1>
       <p>{subtitle}</p>
     </div>
-    <a class="d-bt" data-tone="primary" href="/dashboard/reservasi/baru">
-      Reservasi manual
-    </a>
+    <div class="d-row">
+      <button type="button" class="d-bt" disabled title="Ekspor reservasi segera hadir">
+        <Icon name="download" size={16} /> Ekspor <span class="d-soon">Segera</span>
+      </button>
+      <a class="d-bt" data-tone="primary" href="/dashboard/reservasi/baru">
+        <Icon name="plus" size={16} /> Tambah reservasi
+      </a>
+    </div>
   </div>
 
   <form class="r-filters" method="get" action="/dashboard/reservasi" data-autosubmit>
     {tab !== 'semua' && <input type="hidden" name="tab" value={tab} />}
     <nav class="d-chips" aria-label="Status reservasi">
-      {RESERVATION_TABS.map((t) => (
+      {tabs.map((t) => (
         <a class="d-ch" href={listUrl({ tab: t })} aria-current={t === tab ? 'page' : undefined}>
           <span>{RESERVATION_TAB_LABEL[t]}</span>
           <i>{counts[t]}</i>
@@ -118,9 +138,11 @@ const title = `Reservasi${tab !== 'semua' ? ` (${RESERVATION_TAB_LABEL[tab]})` :
           </option>
         ))}
       </select>
-      <button class="d-bt" type="submit">
-        Terapkan
-      </button>
+      <noscript>
+        <button class="d-bt" type="submit">
+          Terapkan
+        </button>
+      </noscript>
       {anyFilter && (
         <a class="d-bt" data-tone="ghost" href="/dashboard/reservasi">
           Hapus filter
@@ -129,61 +151,75 @@ const title = `Reservasi${tab !== 'semua' ? ` (${RESERVATION_TAB_LABEL[tab]})` :
     </div>
   </form>
 
-  <section class="d-pn" aria-labelledby="judul-daftar">
-    <header>
-      <h2 id="judul-daftar">{tab === 'semua' ? 'Semua reservasi' : RESERVATION_TAB_LABEL[tab]}</h2>
-      <span class="d-help">Urut: terbaru</span>
-    </header>
-    {items.length === 0 ? (
-      <div class="d-empty">
-        <b>{anyFilter ? 'Tidak ada reservasi yang cocok' : 'Belum ada reservasi'}</b>
-        {anyFilter ? (
-          <>
-            Coba ubah kata kunci atau filter.{' '}
-            <a class="ac" href="/dashboard/reservasi">
-              Hapus filter
-            </a>
-          </>
-        ) : (
-          'Reservasi dari situs dan reservasi manual oleh staf akan muncul di sini.'
-        )}
-      </div>
-    ) : (
-      <>
-        <ReservationTable rows={items} back={here} />
-        <div class="r-pager">
-          <span>
-            Menampilkan {from}-{to} dari {total}
-          </span>
-          {lastPage > 1 && (
-            <nav class="btns" aria-label="Halaman">
-              {page > 1 ? (
-                <a class="d-bt" href={listUrl({ hal: page - 1 })} rel="prev">
-                  Sebelumnya
-                </a>
-              ) : (
-                <span class="d-bt" aria-disabled="true">
-                  Sebelumnya
-                </span>
-              )}
-              <span class="d-bt" data-tone="ghost" aria-current="page">
-                Halaman {page} dari {lastPage}
-              </span>
-              {page < lastPage ? (
-                <a class="d-bt" href={listUrl({ hal: page + 1 })} rel="next">
-                  Berikutnya
-                </a>
-              ) : (
-                <span class="d-bt" aria-disabled="true">
-                  Berikutnya
-                </span>
-              )}
-            </nav>
+  <div class="d-cols p-cols" data-solo={detail ? undefined : ''}>
+    <section class="d-pn" aria-labelledby="judul-daftar">
+      <header>
+        <h2 id="judul-daftar">
+          {tab === 'semua' ? 'Semua reservasi' : RESERVATION_TAB_LABEL[tab]}
+        </h2>
+        <span class="d-help">Urut: terbaru</span>
+      </header>
+      {items.length === 0 ? (
+        <div class="d-empty">
+          <b>{anyFilter ? 'Tidak ada reservasi yang cocok' : 'Belum ada reservasi'}</b>
+          {anyFilter ? (
+            <>
+              Coba ubah kata kunci atau filter.{' '}
+              <a class="ac" href="/dashboard/reservasi">
+                Hapus filter
+              </a>
+            </>
+          ) : (
+            'Reservasi dari situs dan reservasi manual oleh staf akan muncul di sini.'
           )}
         </div>
-      </>
+      ) : (
+        <>
+          <ReservationTable rows={items} back={here} selectedId={detail?.booking.id} />
+          <div class="r-pager">
+            <span>
+              Menampilkan {from}-{to} dari {total}
+            </span>
+            {lastPage > 1 && (
+              <nav class="btns" aria-label="Halaman">
+                {page > 1 ? (
+                  <a class="d-bt" href={listUrl({ hal: page - 1 })} rel="prev">
+                    Sebelumnya
+                  </a>
+                ) : (
+                  <span class="d-bt" aria-disabled="true">
+                    Sebelumnya
+                  </span>
+                )}
+                <span class="d-bt" data-tone="ghost" aria-current="page">
+                  Halaman {page} dari {lastPage}
+                </span>
+                {page < lastPage ? (
+                  <a class="d-bt" href={listUrl({ hal: page + 1 })} rel="next">
+                    Berikutnya
+                  </a>
+                ) : (
+                  <span class="d-bt" aria-disabled="true">
+                    Berikutnya
+                  </span>
+                )}
+              </nav>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+    {detail && (
+      <ReservationPanel
+        detail={detail}
+        now={now}
+        closeHref={closeHref}
+        back={here}
+        canVerify={can(g.staff.role, 'pembayaran.verifikasi')}
+        auto={!isUuid(pickRaw)}
+      />
     )}
-  </section>
+  </div>
 </Dashboard>
 
 <script>

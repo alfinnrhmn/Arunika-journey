@@ -9,7 +9,9 @@ import {
   countAwaitingVerification,
   getPaymentReview,
   getProofFile,
+  listOutstandingBalances,
   listPayments,
+  paymentStats,
 } from '../../src/features/payments';
 import { localStorage } from '../../src/server/storage';
 import { createStaffUser } from '../../src/server/auth/users';
@@ -131,6 +133,38 @@ describe('antrean verifikasi (domain)', () => {
       bookingStatus: 'confirmed',
     });
     expect(await countAwaitingVerification(db())).toBe(before);
+  });
+
+  it('menghitung angka kartu dan daftar sisa tagihan setelah DP disetujui', async () => {
+    const before = await paymentStats(db());
+    const a = await awaiting();
+    const bookingId = a.started.booking.id;
+    expect((await listOutstandingBalances(db(), 1000)).some((b) => b.id === bookingId)).toBe(false);
+
+    await approve(ctx(a.paymentId, await makeStaff()));
+
+    const after = await paymentStats(db());
+    expect(after.terverifikasi).toBe(before.terverifikasi + 1);
+    expect(after.hariIni).toBe(before.hariIni + 1);
+    expect(after.hariIniTotal).toBe(before.hariIniTotal + 750_000);
+    expect(after.dpBulanIni).toBe(before.dpBulanIni + 750_000);
+    expect(after.dpBooking).toBe(before.dpBooking + 1);
+    expect((await listPayments(db(), 'terverifikasi', 500)).some((p) => p.id === a.paymentId)).toBe(
+      true,
+    );
+    expect((await listPayments(db(), 'ditolak', 500)).some((p) => p.id === a.paymentId)).toBe(
+      false,
+    );
+    expect(
+      (await listOutstandingBalances(db(), 1000)).find((b) => b.id === bookingId),
+    ).toMatchObject({
+      balanceStatus: 'due',
+      totalAmount: 2_500_000,
+      paid: 750_000,
+      rest: 1_750_000,
+      departureDate: '2030-06-10',
+      tripTitle: a.trip.title,
+    });
   });
 
   it('pembayaran yang belum ada buktinya tidak masuk antrean', async () => {

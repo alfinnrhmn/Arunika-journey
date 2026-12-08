@@ -1,0 +1,165 @@
+/* Request Private Trip: papan dan pratinjau, diport dari frame Doop "Dashboard 3". */
+.q-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.q-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--color-dash-hover);
+}
+.q-col h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.q-col h2 i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 10px;
+  background: var(--color-dash-surface);
+  color: var(--color-dash-muted);
+  font-size: 12px;
+  font-style: normal;
+}
+.q-col ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.q-col > .ac {
+  padding: 0 8px 4px;
+  font-size: 12px;
+}
+.q-none {
+  padding: 4px 8px 10px;
+  color: var(--color-dash-muted);
+  font-size: 13px;
+}
+.q-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--color-dash-border);
+  border-radius: 10px;
+  background: var(--color-dash-surface);
+}
+.q-card[data-selected] {
+  border-color: var(--color-dash-text);
+  box-shadow: 0 0 0 1px var(--color-dash-text);
+}
+.q-card .rq {
+  color: var(--color-dash-muted);
+  font-size: 12px;
+}
+.q-card .nm {
+  font-size: 15px;
+  font-weight: 600;
+}
+/* Tautan nama meluas menutupi kartu: seluruh kartu bisa diklik dan tetap satu tautan untuk keyboard. */
+.q-card .nm::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.q-card .meta {
+  color: var(--color-dash-muted);
+  font-size: 13px;
+  line-height: 19px;
+}
+.q-card .ft {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-dash-border);
+  color: var(--color-dash-muted);
+  font-size: 12px;
+}
+.q-card .age,
+.q-card .who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.q-card .age[data-old] {
+  color: var(--color-status-pending);
+  font-weight: 600;
+}
+.q-card .who .d-av {
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
+}
+.q-det {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.q-det > div {
+  padding: 20px;
+}
+.q-det > div:first-child {
+  border-right: 1px solid var(--color-dash-border);
+}
+.q-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.q-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+.d-note.q-note {
+  border-radius: 8px;
+}
+@media (max-width: 1100px) {
+  .q-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .q-board,
+  .q-det {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .q-det > div:first-child {
+    border-right: 0;
+    border-bottom: 1px solid var(--color-dash-border);
+  }
+}
+.q-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.q-form .d-fd {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.q-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}

@@ -1,20 +1,25 @@
 ---
-// Pembayaran: antrean verifikasi bukti transfer (DB-04) dan riwayat keputusan. Halaman ini hanya MENYAJIKAN data
-// dari domain pembayaran; keputusan (setujui/tolak) dikirim sebagai form biasa ke endpoint yang menjaga izin,
-// status, kuota, dan log audit. Query dibaca sebagai kunci tetap: `tab`, `pilih` (UUID tervalidasi), serta
-// `hasil` dan `galat` yang dipetakan ke teks tetap, jadi nilai mentah tidak pernah dipantulkan ke HTML.
+// Pembayaran (frame Doop "Dashboard 14"): antrean verifikasi bukti transfer, keputusan hari ini, dan riwayat. Halaman
+// ini hanya MENYAJIKAN data dari domain pembayaran; keputusan (setujui/tolak) dikirim sebagai form biasa ke endpoint
+// yang menjaga izin, status, kuota, dan log audit. Query dibaca sebagai kunci tetap: `tab`, `pilih` (UUID tervalidasi,
+// atau 0 untuk menutup panel), serta `hasil` dan `galat` yang dipetakan ke teks tetap, jadi nilai mentah tidak pernah
+// dipantulkan ke HTML. Di tab antrean, baris teratas otomatis dibuka seperti di desain.
+import '../../../styles/pages/dashboard-pembayaran.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Icon from '../../../components/dashboard/Icon.astro';
 import PaymentDetail from '../../../components/dashboard/PaymentDetail.astro';
 import PaymentTable from '../../../components/dashboard/PaymentTable.astro';
-import { ago, paymentFlash } from '../../../components/dashboard/lib';
+import PaymentTabs from '../../../components/dashboard/PaymentTabs.astro';
+import { ago, eventLabel, paymentFlash, stamp } from '../../../components/dashboard/lib';
 import {
   countAwaitingVerification,
   getPaymentReview,
   listPayments,
+  paymentStats,
   type QueueTab,
 } from '../../../features/payments';
-import { formatRupiah } from '../../../lib/format';
+import { getReservation } from '../../../features/reservations/queries';
+import { formatDateShort, formatRupiah, todayInJakarta } from '../../../lib/format';
 import { guard, isUuid } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
 
@@ -22,26 +27,47 @@ const g = guard(Astro.locals, 'pembayaran.verifikasi');
 if ('response' in g) return g.response;
 
 const params = Astro.url.searchParams;
-const tab: QueueTab = params.get('tab') === 'riwayat' ? 'riwayat' : 'verifikasi';
+const TABS = ['verifikasi', 'terverifikasi', 'ditolak', 'semua'] as const;
+// `riwayat` adalah alamat lama (tautan di email atau penanda halaman).
+const tabRaw = params.get('tab') === 'riwayat' ? 'semua' : params.get('tab');
+const tab = TABS.find((t) => t === tabRaw) ?? 'verifikasi';
 const flash = paymentFlash(params.get('hasil'), params.get('galat'));
 const reasonError = params.get('galat') === 'alasan';
 
 const db = getDb();
 const now = new Date();
-const [awaiting, queue] = await Promise.all([
+const today = todayInJakarta(now);
+const [awaiting, queue, stats] = await Promise.all([
   countAwaitingVerification(db),
   listPayments(db, 'verifikasi'),
+  paymentStats(db, now),
 ]);
-const history = tab === 'riwayat' ? await listPayments(db, 'riwayat') : [];
-const rows = tab === 'verifikasi' ? queue : history;
+const rows = tab === 'verifikasi' ? queue : await listPayments(db, tab as QueueTab);
+const processed =
+  tab === 'verifikasi'
+    ? (await listPayments(db, 'riwayat', 20)).filter(
+        (r) => r.decidedAt && todayInJakarta(r.decidedAt) === today,
+      )
+    : [];
 
-// `pilih` yang bukan UUID atau tidak ada: tampilkan daftar tanpa panel (bukan galat).
 const pickRaw = params.get('pilih') ?? '';
-const review = isUuid(pickRaw) ? await getPaymentReview(db, pickRaw) : null;
+const pickId = isUuid(pickRaw)
+  ? pickRaw
+  : pickRaw === '' && tab === 'verifikasi'
+    ? queue[0]?.id
+    : undefined;
+const review = pickId ? await getPaymentReview(db, pickId) : null;
+const history = review ? await getReservation(db, review.payment.bookingId) : null;
+const timeline = (history?.events ?? []).slice().sort((a, b) => b.at.getTime() - a.at.getTime());
 
 const oldest = queue[0];
-const queueSum = queue.reduce((sum, r) => sum + r.amount, 0);
-const closeHref = `/dashboard/pembayaran?tab=${tab}`;
+const closeHref = `/dashboard/pembayaran?tab=${tab}&pilih=0`;
+const titles = {
+  verifikasi: 'Antrean verifikasi',
+  terverifikasi: 'Pembayaran terverifikasi',
+  ditolak: 'Pembayaran ditolak',
+  semua: 'Semua pembayaran',
+} as const;
 ---
 
 <Dashboard
@@ -59,6 +85,9 @@ const closeHref = `/dashboard/pembayaran?tab=${tab}`;
           : 'Tidak ada bukti transfer yang menunggu verifikasi'}
       </p>
     </div>
+    <button type="button" class="d-bt" disabled title="Ekspor pembayaran segera hadir">
+      <Icon name="download" size={16} /> Ekspor <span class="d-soon">Segera</span>
+    </button>
   </div>
 
   {flash && (
@@ -74,55 +103,62 @@ const closeHref = `/dashboard/pembayaran?tab=${tab}`;
       <span class="v">{awaiting}</span>
       <span class="n">{oldest ? `Terlama ${ago(oldest.submittedAt, now)}` : 'Antrean kosong'}</span>
     </div>
-    <div class="d-st">
-      <span class="l">Nominal menunggu</span>
-      <span class="v sm">{formatRupiah(queueSum)}</span>
-      <span class="n">
-        {awaiting > queue.length ? `Dari ${queue.length} teratas antrean` : 'Total DP di antrean'}
-      </span>
+    <div class="d-st" data-tone="good">
+      <span class="l">Terverifikasi hari ini</span>
+      <span class="v">{stats.hariIni}</span>
+      <span class="n">Total {formatRupiah(stats.hariIniTotal)}</span>
+    </div>
+    <div class="d-st" data-tone="neutral">
+      <span class="l">Total DP bulan ini</span>
+      <span class="v">{formatRupiah(stats.dpBulanIni)}</span>
+      <span class="n">Dari {stats.dpBooking} reservasi</span>
+    </div>
+    <div class="d-st" data-tone={stats.ditolak + stats.perluPerhatian > 0 ? 'bad' : 'good'}>
+      <span class="l">Ditolak atau bermasalah</span>
+      <span class="v">{stats.ditolak + stats.perluPerhatian}</span>
+      <span class="n">{stats.perluPerhatian} booking perlu perhatian</span>
     </div>
   </div>
 
-  <div class="d-tools">
-    <nav class="d-chips" aria-label="Tab pembayaran">
-      <a
-        class="d-ch"
-        href="/dashboard/pembayaran?tab=verifikasi"
-        aria-current={tab === 'verifikasi' ? 'page' : undefined}
-      >
-        <span>Perlu verifikasi</span>
-        <i>{awaiting}</i>
-      </a>
-      <a
-        class="d-ch"
-        href="/dashboard/pembayaran?tab=riwayat"
-        aria-current={tab === 'riwayat' ? 'page' : undefined}
-      >
-        <span>Riwayat</span>
-      </a>
-    </nav>
-  </div>
+  <PaymentTabs active={tab} />
 
-  <div class="d-cols" data-solo={review ? undefined : ''}>
+  <div class="d-cols p-cols" data-solo={review ? undefined : ''}>
     <div class="d-stack">
       <section class="d-pn" aria-labelledby="judul-daftar">
         <header>
-          <h2 id="judul-daftar">
-            {tab === 'verifikasi' ? 'Antrean verifikasi' : 'Riwayat keputusan'}
-          </h2>
+          <h2 id="judul-daftar">{titles[tab]}</h2>
           <span class="d-help">{tab === 'verifikasi' ? 'Urut: terlama' : 'Urut: terbaru'}</span>
         </header>
         {rows.length === 0 ? (
           <div class="d-empty">
-            <b>{tab === 'verifikasi' ? 'Tidak ada yang menunggu' : 'Belum ada keputusan'}</b>
+            <b>{tab === 'verifikasi' ? 'Tidak ada yang menunggu' : 'Belum ada pembayaran'}</b>
             {tab === 'verifikasi'
               ? 'Bukti transfer yang diunggah pemesan akan muncul di sini.'
-              : 'Pembayaran yang sudah disetujui atau ditolak akan tercatat di sini.'}
+              : 'Pembayaran yang cocok dengan tab ini akan tercatat di sini.'}
           </div>
         ) : (
           <PaymentTable rows={rows} tab={tab} selectedId={review?.payment.id} now={now} />
         )}
+        {tab === 'verifikasi' && rows.length > 0 && (
+          <p class="d-note">Reservasi menjadi Confirmed setelah bukti diverifikasi.</p>
+        )}
       </section>
+
+      {processed.length > 0 && (
+        <section class="d-pn" aria-labelledby="judul-hari-ini">
+          <header>
+            <h2 id="judul-hari-ini">Diproses hari ini</h2>
+            <span class="d-help">{formatDateShort(today)}</span>
+          </header>
+          <PaymentTable
+            rows={processed}
+            tab="riwayat"
+            linkTab="verifikasi"
+            selectedId={review?.payment.id}
+            now={now}
+          />
+        </section>
+      )}
 
       {tab === 'verifikasi' && (
         <section class="d-pn" aria-labelledby="judul-cek">
@@ -131,24 +167,17 @@ const closeHref = `/dashboard/pembayaran?tab=${tab}`;
           </header>
           <div class="d-sec">
             <ul>
-              <li class="d-li">
-                <Icon name="check" size={16} />
-                <span>Nominal di bukti sama dengan DP yang harus dibayar, atau lebih besar.</span>
-              </li>
-              <li class="d-li">
-                <Icon name="check" size={16} />
-                <span>Rekening tujuan sesuai rekening Arunika Journey.</span>
-              </li>
-              <li class="d-li">
-                <Icon name="check" size={16} />
-                <span>Tanggal transfer berada dalam batas waktu pembayaran (batas hold).</span>
-              </li>
-              <li class="d-li">
-                <Icon name="check" size={16} />
-                <span>
-                  Nama pengirim cocok dengan pemesan, atau dicatat bila atas nama orang lain.
-                </span>
-              </li>
+              {[
+                'Nominal di bukti sama dengan DP yang harus dibayar, atau lebih besar.',
+                'Rekening tujuan sesuai rekening Arunika Journey.',
+                'Tanggal transfer berada dalam batas waktu pembayaran (batas hold).',
+                'Nama pengirim cocok dengan pemesan, atau dicatat bila atas nama orang lain.',
+              ].map((text) => (
+                <li class="d-li">
+                  <Icon name="check" size={16} />
+                  <span>{text}</span>
+                </li>
+              ))}
             </ul>
           </div>
           <p class="d-note">
@@ -157,10 +186,37 @@ const closeHref = `/dashboard/pembayaran?tab=${tab}`;
           </p>
         </section>
       )}
+
+      {review && timeline.length > 0 && (
+        <section class="d-pn" aria-labelledby="judul-riwayat">
+          <header>
+            <h2 id="judul-riwayat">Riwayat {review.payment.code}</h2>
+          </header>
+          <ul class="p-tl">
+            {timeline.map((e) => (
+              <li>
+                <i aria-hidden="true" />
+                <div>
+                  <b>{eventLabel(e.action)}</b>
+                  <span class="d-help">
+                    {stamp(e.at, true)} WIB{e.actorName ? ` · ${e.actorName}` : ''}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
 
     {review && (
-      <PaymentDetail review={review} now={now} closeHref={closeHref} reasonError={reasonError} />
+      <PaymentDetail
+        review={review}
+        now={now}
+        closeHref={closeHref}
+        reasonError={reasonError}
+        auto={!isUuid(pickRaw)}
+      />
     )}
   </div>
 </Dashboard>
