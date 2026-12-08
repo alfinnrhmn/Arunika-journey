@@ -358,3 +358,19 @@ input[type='month'].r-in {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Layar sempit: tab status dan kotak cari boleh patah baris. */
+@media (max-width: 1023px) {
+  .r-filters .d-chips,
+  .r-filters .fl,
+  .r-head {
+    flex-wrap: wrap;
+  }
+}
+
+/* Ponsel: data rincian satu kolom agar tidak terjepit. */
+@media (max-width: 640px) {
+  .r-grid2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

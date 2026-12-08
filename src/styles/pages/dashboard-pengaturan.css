@@ -150,3 +150,13 @@
 .s-dirty b {
   font-weight: 600;
 }
+
+/* Ponsel: semua kartu dan baris isian satu kolom. */
+@media (max-width: 640px) {
+  .s-grid,
+  .s-row2,
+  .s-acc,
+  .s-tier {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

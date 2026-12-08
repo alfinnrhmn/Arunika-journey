@@ -45,6 +45,8 @@ services:
       # Cloudflare Turnstile di form publik; kosong = mati (lihat .env.release.example).
       TURNSTILE_SITE: ${TURNSTILE_SITE:-}
       TURNSTILE_SECRET: ${TURNSTILE_SECRET:-}
+      # Content-Security-Policy: report-only (bawaan, hanya melaporkan), enforce, atau off.
+      CSP_MODE: ${CSP_MODE:-report-only}
     volumes:
       # Bukti bayar dan foto Pustaka Media (driver local). Ikut backup.sh.
       - uploads:/app/uploads
