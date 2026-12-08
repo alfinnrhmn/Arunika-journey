@@ -13,6 +13,21 @@ test('pengawas CSP benar-benar menangkap pelanggaran', async ({ page, problems }
   problems.length = 0;
 });
 
+test('header keamanan dipasang aplikasi, tanpa menimpa yang lebih ketat', async ({ request }) => {
+  // Halaman, endpoint, redirect pagar dashboard, dan 404: semuanya lewat middleware.
+  for (const path of ['/', '/healthz', '/dashboard', '/tidak-ada']) {
+    const headers = (await request.get(path, { maxRedirects: 0 })).headers();
+    expect(headers['x-content-type-options'], path).toBe('nosniff');
+    expect(headers['x-frame-options'], path).toBe('SAMEORIGIN');
+    expect(headers['referrer-policy'], path).toBe('strict-origin-when-cross-origin');
+    expect(headers['permissions-policy'], path).toContain('camera=()');
+    // Server uji berjalan di HTTP, jadi HSTS memang tidak boleh ada.
+    expect(headers['strict-transport-security'], path).toBeUndefined();
+  }
+  const review = await request.get('/ulasan');
+  expect(review.headers()['referrer-policy']).toBe('no-referrer');
+});
+
 test('seluruh menu dashboard bebas pelanggaran', async ({ staff }) => {
   await staff.goto('/dashboard');
   const links = await staff

@@ -4,14 +4,15 @@
 	tls {$TLS_MODE}
 	encode zstd gzip
 
-	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "strict-origin-when-cross-origin"
-		X-Frame-Options "SAMEORIGIN"
-		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
-		-Server
-	}
+	# Aplikasi memasang header ini sendiri (src/server/security-headers.ts); di sini hanya cadangan untuk berkas statis
+	# dan halaman galat Caddy. `?` = isi bila belum ada, agar nilai yang lebih ketat dari aplikasi tidak tertimpa.
+	# Biarkan satu `header` per baris.
+	header ?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	header ?X-Content-Type-Options "nosniff"
+	header ?Referrer-Policy "strict-origin-when-cross-origin"
+	header ?X-Frame-Options "SAMEORIGIN"
+	header ?Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+	header -Server
 
 	# Dashboard dan halaman status tidak boleh diindeks mesin pencari.
 	@private path /dashboard* /cek-status* /booking*

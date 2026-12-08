@@ -109,7 +109,7 @@ Fitur yang belum selesai di dashboard tetap tampil "segera" atau disembunyikan; 
 - [ ] Keputusan gateway pembayaran (atau tetap transfer manual) dan penyedia email (saat ini `EMAIL_TRANSPORT=dummy`: antrean `outbox` ditandai terkirim tanpa mengirim; ganti ke `resend` + `EMAIL_API_KEY`/`EMAIL_FROM` saat penyedia dipilih).
 - [ ] Profil usaha `src/content/business.ts` diganti data asli (identitas, WhatsApp, rekening bawaan), rekening di Pengaturan (`manual_accounts`) diisi Owner, dan angka kebijakan batal ditinjau.
 - [ ] Backup database terjadwal dan **uji restore** (migrasi tidak pernah di-"down" di produksi; pemulihan memakai backup). Cek kebijakan retensi database gratis yang dipilih.
-- [ ] Turnstile di form publik; header keamanan (CSP, HSTS) dipasang; dashboard di belakang Access.
+- [ ] Turnstile di form publik; dashboard di belakang Access. Header keamanan (CSP, HSTS, nosniff, dan lainnya) sudah dipasang aplikasi (`src/server/csp.ts`, `src/server/security-headers.ts`), jadi cukup pastikan `PUBLIC_SITE_URL` berawalan `https://`. Berkas statis tidak melewati aplikasi: di Workers static assets tambahkan header-nya lewat `public/_headers`.
 - [ ] Pemantauan galat dan log; peringatan saat mendekati kuota gratis (100.000 permintaan per hari di Workers Free, galat 1027 bila lewat).
 - [ ] `npm audit` tanpa `--force`; dependensi baru berumur minimal 7 hari.
 - [ ] Uji tablet dan mobile secara visual, uji e2e, dan uji beban ringan pada alur booking (hold kuota atomik).

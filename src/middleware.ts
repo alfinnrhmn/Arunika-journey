@@ -4,6 +4,7 @@ import { isSameOriginRequest } from './server/auth/origin';
 import { getStaff } from './server/auth/session';
 import { TWO_FACTOR_SETUP_PATH, twoFactorGate } from './server/auth/two-factor-gate';
 import { applyCsp } from './server/csp';
+import { applySecurityHeaders } from './server/security-headers';
 
 /**
  * Pagar dashboard: semua `/dashboard/**` kecuali halaman masuk dan halaman status akses mewajibkan sesi staf
@@ -35,10 +36,10 @@ function markPrivate(response: Response): Response {
   return response;
 }
 
-/** Dashboard (pagar sesi) lalu CSP; halaman publik hanya CSP. */
+/** Dashboard (pagar sesi), lalu CSP dan header keamanan; halaman publik hanya dua yang terakhir. */
 export const onRequest = defineMiddleware(async (context, next) => {
   const response = await guarded(context, next);
-  return applyCsp(response, process.env);
+  return applySecurityHeaders(applyCsp(response, process.env), process.env);
 });
 
 async function guarded(context: APIContext, next: MiddlewareNext): Promise<Response> {
