@@ -34,10 +34,21 @@ const {
 const groups = navFor(staff.role);
 ---
 
-<aside class="d-sb">
+<!-- Di layar sempit menjadi menu yang dibuka tombol di topbar (popover bawaan, jalan tanpa JavaScript). -->
+<aside class="d-sb" id="menu-dashboard" popover>
   <div class="d-brand">
     <span class="w">Arunika</span>
     <span class="t">Dashboard</span>
+    <button
+      type="button"
+      class="d-bt d-close"
+      data-tone="ghost"
+      popovertarget="menu-dashboard"
+      popovertargetaction="hide"
+      aria-label="Tutup menu"
+    >
+      <Icon name="close" size={18} />
+    </button>
   </div>
   <nav class="d-nav" aria-label="Menu utama">
     {groups.map((g) => (
@@ -120,3 +131,11 @@ const groups = navFor(staff.role);
     </div>
   </div>
 </aside>
+
+<script>
+  // Menu yang masih terbuka saat layar melebar (mis. tablet diputar) harus kembali menjadi sidebar biasa.
+  const menu = document.getElementById('menu-dashboard');
+  window.matchMedia('(min-width: 1024px)').addEventListener('change', (e) => {
+    if (e.matches && menu?.matches(':popover-open')) menu.hidePopover();
+  });
+</script>

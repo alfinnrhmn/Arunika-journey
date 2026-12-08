@@ -96,8 +96,13 @@
 
 /* Sidebar: menempel setinggi layar supaya pengguna dan menu tetap terlihat saat halaman panjang. */
 .d-sb {
+  /* Elemen ini ber-atribut popover: inset, margin, border, dan color menimpa gaya bawaan peramban. */
   position: sticky;
+  inset: auto;
   top: 0;
+  margin: 0;
+  border: 0;
+  color: inherit;
   align-self: flex-start;
   width: 240px;
   flex: 0 0 240px;
@@ -1078,4 +1083,96 @@ a.d-ch:hover {
 }
 .d-btns .d-bt {
   align-self: flex-start;
+}
+
+/* ---- Layar sempit (tablet dan ponsel) ----
+   Desain dashboard hanya ada untuk desktop; di bawah 1024px sidebar menjadi menu buka-tutup, kolom ditumpuk,
+   dan tabel digeser mendatar di dalam panelnya. Tetap di akhir berkas agar menang atas aturan di atas. */
+.d-menu,
+.d-close {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .d-menu,
+  .d-close {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+  }
+  .d-close {
+    margin-left: auto;
+  }
+  .d-sb:not(:popover-open) {
+    display: none;
+  }
+  .d-sb:popover-open {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(280px, 85vw);
+    height: 100dvh;
+    box-shadow: 0 0 32px rgb(0 0 0 / 0.18);
+  }
+  .d-sb::backdrop {
+    background: rgb(0 0 0 / 0.4);
+  }
+  .d-ni {
+    flex: 0 0 auto;
+    height: 44px;
+  }
+  .d-tb {
+    gap: 12px;
+    padding: 0 16px;
+  }
+  .d-cr {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .d-content {
+    padding: 16px 16px 32px;
+  }
+  .d-ph,
+  .d-tools,
+  .d-chips {
+    flex-wrap: wrap;
+  }
+  .d-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .d-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .d-pn {
+    /* relative: teks .d-sr (absolute) di dalam tabel ikut terpotong di panel, tidak melebarkan halaman. */
+    position: relative;
+    overflow-x: auto;
+  }
+  .d-tbl {
+    min-width: 720px;
+  }
+}
+@media (max-width: 640px) {
+  /* Teks tombol topbar tetap dibacakan pembaca layar, hanya ikonnya yang tampak. */
+  .d-tb .tx {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .d-tb .rt {
+    gap: 4px;
+  }
+  .d-tb .d-av,
+  .d-cr > :not([aria-current='page']) {
+    display: none;
+  }
+  .d-scan {
+    flex-direction: column;
+  }
 }

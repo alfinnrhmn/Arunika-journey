@@ -47,10 +47,6 @@ export const test = base.extend<{ problems: string[]; staff: Page }>({
       locale: 'id-ID',
       timezoneId: 'Asia/Jakarta',
       storageState: statePath('owner.json'),
-      // Staf selalu desktop, juga di project ponsel: kerangka dashboard (sidebar) belum responsif.
-      viewport: { width: 1440, height: 900 },
-      isMobile: false,
-      hasTouch: false,
     });
     await watch(context, problems);
     await use(await context.newPage());
