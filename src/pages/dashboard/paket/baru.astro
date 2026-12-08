@@ -15,6 +15,7 @@ import {
   parseTripForm,
 } from '../../../features/trips/admin';
 import { BLANK_TRIP_FORM, readTripForm } from '../../../features/trips/form';
+import { getBookingSettings } from '../../../features/booking';
 import { mediaChoices } from '../../../features/media';
 import { guard } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
@@ -25,6 +26,7 @@ if ('response' in g) return g.response;
 const db = getDb();
 const destinations = await listDestinationChoices(db);
 const photos = await mediaChoices(db);
+const { dpPercent } = await getBookingSettings(db);
 let values = BLANK_TRIP_FORM;
 let issues: Record<string, string> = {};
 let notice: string | null = null;
@@ -63,15 +65,28 @@ if (Astro.request.method === 'POST') {
 ---
 
 <Dashboard title="Tambah paket" crumb={['Katalog', 'Paket Trip', 'Tambah']} active="paket">
-  <a class="r-back" href="/dashboard/paket">
-    <Icon name="arrow" size={14} /> Kembali ke Paket Trip
-  </a>
   <div class="d-ph">
     <div>
       <h1>Tambah paket</h1>
-      <p>
-        Buat paket Open Trip atau Private Trip. Jadwal dan kuota ditambahkan setelah paket disimpan.
-      </p>
+      <p>Buat paket Open Trip atau Private Trip. Paket tampil di website setelah diterbitkan.</p>
+    </div>
+    <div class="d-row">
+      <a class="d-bt" data-tone="ghost" href="/dashboard/paket">
+        Batalkan
+      </a>
+      <button class="d-bt" type="submit" form="paket-form" name="status" value="draf">
+        Simpan draf
+      </button>
+      <button
+        class="d-bt"
+        data-tone="primary"
+        type="submit"
+        form="paket-form"
+        name="status"
+        value="terbit"
+      >
+        <Icon name="arrow" size={16} /> Terbitkan
+      </button>
     </div>
   </div>
 
@@ -82,18 +97,86 @@ if (Astro.request.method === 'POST') {
     </div>
   )}
 
-  <TripForm
-    action="/dashboard/paket/baru"
-    mode="baru"
-    type={values.jenis === 'private' ? 'private' : 'open'}
-    values={values}
-    issues={issues}
-    destinations={destinations}
-    photos={photos}
-    submit="Simpan paket"
-  />
+  <div class="d-cols">
+    <TripForm
+      action="/dashboard/paket/baru"
+      mode="baru"
+      type={values.jenis === 'private' ? 'private' : 'open'}
+      values={values}
+      issues={issues}
+      destinations={destinations}
+      photos={photos}
+      dpPercent={dpPercent}
+      submit="Simpan paket"
+    />
+
+    <div class="d-stack">
+      <section class="d-pn" aria-labelledby="h-kartu">
+        <header>
+          <h2 id="h-kartu">Pratinjau kartu</h2>
+        </header>
+        <div class="t-card">
+          <span class="t-card-img" aria-hidden="true">
+            <Icon name="image" size={20} />
+          </span>
+          <div>
+            <span class="d-bg" data-card="jenis">
+              Open Trip
+            </span>
+            <b data-card="judul">{values.judul || 'Nama paket'}</b>
+            <span data-card="durasi" />
+            <span data-card="harga">Harga belum diisi</span>
+          </div>
+        </div>
+        <p class="d-note">Begini paket tampil di daftar trip.</p>
+      </section>
+
+      <section class="d-pn" aria-labelledby="h-cek">
+        <header>
+          <h2 id="h-cek">Sebelum terbit</h2>
+        </header>
+        <ul class="j-cek">
+          <li data-cek="jenis" data-ok>
+            Jenis paket dipilih
+          </li>
+          <li data-cek="nama">Nama paket terisi</li>
+          <li data-cek="isi">Destinasi dan ringkasan terisi</li>
+          <li data-cek="harga">Harga per orang terisi</li>
+          <li data-cek="itinerary">Itinerary minimal satu kegiatan</li>
+          <li data-cek="titik">Titik kumpul terisi</li>
+        </ul>
+        <p class="d-note">
+          Anda bisa menyimpan sebagai draf kapan saja. Jadwal, kuota, dan foto ditambahkan setelah
+          paket disimpan.
+        </p>
+      </section>
+
+      <section class="d-pn" aria-labelledby="h-publik">
+        <header>
+          <h2 id="h-publik">Pengaturan publikasi</h2>
+        </header>
+        <div class="j-states">
+          <div class="pk-state">
+            <span>
+              Tampilkan di website
+              <small>Aktif setelah diterbitkan</small>
+            </span>
+            <span class="d-bg">Belum</span>
+          </div>
+          <div class="pk-state">
+            <span>
+              Terima booking
+              <small>Terbuka setelah jadwal tersedia</small>
+            </span>
+            <span class="d-bg">Belum</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
 </Dashboard>
 
 <script>
   import '../../../scripts/dashboard';
+  import '../../../scripts/paket-pratinjau';
 </script>

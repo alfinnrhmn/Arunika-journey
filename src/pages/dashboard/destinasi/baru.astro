@@ -44,6 +44,9 @@ if (Astro.request.method === 'POST') {
     const v = form?.get(key);
     raw[key] = typeof v === 'string' ? v.slice(0, 1200) : '';
   }
+  // Tombol "Simpan draf" / "Terbitkan" di kepala halaman mengalahkan sakelar Status.
+  const chosen = form?.get('simpan');
+  if (chosen === 'terbit' || chosen === 'draf') raw.status = chosen;
   values = { ...blank, ...raw };
   const parsed = parseDestinationForm(raw);
   if (!parsed.ok) {
@@ -70,13 +73,28 @@ const photos = await mediaChoices(getDb());
 ---
 
 <Dashboard title="Tambah destinasi" crumb={['Katalog', 'Destinasi', 'Tambah']} active="destinasi">
-  <a class="r-back" href="/dashboard/destinasi">
-    <Icon name="arrow" size={14} /> Kembali ke Destinasi
-  </a>
   <div class="d-ph">
     <div>
       <h1>Tambah destinasi</h1>
       <p>Destinasi dipakai oleh paket trip dan Dokumentasi.</p>
+    </div>
+    <div class="d-row">
+      <a class="d-bt" data-tone="ghost" href="/dashboard/destinasi">
+        Batalkan
+      </a>
+      <button class="d-bt" type="submit" form="dest-form" name="simpan" value="draf">
+        Simpan draf
+      </button>
+      <button
+        class="d-bt"
+        data-tone="primary"
+        type="submit"
+        form="dest-form"
+        name="simpan"
+        value="terbit"
+      >
+        <Icon name="check" size={16} /> Terbitkan
+      </button>
     </div>
   </div>
 
@@ -91,9 +109,23 @@ const photos = await mediaChoices(getDb());
     action="/dashboard/destinasi/baru"
     values={values}
     issues={issues}
-    submit="Simpan destinasi"
     photos={photos}
-  />
+  >
+    <section class="d-pn" aria-labelledby="h-paket">
+      <header>
+        <h2 id="h-paket">Paket terkait</h2>
+      </header>
+      <div class="j-stack">
+        <p class="d-help">
+          Belum ada paket yang memakai destinasi ini. Pilih destinasinya saat membuat atau mengubah
+          paket trip.
+        </p>
+        <a class="d-bt" href="/dashboard/paket">
+          Lihat Paket Trip
+        </a>
+      </div>
+    </section>
+  </DestinationForm>
 </Dashboard>
 
 <script>

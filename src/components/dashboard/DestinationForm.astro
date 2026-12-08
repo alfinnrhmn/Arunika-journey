@@ -2,10 +2,12 @@
 // Form Destinasi (Tambah dan Ubah): nama, slug, wilayah, ringkasan, highlight (satu per baris), foto utama dari
 // Pustaka Media, dan status. Nilai berupa teks yang dikembalikan apa adanya saat galat; galat per kolom dari domain
 // (features/destinations/admin.ts) tampil di bawah kolomnya. Pratinjau foto diperbarui dengan JavaScript bila ada.
-// SEO dari frame belum ada.
+// Dua kolom seperti desain: kolom kanan berada di luar <form> dan terhubung lewat atribut `form`, sehingga panel
+// tambahan dari halaman (slot) boleh punya form sendiri. SEO dari frame belum ada (bertanda Segera).
 import { LIMITS } from '../../features/destinations/admin';
 import type { MediaChoice } from '../../features/media';
 import { mediaUrl } from '../../lib/photo';
+import Icon from './Icon.astro';
 
 interface Props {
   action: string;
@@ -20,8 +22,6 @@ interface Props {
     status: string;
   };
   issues?: Record<string, string>;
-  /** Teks tombol simpan. */
-  submit: string;
   /** Nilai field `aksi` untuk halaman yang menangani beberapa aksi (mode ubah: "simpan"); kosong di mode tambah. */
   aksi?: string;
   /** Peringatan slug bila destinasi sudah terbit (mengubah slug memutus tautan lama). */
@@ -29,7 +29,7 @@ interface Props {
   /** Pilihan foto dari Pustaka Media. */
   photos?: MediaChoice[];
 }
-const { action, values, issues = {}, submit, aksi, slugWarning = false, photos = [] } = Astro.props;
+const { action, values, issues = {}, aksi, slugWarning = false, photos = [] } = Astro.props;
 const e = (k: string) => issues[k];
 const chosen = photos.find((m) => m.id === values.foto);
 const preview = chosen ? mediaUrl(chosen.thumbKey ?? chosen.key) : null;
@@ -37,194 +37,221 @@ const photoLabel = (m: MediaChoice) =>
   m.alt || m.key.replace(/^.*\//, '').replace(/\.[a-z0-9]+$/, '');
 ---
 
-<form class="j-form" method="post" action={action} data-once>
-  {aksi && <input type="hidden" name="aksi" value={aksi} />}
-  <section class="d-pn" aria-labelledby="h-info">
-    <header>
-      <h2 id="h-info">Informasi</h2>
-    </header>
-    <div class="j-sec">
-      <div class="d-fd two">
-        <label for="nama">Nama destinasi</label>
-        <input
-          class="d-in"
-          id="nama"
-          name="nama"
-          type="text"
-          required
-          maxlength={LIMITS.name}
-          value={values.nama}
-          aria-invalid={e('nama') ? 'true' : undefined}
-        />
-        {e('nama') && <span class="j-err">{e('nama')}</span>}
-      </div>
-      <div class="d-fd">
-        <label for="slug">Slug</label>
-        <input
-          class="d-in"
-          id="slug"
-          name="slug"
-          type="text"
-          maxlength={LIMITS.slug}
-          placeholder="dibuat dari nama"
-          value={values.slug}
-          aria-invalid={e('slug') ? 'true' : undefined}
-        />
-        {e('slug') ? (
-          <span class="j-err">{e('slug')}</span>
-        ) : (
-          <span class="d-help">
-            Tautan: /destinasi/{values.slug || 'slug'}.
-            {slugWarning && ' Mengubahnya setelah terbit memutus tautan lama.'}
-          </span>
-        )}
-      </div>
-      <div class="d-fd wide">
-        <label for="wilayah">Wilayah</label>
-        <input
-          class="d-in"
-          id="wilayah"
-          name="wilayah"
-          type="text"
-          maxlength={LIMITS.region}
-          placeholder="Mis. Jawa Timur"
-          value={values.wilayah}
-          aria-invalid={e('wilayah') ? 'true' : undefined}
-        />
-        {e('wilayah') && <span class="j-err">{e('wilayah')}</span>}
-      </div>
-      <div class="d-fd wide">
-        <label for="ringkasan">Ringkasan</label>
-        <textarea
-          class="d-ta"
-          id="ringkasan"
-          name="ringkasan"
-          rows="4"
-          maxlength={LIMITS.summary}
-          aria-invalid={e('ringkasan') ? 'true' : undefined}
-        >{values.ringkasan}</textarea>
-        {e('ringkasan') ? (
-          <span class="j-err">{e('ringkasan')}</span>
-        ) : (
-          <span class="d-help">
-            Maksimal {LIMITS.summary} karakter. Tampil di kartu destinasi dan halaman Destinasi.
-          </span>
-        )}
-      </div>
-      <div class="d-fd wide">
-        <label for="highlight">Highlight</label>
-        <textarea
-          class="d-ta"
-          id="highlight"
-          name="highlight"
-          rows="5"
-          placeholder={'Satu highlight per baris, mis.\nKawah Putih\nKebun teh Lembang'}
-          aria-invalid={e('highlight') ? 'true' : undefined}
-        >{values.highlight}</textarea>
-        {e('highlight') ? (
-          <span class="j-err">{e('highlight')}</span>
-        ) : (
-          <span class="d-help">
-            Maksimal {LIMITS.highlights} highlight, tiap baris maksimal {LIMITS.highlight} karakter.
-            Urutan baris menentukan urutan tampil.
-          </span>
-        )}
-      </div>
-    </div>
-  </section>
-
-  <section class="d-pn" aria-labelledby="h-foto">
-    <header>
-      <h2 id="h-foto">Foto utama</h2>
-    </header>
-    <div class="j-sec">
-      <div class="d-fd wide">
-        <label for="foto">Foto dari Pustaka Media</label>
-        <div class="t-pick-row">
-          <span class="t-thumb" data-size="lg" aria-hidden="true">
-            <img src={preview ?? undefined} alt="" hidden={!preview} loading="lazy" />
-          </span>
-          <select
+<div class="d-cols">
+  <form class="j-form" id="dest-form" method="post" action={action} data-once>
+    {aksi && <input type="hidden" name="aksi" value={aksi} />}
+    <section class="d-pn" aria-labelledby="h-info">
+      <header>
+        <h2 id="h-info">Informasi</h2>
+      </header>
+      <div class="j-sec">
+        <div class="d-fd two">
+          <label for="nama">Nama destinasi</label>
+          <input
             class="d-in"
-            id="foto"
-            name="foto"
-            data-thumb-pick
-            aria-invalid={e('foto') ? 'true' : undefined}
-          >
-            <option value="">Tanpa foto</option>
-            {values.foto && !chosen && (
-              <option value={values.foto} selected>
-                Foto tersimpan
-              </option>
-            )}
-            {photos.map((m) => (
-              <option
-                value={m.id}
-                selected={m.id === values.foto}
-                data-src={mediaUrl(m.thumbKey ?? m.key)}
-              >
-                {photoLabel(m)}
-              </option>
-            ))}
-          </select>
+            id="nama"
+            name="nama"
+            type="text"
+            required
+            maxlength={LIMITS.name}
+            value={values.nama}
+            aria-invalid={e('nama') ? 'true' : undefined}
+          />
+          {e('nama') && <span class="j-err">{e('nama')}</span>}
         </div>
-        {e('foto') ? (
-          <span class="j-err">{e('foto')}</span>
-        ) : (
-          <span class="d-help">
-            Tampil sebagai panorama destinasi di halaman Dokumentasi, dan sebagai foto paket yang
-            belum punya galeri. Unggah foto baru lewat{' '}
-            <a class="ac" href="/dashboard/media">
-              Pustaka Media
-            </a>
-            .
+        <div class="d-fd">
+          <label for="slug">Slug</label>
+          <input
+            class="d-in"
+            id="slug"
+            name="slug"
+            type="text"
+            maxlength={LIMITS.slug}
+            placeholder="dibuat dari nama"
+            value={values.slug}
+            aria-invalid={e('slug') ? 'true' : undefined}
+          />
+          {e('slug') ? (
+            <span class="j-err">{e('slug')}</span>
+          ) : (
+            <span class="d-help">
+              Tautan: /destinasi/{values.slug || 'slug'}.
+              {slugWarning && ' Mengubahnya setelah terbit memutus tautan lama.'}
+            </span>
+          )}
+        </div>
+        <div class="d-fd wide">
+          <label for="wilayah">Wilayah</label>
+          <input
+            class="d-in"
+            id="wilayah"
+            name="wilayah"
+            type="text"
+            maxlength={LIMITS.region}
+            placeholder="Mis. Jawa Timur"
+            value={values.wilayah}
+            aria-invalid={e('wilayah') ? 'true' : undefined}
+          />
+          {e('wilayah') && <span class="j-err">{e('wilayah')}</span>}
+        </div>
+        <div class="d-fd wide">
+          <label for="ringkasan">Ringkasan</label>
+          <textarea
+            class="d-ta"
+            id="ringkasan"
+            name="ringkasan"
+            rows="4"
+            maxlength={LIMITS.summary}
+            aria-invalid={e('ringkasan') ? 'true' : undefined}
+          >{values.ringkasan}</textarea>
+          {e('ringkasan') ? (
+            <span class="j-err">{e('ringkasan')}</span>
+          ) : (
+            <span class="d-help">
+              Maksimal {LIMITS.summary} karakter. Tampil di kartu destinasi dan halaman Destinasi.
+            </span>
+          )}
+        </div>
+        <div class="d-fd wide">
+          <label for="highlight">Highlight</label>
+          <textarea
+            class="d-ta"
+            id="highlight"
+            name="highlight"
+            rows="5"
+            placeholder={'Satu highlight per baris, mis.\nKawah Putih\nKebun teh Lembang'}
+            aria-invalid={e('highlight') ? 'true' : undefined}
+          >{values.highlight}</textarea>
+          {e('highlight') ? (
+            <span class="j-err">{e('highlight')}</span>
+          ) : (
+            <span class="d-help">
+              Maksimal {LIMITS.highlights} highlight, tiap baris maksimal {LIMITS.highlight}{' '}
+              karakter. Urutan baris menentukan urutan tampil.
+            </span>
+          )}
+        </div>
+      </div>
+    </section>
+
+    <section class="d-pn" aria-labelledby="h-seo">
+      <header>
+        <h2 id="h-seo">
+          SEO <span class="d-soon">Segera</span>
+        </h2>
+      </header>
+      <div class="j-sec">
+        <div class="d-fd wide">
+          <label for="meta-judul">Judul meta</label>
+          <input class="d-in" id="meta-judul" disabled placeholder="Dibuat otomatis dari nama" />
+        </div>
+        <div class="d-fd wide">
+          <label for="meta-isi">Deskripsi meta</label>
+          <textarea class="d-ta" id="meta-isi" rows="3" disabled />
+        </div>
+      </div>
+    </section>
+  </form>
+
+  <div class="d-stack">
+    <section class="d-pn" aria-labelledby="h-status">
+      <header>
+        <h2 id="h-status">Status</h2>
+      </header>
+      <div class="j-sec ds-side">
+        <label class="pk-state wide">
+          <span>
+            Terbitkan di situs publik
+            <small>Saat ini berstatus {values.status === 'terbit' ? 'Terbit' : 'Draf'}</small>
           </span>
-        )}
+          <input
+            class="ds-switch"
+            type="checkbox"
+            role="switch"
+            name="status"
+            value="terbit"
+            form="dest-form"
+            checked={values.status === 'terbit'}
+          />
+        </label>
+        <p class="d-help wide">
+          Destinasi Draf tidak tampil di situs. Untuk menerbitkan, wilayah dan ringkasan wajib
+          terisi.
+        </p>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section class="d-pn" aria-labelledby="h-status">
-    <header>
-      <h2 id="h-status">Status</h2>
-    </header>
-    <div class="j-sec">
-      <div class="d-fd wide">
-        <span class="d-lb" id="status-lb">
-          Status setelah disimpan
-        </span>
-        <div class="j-choice" role="radiogroup" aria-labelledby="status-lb">
-          <label>
-            <input type="radio" name="status" value="terbit" checked={values.status === 'terbit'} />
-            <span>
-              <b>Terbit</b>
-              <small>
-                Tampil di situs dan bisa dipilih sebagai destinasi paket. Wilayah dan ringkasan
-                wajib terisi.
-              </small>
+    <section class="d-pn" aria-labelledby="h-foto">
+      <header>
+        <h2 id="h-foto">Foto utama</h2>
+      </header>
+      <div class="j-sec ds-side">
+        <div class="d-fd wide">
+          <a class="ds-drop" href="/dashboard/media">
+            <Icon name="image" size={20} />
+            <b>Unggah di Pustaka Media</b>
+            <span>JPG, PNG, atau WebP. Lalu pilih di bawah.</span>
+          </a>
+          <label for="foto">Foto utama dari Pustaka Media</label>
+          <div class="t-pick-row">
+            <span class="t-thumb" data-size="lg" aria-hidden="true">
+              <img src={preview ?? undefined} alt="" hidden={!preview} loading="lazy" />
             </span>
-          </label>
-          <label>
-            <input type="radio" name="status" value="draf" checked={values.status !== 'terbit'} />
-            <span>
-              <b>Draf</b>
-              <small>Hanya terlihat oleh tim, belum tampil di situs.</small>
+            <select
+              class="d-in"
+              id="foto"
+              name="foto"
+              form="dest-form"
+              data-thumb-pick
+              aria-invalid={e('foto') ? 'true' : undefined}
+            >
+              <option value="">Tanpa foto</option>
+              {values.foto && !chosen && (
+                <option value={values.foto} selected>
+                  Foto tersimpan
+                </option>
+              )}
+              {photos.map((m) => (
+                <option
+                  value={m.id}
+                  selected={m.id === values.foto}
+                  data-src={mediaUrl(m.thumbKey ?? m.key)}
+                >
+                  {photoLabel(m)}
+                </option>
+              ))}
+            </select>
+          </div>
+          {e('foto') ? (
+            <span class="j-err">{e('foto')}</span>
+          ) : (
+            <span class="d-help">
+              Tampil sebagai panorama destinasi di halaman Dokumentasi, dan sebagai foto paket yang
+              belum punya galeri. Unggah foto baru lewat{' '}
+              <a class="ac" href="/dashboard/media">
+                Pustaka Media
+              </a>
+              .
             </span>
-          </label>
+          )}
+        </div>
+        <div class="d-fd wide">
+          <label for="alt">Teks alternatif (alt text)</label>
+          <input
+            class="d-in"
+            id="alt"
+            readonly
+            value={chosen?.alt ?? ''}
+            placeholder="Diisi di Pustaka Media"
+          />
+          <span class="d-help">Menjelaskan isi foto untuk pembaca layar.</span>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <div class="j-acts">
-    <button class="d-bt" data-tone="primary" type="submit">
-      {submit}
-    </button>
-    <a class="d-bt" data-tone="ghost" href="/dashboard/destinasi">
-      Batal
-    </a>
+    <slot />
   </div>
-</form>
+</div>
 
 <script>
   // Pratinjau foto di samping pilihan foto utama.

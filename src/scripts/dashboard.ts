@@ -26,8 +26,9 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-once]')
     }
     // Ditunda satu tick agar pengiriman form tidak terganggu penonaktifan tombol.
     setTimeout(() => {
-      for (const b of form.querySelectorAll<HTMLButtonElement>('button[type=submit]')) {
-        b.disabled = true;
+      // `form.elements` juga memuat tombol di luar form yang menunjuknya lewat atribut `form`.
+      for (const b of form.elements) {
+        if (b instanceof HTMLButtonElement && b.type === 'submit') b.disabled = true;
       }
     }, 0);
   });

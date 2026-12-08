@@ -1275,3 +1275,79 @@ a.d-ch:hover {
     overflow-wrap: anywhere;
   }
 }
+
+/* Sakelar (form POST dengan satu tombol role=switch). */
+.d-sw {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+.d-sw button {
+  position: relative;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-dash-border-strong);
+  cursor: pointer;
+}
+.d-sw button[aria-checked='true'] {
+  background: var(--color-status-ok);
+}
+.d-sw button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.d-sw i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-dash-surface);
+}
+.d-sw button[aria-checked='true'] i {
+  left: 18px;
+}
+
+/* Dialog (atribut popover: bekerja tanpa JavaScript, Esc dan klik di luar menutup). */
+.d-modal {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 24px;
+  overflow-y: auto;
+  border: 1px solid var(--color-dash-border);
+  border-radius: 14px;
+  background: var(--color-dash-surface);
+  color: var(--color-dash-text);
+}
+.d-modal::backdrop {
+  background: rgb(20 18 16 / 0.45);
+}
+.d-modal h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+.d-modal form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+.d-modal .d-fd {
+  margin: 0;
+}
+.d-modal-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.d-ph .d-row {
+  flex-wrap: wrap;
+}

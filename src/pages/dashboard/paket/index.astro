@@ -1,18 +1,24 @@
 ---
 // Daftar Paket Trip (frame Doop "Dashboard 4"): tab Semua/Open Trip/Private Trip/Draf, pencarian judul atau destinasi,
-// harga, dan jumlah jadwal aktif. Semua lewat GET, jadi bekerja tanpa JavaScript. Data milik features/trips/admin.ts.
-// Panel ubah cepat di samping tabel dan tabel jadwal per paket di frame belum ada: ubah paket lewat halaman Ubah,
-// jadwal lewat Jadwal dan Kuota. Izin `paket.konten` dicek di server.
+// harga, dan jumlah jadwal aktif, panel ringkas paket terpilih, dan jadwalnya. Semua lewat GET, jadi bekerja tanpa
+// JavaScript. Data milik features/trips/admin.ts. Ubah cepat di panel (frame menggambarnya sebagai formulir) belum
+// ada: nilainya ditampilkan hanya-baca dan diubah lewat halaman Ubah. Izin `paket.konten` dicek di server.
 import '../../../styles/pages/dashboard-reservasi.css';
 import '../../../styles/pages/dashboard-jadwal.css';
+import '../../../styles/pages/dashboard-pembayaran.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Badge from '../../../components/dashboard/Badge.astro';
 import Icon from '../../../components/dashboard/Icon.astro';
-import { tripFlash } from '../../../components/dashboard/lib';
+import ScheduleToggle from '../../../components/dashboard/ScheduleToggle.astro';
+import { dateWithDay, scheduleFlash, tripFlash } from '../../../components/dashboard/lib';
+import { getBookingSettings } from '../../../features/booking';
+import { listSchedules, SCHEDULE_STATUS_LABEL } from '../../../features/schedules/admin';
+import { FEW_SEATS_THRESHOLD, seatLabel, seatsLeft } from '../../../features/schedules/seats';
 import { listTrips, parseTripTab, TRIP_TABS, TRIP_TAB_LABEL } from '../../../features/trips/admin';
 import { waitingCounts } from '../../../features/waitlist';
 import { formatDuration, formatRupiah } from '../../../lib/format';
 import { guard } from '../../../server/auth/guard';
+import { can } from '../../../server/auth/permissions';
 import { getDb } from '../../../server/db';
 
 const g = guard(Astro.locals, 'paket.konten');
@@ -21,7 +27,8 @@ if ('response' in g) return g.response;
 const params = Astro.url.searchParams;
 const tab = parseTripTab(params.get('tab'));
 const q = (params.get('q') ?? '').trim().slice(0, 80);
-const flash = tripFlash(params.get('hasil'), params.get('galat'));
+const flash =
+  scheduleFlash(params.get('jadwal'), null) ?? tripFlash(params.get('hasil'), params.get('galat'));
 const { items, counts, published } = await listTrips(getDb(), { tab, q });
 // Pendaftar "Beri tahu saya" yang belum diberi tahu (angka saja; email tidak ditampilkan).
 const waiting = await waitingCounts(getDb());
@@ -35,6 +42,20 @@ function listUrl(over: { tab?: string } = {}) {
   return `/dashboard/paket${s ? `?${s}` : ''}`;
 }
 const anyFilter = !!q || tab !== 'semua';
+
+// Paket teratas langsung dibuka seperti di desain; `pilih=0` menutup panel.
+const pickRaw = params.get('pilih') ?? '';
+const picked = pickRaw === '0' ? undefined : (items.find((t) => t.id === pickRaw) ?? items[0]);
+const canSchedule = can(g.staff.role, 'jadwal.kelola');
+const schedules =
+  picked && picked.type === 'open' && canSchedule
+    ? (await listSchedules(getDb(), { tripId: picked.id, waktu: 'mendatang' })).items
+    : [];
+const { dpPercent } = await getBookingSettings(getDb());
+const here = listUrl();
+const rowHref = (id: string) => `${here}${here.includes('?') ? '&' : '?'}pilih=${id}`;
+const tone = (left: number) => (left <= 0 ? 'bad' : left <= FEW_SEATS_THRESHOLD ? 'warn' : 'ok');
+const publicHref = picked?.status === 'published' ? `/trips/${picked.slug}` : null;
 ---
 
 <Dashboard title="Paket Trip" crumb={['Katalog', 'Paket Trip']} active="paket">
@@ -46,7 +67,7 @@ const anyFilter = !!q || tab !== 'semua';
       </p>
     </div>
     <a class="d-bt" data-tone="primary" href="/dashboard/paket/baru">
-      Tambah paket
+      <Icon name="plus" size={16} /> Tambah paket
     </a>
   </div>
 
@@ -94,104 +115,252 @@ const anyFilter = !!q || tab !== 'semua';
     </div>
   </form>
 
-  <section class="d-pn" aria-labelledby="judul-daftar">
-    <header>
-      <h2 id="judul-daftar">{tab === 'semua' ? 'Semua paket' : TRIP_TAB_LABEL[tab]}</h2>
-      <span class="d-help">Urut: jenis, lalu terakhir diubah</span>
-    </header>
-    {items.length === 0 ? (
-      <div class="d-empty">
-        <b>{anyFilter ? 'Tidak ada paket yang cocok' : 'Belum ada paket'}</b>
-        {anyFilter ? (
-          <>
-            Coba ubah kata kunci atau tab.{' '}
-            <a class="ac" href="/dashboard/paket">
-              Hapus filter
-            </a>
-          </>
-        ) : (
-          <>
-            Tambahkan paket lewat tombol{' '}
-            <a class="ac" href="/dashboard/paket/baru">
-              Tambah paket
-            </a>
-            .
-          </>
-        )}
-      </div>
-    ) : (
-      <table class="d-tbl">
-        <caption class="d-sr">Daftar paket trip</caption>
-        <thead>
-          <tr>
-            <th scope="col">Paket</th>
-            <th scope="col" class="num">
-              Harga
-            </th>
-            <th scope="col" class="num">
-              Jadwal aktif
-            </th>
-            <th scope="col">Status</th>
-            <th scope="col">
-              <span class="d-sr">Ubah</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((t) => (
+  <div class="d-cols p-cols" data-solo={picked ? undefined : ''}>
+    <section class="d-pn" aria-labelledby="judul-daftar">
+      <header>
+        <h2 id="judul-daftar">{tab === 'semua' ? 'Semua paket' : TRIP_TAB_LABEL[tab]}</h2>
+        <span class="d-help">Urut: jenis, lalu terakhir diubah</span>
+      </header>
+      {items.length === 0 ? (
+        <div class="d-empty">
+          <b>{anyFilter ? 'Tidak ada paket yang cocok' : 'Belum ada paket'}</b>
+          {anyFilter ? (
+            <>
+              Coba ubah kata kunci atau tab.{' '}
+              <a class="ac" href="/dashboard/paket">
+                Hapus filter
+              </a>
+            </>
+          ) : (
+            <>
+              Tambahkan paket lewat tombol{' '}
+              <a class="ac" href="/dashboard/paket/baru">
+                Tambah paket
+              </a>
+              .
+            </>
+          )}
+        </div>
+      ) : (
+        <table class="d-tbl r-tbl pk-tbl">
+          <caption class="d-sr">Daftar paket trip</caption>
+          <thead>
             <tr>
-              <th scope="row">
-                {t.title}
-                <span class="sub">
-                  {t.type === 'open' ? 'Open Trip' : 'Private Trip'} ·{' '}
-                  {formatDuration(t.durationDays, t.nights)}
-                  {t.destinationName ? ` · ${t.destinationName}` : ''}
-                </span>
+              <th scope="col">Paket</th>
+              <th scope="col" class="num">
+                Harga
               </th>
-              <td class="num">
-                {t.type === 'open' && t.basePrice != null ? (
-                  <>
-                    {formatRupiah(t.basePrice)}
-                    <span class="sub">per orang</span>
-                  </>
-                ) : (
-                  <>
-                    Via proposal
-                    <span class="sub">tanpa harga otomatis</span>
-                  </>
-                )}
-              </td>
-              <td class="num">
-                {t.type === 'open' ? (
-                  <>
-                    {t.activeSchedules}
-                    {(waiting.get(t.id) ?? 0) > 0 && (
-                      <span class="sub">{waiting.get(t.id)} menunggu jadwal</span>
-                    )}
-                  </>
-                ) : (
-                  <span class="d-help">Tanpa jadwal tetap</span>
-                )}
-              </td>
-              <td>
-                <Badge
-                  tone={t.status === 'published' ? 'ok' : 'neutral'}
-                  label={t.status === 'published' ? 'Terbit' : 'Draf'}
-                />
-              </td>
-              <td>
-                <a class="ac" href={`/dashboard/paket/${t.id}`}>
-                  Ubah
-                </a>
-              </td>
+              <th scope="col" class="num">
+                Jadwal aktif
+              </th>
+              <th scope="col">Status</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {items.map((t) => (
+              <tr class={t.id === picked?.id ? 'sel' : undefined}>
+                <th scope="row">
+                  <a
+                    class="rowlink"
+                    href={rowHref(t.id)}
+                    aria-current={t.id === picked?.id ? 'true' : undefined}
+                  >
+                    {t.title}
+                  </a>
+                  <span class="sub">
+                    {t.type === 'open' ? 'Open Trip' : 'Private Trip'} ·{' '}
+                    {formatDuration(t.durationDays, t.nights)}
+                    {t.destinationName ? ` · ${t.destinationName}` : ''}
+                  </span>
+                </th>
+                <td class="num">
+                  {t.type === 'open' && t.basePrice != null ? (
+                    <>
+                      {formatRupiah(t.basePrice)}
+                      <span class="sub">per orang</span>
+                    </>
+                  ) : (
+                    <>
+                      Via proposal
+                      <span class="sub">tanpa harga otomatis</span>
+                    </>
+                  )}
+                </td>
+                <td class="num">
+                  {t.type === 'open' ? (
+                    <>
+                      {t.activeSchedules}
+                      {(waiting.get(t.id) ?? 0) > 0 && (
+                        <span class="sub">{waiting.get(t.id)} menunggu jadwal</span>
+                      )}
+                    </>
+                  ) : (
+                    <span class="d-help">Tanpa jadwal tetap</span>
+                  )}
+                </td>
+                <td>
+                  <Badge
+                    tone={t.status === 'published' ? 'ok' : 'neutral'}
+                    label={t.status === 'published' ? 'Terbit' : 'Draf'}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p class="d-note">
+        Paket yang masih punya jadwal tidak bisa dihapus. Paket berstatus Draf tidak tampil di
+        situs. Jadwal dikelola di Jadwal dan Kuota.
+      </p>
+    </section>
+
+    {picked && (
+      <aside
+        class="d-pn d-detail"
+        aria-labelledby="judul-paket"
+        data-auto={pickRaw ? undefined : ''}
+      >
+        <header>
+          <h2 id="judul-paket">{picked.title}</h2>
+          {publicHref ? (
+            <a class="ac" href={publicHref} target="_blank" rel="noopener">
+              Pratinjau
+            </a>
+          ) : (
+            <span class="d-help">Draf</span>
+          )}
+        </header>
+        <div class="d-sec">
+          <div class="d-fd">
+            <label for="pk-nama">Nama paket</label>
+            <input class="d-in" id="pk-nama" readonly value={picked.title} />
+          </div>
+          <div class="pk-two">
+            <div class="d-fd">
+              <label for="pk-harga">Harga per orang</label>
+              <input
+                class="d-in"
+                id="pk-harga"
+                readonly
+                value={
+                  picked.type === 'open' && picked.basePrice != null
+                    ? formatRupiah(picked.basePrice)
+                    : 'Via proposal'
+                }
+              />
+            </div>
+            <div class="d-fd">
+              <label for="pk-dp">Uang muka (DP)</label>
+              <input class="d-in" id="pk-dp" readonly value={`${dpPercent}% dari total`} />
+            </div>
+          </div>
+          <p class="d-help">Harga sudah termasuk PPN</p>
+          <div class="d-fd">
+            <label for="pk-biaya">
+              Biaya tambahan <span class="d-soon">Segera</span>
+            </label>
+            <input class="d-in" id="pk-biaya" disabled placeholder="Belum ada biaya tambahan" />
+          </div>
+          <div class="pk-state">
+            <span>
+              Tampil di website
+              <small>Paket terlihat di daftar Open Trip</small>
+            </span>
+            <Badge
+              tone={picked.status === 'published' ? 'ok' : 'neutral'}
+              label={picked.status === 'published' ? 'Ya' : 'Tidak'}
+            />
+          </div>
+        </div>
+        <div class="d-btns">
+          <a class="d-bt" data-tone="primary" data-full href={`/dashboard/paket/${picked.id}`}>
+            Ubah paket
+          </a>
+        </div>
+        <p class="d-note">
+          Perubahan harga langsung tampil di kartu paket, halaman detail, dan langkah checkout.
+        </p>
+      </aside>
     )}
-    <p class="d-note">
-      Paket yang masih punya jadwal tidak bisa dihapus. Paket berstatus Draf tidak tampil di situs.
-      Jadwal dikelola di Jadwal dan Kuota.
-    </p>
-  </section>
+  </div>
+
+  {picked && picked.type === 'open' && canSchedule && (
+    <section class="d-pn" aria-labelledby="judul-jadwal">
+      <header>
+        <h2 id="judul-jadwal">Jadwal dan kuota: {picked.title}</h2>
+        <a class="ac" href="/dashboard/jadwal/baru">
+          Tambah jadwal
+        </a>
+      </header>
+      {schedules.length === 0 ? (
+        <div class="d-empty">Belum ada jadwal mendatang untuk paket ini.</div>
+      ) : (
+        <table class="d-tbl">
+          <caption class="d-sr">Jadwal mendatang paket terpilih</caption>
+          <thead>
+            <tr>
+              <th scope="col">Tanggal berangkat</th>
+              <th scope="col">Kuota</th>
+              <th scope="col">Terisi</th>
+              <th scope="col" class="num">
+                Harga per orang
+              </th>
+              <th scope="col">Status</th>
+              <th scope="col">Terima booking</th>
+            </tr>
+          </thead>
+          <tbody>
+            {schedules.map((r) => {
+              const left = seatsLeft(r.capacity, r.seatsTaken);
+              return (
+                <tr>
+                  <th scope="row">
+                    <a class="pick" href={`/dashboard/jadwal/${r.id}`}>
+                      {dateWithDay(r.departureDate)}
+                    </a>
+                  </th>
+                  <td>{r.capacity} kursi</td>
+                  <td>
+                    <div class="j-bar">
+                      <span class="j-track" data-tone={tone(left)} aria-hidden="true">
+                        <i
+                          style={`width:${Math.min(100, Math.round((r.seatsTaken / r.capacity) * 100))}%`}
+                        />
+                      </span>
+                      <span class="j-count">
+                        {r.seatsTaken}/{r.capacity}
+                      </span>
+                    </div>
+                  </td>
+                  <td class="num">{formatRupiah(r.price)}</td>
+                  <td>
+                    <Badge
+                      tone={r.status === 'open' || r.status === 'full' ? tone(left) : 'neutral'}
+                      label={
+                        r.status === 'open' ? seatLabel(left) : SCHEDULE_STATUS_LABEL[r.status]
+                      }
+                    />
+                  </td>
+                  <td>
+                    <ScheduleToggle
+                      id={r.id}
+                      status={r.status}
+                      label={`${picked.title}, ${dateWithDay(r.departureDate)}`}
+                      trip={picked.id}
+                    />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      <p class="d-note">Kuota selalu dicek sebelum pembayaran.</p>
+    </section>
+  )}
 </Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>

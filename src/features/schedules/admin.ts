@@ -696,6 +696,7 @@ export async function listSchedulableTrips(db: Executor) {
       nights: trips.nights,
       basePrice: trips.basePrice,
       defaultCapacity: trips.defaultCapacity,
+      meetingPoint: trips.meetingPoint,
     })
     .from(trips)
     .where(and(eq(trips.type, 'open'), isNull(trips.deletedAt)))

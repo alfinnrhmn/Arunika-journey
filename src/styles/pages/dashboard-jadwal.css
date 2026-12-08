@@ -205,9 +205,7 @@
 /* ---- Paket Trip: baris itinerary ---- */
 .t-row {
   margin: 0;
-  padding: 14px 0 0;
-  border: 0;
-  border-top: 1px solid var(--color-dash-border);
+  padding: 14px;
   display: grid;
   grid-template-columns: 90px 120px minmax(0, 1fr);
   gap: 10px 14px;
@@ -266,4 +264,390 @@
   .t-media {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Tabel jadwal: lebar kolom mengikuti desain agar nama paket tidak terlalu cepat membungkus. */
+.d-tbl.j-tbl {
+  table-layout: auto;
+}
+.j-tbl th,
+.j-tbl td {
+  white-space: nowrap;
+}
+.j-tbl td:nth-child(2) {
+  width: 100%;
+  white-space: normal;
+}
+/* Daftar | Kalender */
+.j-view {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border: 1px solid var(--color-dash-border-strong);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--color-dash-surface);
+  font-size: 13px;
+}
+.j-view > * {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  align-self: stretch;
+  padding: 0 12px;
+}
+.j-view > [aria-current] {
+  background: var(--color-dash-text);
+  color: var(--color-dash-surface);
+  font-weight: 600;
+}
+.j-view button {
+  border: 0;
+  background: none;
+  color: var(--color-dash-muted);
+}
+
+/* Paket Trip: panel ringkas. */
+.pk-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.pk-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-dash-border);
+  font-size: 14px;
+  font-weight: 500;
+}
+.pk-state small {
+  display: block;
+  color: var(--color-dash-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.pk-tbl tbody th a.rowlink {
+  color: var(--color-dash-text);
+  font-size: 14px;
+}
+.d-tbl.pk-tbl {
+  table-layout: auto;
+}
+.pk-tbl th,
+.pk-tbl td {
+  white-space: nowrap;
+}
+.pk-tbl tbody th {
+  width: 100%;
+}
+.d-tbl .j-month th {
+  background: var(--color-dash-bg);
+  font-weight: 600;
+}
+
+/* Tambah jadwal: pilihan tersegmen, hari, pratinjau, daftar periksa. */
+.j-seg {
+  display: inline-flex;
+  align-self: flex-start;
+  border: 1px solid var(--color-dash-border-strong);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.j-sec .j-seg label {
+  position: relative;
+  margin: 0;
+  font-weight: 400;
+  cursor: pointer;
+}
+.j-seg input {
+  position: absolute;
+  opacity: 0;
+}
+.j-seg span {
+  display: block;
+  padding: 7px 14px;
+  font-size: 13px;
+}
+.j-seg input:checked + span {
+  background: var(--color-dash-text);
+  color: var(--color-dash-surface);
+  font-weight: 600;
+}
+.j-seg input:focus-visible + span {
+  outline: 2px solid var(--color-dash-text);
+  outline-offset: -4px;
+}
+.j-days {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.j-days span {
+  min-width: 40px;
+  padding: 8px 0;
+  border: 1px solid var(--color-dash-border);
+  border-radius: 8px;
+  text-align: center;
+  font-size: 13px;
+}
+.j-days span[data-on] {
+  background: var(--color-dash-text);
+  border-color: var(--color-dash-text);
+  color: var(--color-dash-surface);
+  font-weight: 600;
+}
+.j-sec .j-choice label[data-off] {
+  cursor: default;
+  color: var(--color-dash-muted);
+}
+ul.j-prev,
+ul.j-cek {
+  margin: 0;
+  padding: 4px 20px 12px;
+  list-style: none;
+}
+.j-prev li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-dash-border);
+  font-size: 13px;
+}
+.j-prev li:last-child {
+  border-bottom: 0;
+}
+.j-prev b {
+  display: block;
+  font-weight: 600;
+}
+.j-prev small {
+  display: block;
+  color: var(--color-dash-muted);
+  font-size: 12px;
+}
+.j-cek li {
+  display: flex;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 13px;
+}
+.j-cek li::before {
+  content: '✕' / '';
+  width: 14px;
+  color: var(--color-status-full);
+}
+.j-cek li[data-ok]::before {
+  content: '✓' / '';
+  color: var(--color-status-ok);
+}
+
+.j-states {
+  padding: 0 20px 20px;
+}
+.j-states .pk-state {
+  padding: 12px 0;
+}
+.d-tbl.j-peserta {
+  table-layout: auto;
+}
+.j-peserta td.num,
+.j-peserta tbody th {
+  white-space: nowrap;
+}
+
+ul.j-tanpa {
+  margin: 0;
+  padding: 0 20px;
+  list-style: none;
+}
+.j-tanpa li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-dash-border);
+}
+.j-tanpa li:last-child {
+  border-bottom: 0;
+}
+.j-tanpa small {
+  display: block;
+  color: var(--color-dash-muted);
+  font-size: 12px;
+}
+
+/* Itinerary: satu lipatan per kegiatan. */
+.t-day {
+  border: 1px solid var(--color-dash-border);
+  border-radius: 10px;
+}
+.t-day summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--color-dash-bg);
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.t-day[open] summary {
+  border-radius: 10px 10px 0 0;
+}
+.t-day summary span {
+  color: var(--color-dash-muted);
+  font-size: 12px;
+}
+.t-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.t-cats button {
+  padding: 6px 12px;
+  border: 1px solid var(--color-dash-border);
+  border-radius: 8px;
+  background: var(--color-dash-surface);
+  color: var(--color-dash-muted);
+  font-size: 13px;
+}
+.t-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 20px;
+}
+.t-tiles span {
+  aspect-ratio: 6 / 5;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--color-dash-bg);
+  color: var(--color-dash-muted);
+  font-size: 12px;
+}
+.t-card {
+  margin: 16px 20px;
+  border: 1px solid var(--color-dash-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.t-card-img {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 140px;
+  background: var(--color-dash-bg);
+  color: var(--color-dash-muted);
+}
+.t-card div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  font-size: 12px;
+  color: var(--color-dash-muted);
+}
+.t-card b {
+  color: var(--color-dash-text);
+  font-size: 15px;
+}
+
+/* Destinasi. */
+.ds-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ds-thumb {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--color-dash-bg);
+  color: var(--color-dash-muted);
+}
+.ds-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ds-acts {
+  display: flex;
+  gap: 4px;
+}
+.ds-acts > * {
+  display: flex;
+  padding: 6px;
+  color: var(--color-dash-text);
+}
+.ds-acts > [data-off] {
+  opacity: 0.3;
+}
+.j-sec.ds-side {
+  grid-template-columns: minmax(0, 1fr);
+}
+.j-sec.ds-side .pk-state {
+  padding-top: 0;
+  border-top: 0;
+}
+.ds-switch {
+  appearance: none;
+  position: relative;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--color-dash-border-strong);
+  cursor: pointer;
+}
+.ds-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-dash-surface);
+}
+.ds-switch:checked {
+  background: var(--color-status-ok);
+}
+.ds-switch:checked::after {
+  left: 18px;
+}
+.ds-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 20px;
+  border: 1px dashed var(--color-dash-border-strong);
+  border-radius: 10px;
+  background: var(--color-dash-bg);
+  text-align: center;
+  font-size: 13px;
+}
+.ds-drop span {
+  color: var(--color-dash-muted);
+  font-size: 12px;
+}
+.d-tbl.ds-tbl {
+  table-layout: auto;
+}
+.ds-tbl tbody th {
+  white-space: nowrap;
 }
