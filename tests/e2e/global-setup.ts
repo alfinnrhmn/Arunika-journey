@@ -38,11 +38,19 @@ export default async function globalSetup() {
   await ensureDatabase(url);
 
   const pool = new pg.Pool({ connectionString: url, max: 1 });
-  const env = { ...process.env, DATABASE_URL: url, NODE_ENV: 'test' };
+  // CI tidak punya .env: skrip harus mendapat semua variabel wajib dari sini. Rahasia ini hanya dipakai untuk
+  // membuat akun (hash sandi tidak bergantung padanya), jadi boleh berbeda dari rahasia server uji.
+  const env = {
+    ...process.env,
+    DATABASE_URL: url,
+    NODE_ENV: 'test',
+    BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
+  };
+  // stderr ditangkap (bukan diwariskan) agar sebab gagal ikut di pesan galat dan anotasi CI.
   const tsx = (script: string, args: string[] = [], extra: Record<string, string> = {}) =>
     execFileSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', script, ...args], {
       env: { ...env, ...extra },
-      stdio: ['ignore', 'ignore', 'inherit'],
+      stdio: ['ignore', 'ignore', 'pipe'],
     });
 
   const scheduleId = randomUUID();
