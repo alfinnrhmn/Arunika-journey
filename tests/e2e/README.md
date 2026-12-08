@@ -1,7 +1,7 @@
 # Uji e2e (Playwright)
 
 Menguji alur utama terhadap **build produksi** dengan Content-Security-Policy ditegakkan: booking Open Trip sampai
-Confirmed, Request a Quote, masuk dashboard dengan 2FA, izin Owner, serta penelusuran halaman publik dan menu
+Confirmed, Request a Quote, masuk dashboard dengan 2FA, izin Owner, header keamanan, serta penelusuran halaman publik dan menu
 dashboard (gagal bila ada pelanggaran CSP, galat JavaScript, atau halaman publik tanpa satu `<main>`).
 
 ```bash
