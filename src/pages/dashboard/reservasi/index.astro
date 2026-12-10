@@ -7,19 +7,16 @@ import '../../../styles/pages/dashboard-reservasi.css';
 import '../../../styles/pages/dashboard-pembayaran.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Icon from '../../../components/dashboard/Icon.astro';
-import ReservationPanel from '../../../components/dashboard/ReservationPanel.astro';
 import ReservationTable from '../../../components/dashboard/ReservationTable.astro';
 import { countAwaitingVerification } from '../../../features/payments';
 import {
-  getReservation,
   listReservations,
   listTripsWithBookings,
   parseReservationTab,
   RESERVATION_TABS,
   RESERVATION_TAB_LABEL,
 } from '../../../features/reservations/queries';
-import { guard, isUuid } from '../../../server/auth/guard';
-import { can } from '../../../server/auth/permissions';
+import { guard } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
 
 const g = guard(Astro.locals, 'reservasi.kelola');
@@ -68,12 +65,6 @@ const here = listUrl({ hal: page });
 const subtitle = filtered
   ? `${counts.semua} reservasi cocok dengan filter`
   : `${counts.semua} reservasi · ${await countAwaitingVerification(db)} perlu verifikasi`;
-// Baris teratas langsung dibuka seperti di desain; `pilih=0` menutup panel.
-const pickRaw = params.get('pilih') ?? '';
-const pickId = isUuid(pickRaw) ? pickRaw : pickRaw === '' ? items[0]?.id : undefined;
-const detail = pickId ? await getReservation(db, pickId) : null;
-const closeHref = `${here}${here.includes('?') ? '&' : '?'}pilih=0`;
-const now = new Date();
 // Tab "Perlu perhatian" tidak ada di desain; ditampilkan hanya bila ada isinya.
 const tabs = RESERVATION_TABS.filter(
   (t) => t !== 'perlu_perhatian' || counts.perlu_perhatian > 0 || tab === t,
@@ -151,7 +142,7 @@ const title = `Reservasi${tab !== 'semua' ? ` (${RESERVATION_TAB_LABEL[tab]})` :
     </div>
   </form>
 
-  <div class="d-cols p-cols" data-solo={detail ? undefined : ''}>
+  <div class="d-cols p-cols" data-solo>
     <section class="d-pn" aria-labelledby="judul-daftar">
       <header>
         <h2 id="judul-daftar">
@@ -175,7 +166,7 @@ const title = `Reservasi${tab !== 'semua' ? ` (${RESERVATION_TAB_LABEL[tab]})` :
         </div>
       ) : (
         <>
-          <ReservationTable rows={items} back={here} selectedId={detail?.booking.id} />
+          <ReservationTable rows={items} back={here} />
           <div class="r-pager">
             <span>
               Menampilkan {from}-{to} dari {total}
@@ -209,16 +200,6 @@ const title = `Reservasi${tab !== 'semua' ? ` (${RESERVATION_TAB_LABEL[tab]})` :
         </>
       )}
     </section>
-    {detail && (
-      <ReservationPanel
-        detail={detail}
-        now={now}
-        closeHref={closeHref}
-        back={here}
-        canVerify={can(g.staff.role, 'pembayaran.verifikasi')}
-        auto={!isUuid(pickRaw)}
-      />
-    )}
   </div>
 </Dashboard>
 

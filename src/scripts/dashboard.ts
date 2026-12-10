@@ -34,6 +34,23 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-once]')
   });
 }
 
+// Bukti pembayaran: "Lihat" membuka gambar di jendela pop-up halaman ini. Tanpa JavaScript tautannya tetap membuka
+// berkas di tab baru. Gambar baru dimuat saat jendela dibuka; klik di luar kotak atau Esc menutupnya.
+for (const opener of document.querySelectorAll<HTMLElement>('[data-proof-open]')) {
+  const dialog = document.getElementById(opener.dataset.proofOpen ?? '');
+  if (!(dialog instanceof HTMLDialogElement)) continue;
+  opener.addEventListener('click', (event) => {
+    event.preventDefault();
+    const image = dialog.querySelector<HTMLImageElement>('img[data-src]');
+    if (image && !image.getAttribute('src')) image.src = image.dataset.src ?? '';
+    dialog.showModal();
+  });
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.querySelector('[data-dialog-close]')?.addEventListener('click', () => dialog.close());
+}
+
 // Filter daftar (pilihan bulan dan trip): terapkan begitu berubah. Tombol "Terapkan" tetap ada untuk tanpa JS.
 for (const form of document.querySelectorAll<HTMLFormElement>('form[data-autosubmit]')) {
   form.addEventListener('change', (event) => {

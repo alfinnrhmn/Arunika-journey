@@ -30,6 +30,26 @@ describe('safeBack (Request Private Trip)', () => {
     expect(safeBack(value, base)).toBe(base);
   });
 
+  it('jalur Pembayaran diterima hanya bila basisnya Pembayaran', () => {
+    const pay = '/dashboard/pembayaran';
+    expect(safeBack('/dashboard/pembayaran?tab=semua', pay)).toBe(
+      '/dashboard/pembayaran?tab=semua',
+    );
+    expect(safeBack('/dashboard/pembayaran', '/dashboard/reservasi')).toBe('/dashboard/reservasi');
+    expect(safeBack('//evil.example', pay)).toBe(pay);
+    const id = '01a25e74-1f2b-7111-aaad-919c9a7084a0';
+    expect(
+      safeBack(`/dashboard/pembayaran/${id}?balik=%2Fdashboard%2Fpembayaran%3Ftab%3Dsemua`, pay),
+    ).toBe(`/dashboard/pembayaran/${id}?balik=%2Fdashboard%2Fpembayaran%3Ftab%3Dsemua`);
+    expect(safeBack('/dashboard/pembayaran/xyz', pay)).toBe(pay);
+    expect(safeBack(`/dashboard/pembayaran/${id}`, '/dashboard/reservasi')).toBe(
+      '/dashboard/reservasi',
+    );
+    expect(safeBack('/dashboard/refund?tab=riwayat', '/dashboard/refund')).toBe(
+      '/dashboard/refund?tab=riwayat',
+    );
+  });
+
   it('tanpa nilai: bawaan daftar Request; bawaan Reservasi tetap utuh', () => {
     expect(safeBack(null, base)).toBe(base);
     expect(safeBack(undefined)).toBe('/dashboard/reservasi');

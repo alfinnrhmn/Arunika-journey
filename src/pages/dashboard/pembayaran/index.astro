@@ -60,6 +60,7 @@ const review = pickId ? await getPaymentReview(db, pickId) : null;
 const history = review ? await getReservation(db, review.payment.bookingId) : null;
 const timeline = (history?.events ?? []).slice().sort((a, b) => b.at.getTime() - a.at.getTime());
 
+const here = `${Astro.url.pathname}${Astro.url.search}`;
 const oldest = queue[0];
 const closeHref = `/dashboard/pembayaran?tab=${tab}&pilih=0`;
 const titles = {
@@ -137,7 +138,13 @@ const titles = {
               : 'Pembayaran yang cocok dengan tab ini akan tercatat di sini.'}
           </div>
         ) : (
-          <PaymentTable rows={rows} tab={tab} selectedId={review?.payment.id} now={now} />
+          <PaymentTable
+            rows={rows}
+            tab={tab}
+            selectedId={review?.payment.id}
+            now={now}
+            back={here}
+          />
         )}
         {tab === 'verifikasi' && rows.length > 0 && (
           <p class="d-note">Reservasi menjadi Confirmed setelah bukti diverifikasi.</p>
@@ -153,9 +160,9 @@ const titles = {
           <PaymentTable
             rows={processed}
             tab="riwayat"
-            linkTab="verifikasi"
             selectedId={review?.payment.id}
             now={now}
+            back={here}
           />
         </section>
       )}
@@ -214,6 +221,7 @@ const titles = {
         review={review}
         now={now}
         closeHref={closeHref}
+        back={here}
         reasonError={reasonError}
         auto={!isUuid(pickRaw)}
       />
