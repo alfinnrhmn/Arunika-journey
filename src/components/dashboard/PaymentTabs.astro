@@ -28,6 +28,7 @@ const settlement = [
   ['semua', 'Riwayat', stats.semua, '/dashboard/pembayaran?tab=semua'],
 ] as const;
 const verification = [
+  ['semua', 'Semua', stats.semua, '/dashboard/pembayaran?tab=semua'],
   ['verifikasi', 'Perlu verifikasi', awaiting, '/dashboard/pembayaran'],
   [
     'terverifikasi',
@@ -36,7 +37,6 @@ const verification = [
     '/dashboard/pembayaran?tab=terverifikasi',
   ],
   ['ditolak', 'Ditolak', stats.ditolak, '/dashboard/pembayaran?tab=ditolak'],
-  ['semua', 'Semua', stats.semua, '/dashboard/pembayaran?tab=semua'],
   ['refund', 'Pelunasan dan Refund', refundOpen, '/dashboard/refund'],
 ] as const;
 const tabs = active === 'pelunasan' ? settlement : verification;

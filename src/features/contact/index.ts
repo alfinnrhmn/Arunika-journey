@@ -161,7 +161,8 @@ export async function submitContactMessage(
 // ------------------------------------------------------------------------------------------------
 // Kotak masuk dashboard
 
-export const INBOX_TABS = ['baru', 'dibalas', 'semua'] as const;
+/** "Semua" selalu tab pertama di dashboard; tab bawaan (tanpa `?tab=`) tetap `baru`, lihat parseInboxTab. */
+export const INBOX_TABS = ['semua', 'baru', 'dibalas'] as const;
 export type InboxTab = (typeof INBOX_TABS)[number];
 export const INBOX_TAB_LABEL: Record<InboxTab, string> = {
   baru: 'Belum dibalas',
