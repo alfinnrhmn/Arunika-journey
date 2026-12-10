@@ -1,5 +1,5 @@
 /* Ringkasan (/dashboard), diport dari frame Doop "Dashboard 1". Dasar (kartu .d-st, panel .d-pn, tabel .d-tbl) ada di
-   dashboard.css; di sini hanya susunan dua kolom, daftar tindakan, grafik mingguan, corong, dan aktivitas. */
+   dashboard.css; di sini hanya susunan dua kolom, daftar tindakan, grafik mingguan, funnel, dan aktivitas. */
 .rk-head {
   display: flex;
   align-items: center;
@@ -59,8 +59,21 @@
   font-size: 13px;
   color: var(--color-dash-muted);
 }
+/* Lebar kolom tetap dan semua kolom rata kiri: jarak antarkolom sama di semua baris, tidak ikut panjang judul trip. */
 .rk-tbl {
-  table-layout: auto;
+  table-layout: fixed;
+}
+.d-tbl.rk-tbl thead th:nth-child(1) {
+  width: 34%;
+}
+.d-tbl.rk-tbl thead th:nth-child(2) {
+  width: 22%;
+}
+.d-tbl.rk-tbl thead th:nth-child(3) {
+  width: 26%;
+}
+.d-tbl.rk-tbl thead th:nth-child(4) {
+  width: 18%;
 }
 .d-tbl.rk-tbl th,
 .d-tbl.rk-tbl td {
@@ -77,17 +90,16 @@
   padding-top: 10px;
   padding-bottom: 10px;
 }
-.d-tbl.rk-tbl thead th.num {
-  text-align: right;
-}
 .rk-tbl td,
 .rk-tbl tbody th {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .rk-q {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 10px;
   font-size: 13px;
   color: var(--color-dash-muted);
@@ -95,7 +107,6 @@
 }
 .rk-q > span:last-child {
   min-width: 38px;
-  text-align: right;
 }
 .rk-pg {
   display: block;
@@ -218,7 +229,33 @@
   .rk-act .d-bt {
     margin-left: 50px;
   }
-  .rk-tbl {
-    min-width: 560px;
+  .d-tbl.rk-tbl {
+    min-width: 0;
+  }
+  /* Layar sempit: kolom Kuota (batang) disembunyikan karena kolom Status sudah memuat sisa kursi; sel boleh turun baris. */
+  .d-tbl.rk-tbl thead th:nth-child(1) {
+    width: 34%;
+  }
+  .d-tbl.rk-tbl thead th:nth-child(2) {
+    width: 28%;
+  }
+  .d-tbl.rk-tbl thead th:nth-child(4) {
+    width: 38%;
+  }
+  .rk-tbl th:nth-child(3),
+  .rk-tbl td:nth-child(3) {
+    display: none;
+  }
+  .d-tbl.rk-tbl th,
+  .d-tbl.rk-tbl td {
+    padding-right: 10px;
+    padding-left: 10px;
+    white-space: normal;
+  }
+  .d-tbl.rk-tbl th:first-child {
+    padding-left: 16px;
+  }
+  .d-tbl.rk-tbl td:last-child {
+    padding-right: 16px;
   }
 }

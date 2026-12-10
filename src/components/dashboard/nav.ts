@@ -40,7 +40,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       {
         key: 'ringkasan',
-        label: 'Ringkasan',
+        label: 'Dashboard',
         icon: 'home',
         href: '/dashboard',
         ability: 'ringkasan.lihat',

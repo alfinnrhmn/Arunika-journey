@@ -7,8 +7,8 @@ import Icon from './Icon.astro';
 import { ago, dateWithDay, initials } from './lib';
 
 /**
- * Papan permintaan Private Trip (frame Doop "Dashboard 3"): empat kolom status. Kartu adalah tautan yang membuka
- * pratinjau di bawah papan. Kemajuan draf dalam persen ada di desain tetapi tidak dicatat, jadi yang ditampilkan
+ * Papan permintaan Private Trip (frame Doop "Dashboard 3"): empat kolom status. Kartu adalah tautan ke halaman
+ * permintaan lengkap. Kemajuan draf dalam persen ada di desain tetapi tidak dicatat, jadi yang ditampilkan
  * hanya ada atau tidaknya draf.
  */
 interface Column {
@@ -20,12 +20,11 @@ interface Column {
 interface Props {
   columns: Column[];
   proposals: Awaited<ReturnType<typeof latestProposals>>;
-  selectedId?: string | null;
   href: (id: string) => string;
   moreHref: (tab: string) => string;
   now: Date;
 }
-const { columns, proposals, selectedId = null, href, moreHref, now } = Astro.props;
+const { columns, proposals, href, moreHref, now } = Astro.props;
 const party = (r: RequestRow) =>
   r.children > 0
     ? `${r.participants} orang (${r.participants - r.children} dewasa, ${r.children} anak)`
@@ -49,13 +48,9 @@ const DAY = 24 * 60 * 60 * 1000;
           const p = proposals.get(r.id);
           const sent = c.tab === 'terkirim' || c.tab === 'disetujui';
           return (
-            <li class="q-card" data-selected={r.id === selectedId ? '' : undefined}>
+            <li class="q-card">
               <span class="rq">{r.code}</span>
-              <a
-                class="nm"
-                href={href(r.id)}
-                aria-current={r.id === selectedId ? 'true' : undefined}
-              >
+              <a class="nm" href={href(r.id)}>
                 {r.contactName}
               </a>
               <span class="meta">
