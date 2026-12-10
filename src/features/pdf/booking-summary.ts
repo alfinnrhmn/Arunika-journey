@@ -68,6 +68,7 @@ export async function bookingSummaryPdf(input: BookingSummaryInput): Promise<Uin
     done
       ? 'Perjalanan sudah selesai. Terima kasih telah bepergian bersama kami.'
       : 'Reservasi sah. Sebutkan kode booking ini kepada pemandu saat berkumpul.',
+    'ok',
   );
 
   pdf.section('Detail perjalanan');

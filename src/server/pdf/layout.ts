@@ -19,6 +19,9 @@ export const COLORS = {
   line: rgb(0xd9 / 255, 0xd2 / 255, 0xc8 / 255),
   dawn: rgb(0x85 / 255, 0x49 / 255, 0x3e / 255),
   soft: rgb(0xec / 255, 0xd9 / 255, 0xd2 / 255),
+  /** Hijau untuk keadaan sukses (mis. reservasi Confirmed): latar kotak dan teks judul kecilnya. */
+  okSoft: rgb(0xdc / 255, 0xee / 255, 0xe1 / 255),
+  ok: rgb(0x2f / 255, 0x6b / 255, 0x3d / 255),
   bg: rgb(0xf7 / 255, 0xf7 / 255, 0xf5 / 255),
 };
 
@@ -320,8 +323,8 @@ export class PdfBuilder {
       drawRow(r.cells, r.strong ? this.fonts.bold : this.fonts.sans, COLORS.ink);
   }
 
-  /** Kotak sorotan (mis. status atau total) dengan judul kecil dan isi besar. */
-  callout(label: string, value: string, note?: string) {
+  /** Kotak sorotan (mis. status atau total) dengan judul kecil dan isi besar. `tone: 'ok'` mewarnainya hijau. */
+  callout(label: string, value: string, note?: string, tone: 'default' | 'ok' = 'default') {
     const noteLines = note ? this.wrap(note, this.fonts.sans, 9, this.contentWidth - 28) : [];
     const h = 50 + noteLines.length * 13;
     this.ensure(h + 8);
@@ -330,14 +333,14 @@ export class PdfBuilder {
       y: this.y - h,
       width: this.contentWidth,
       height: h,
-      color: COLORS.soft,
+      color: tone === 'ok' ? COLORS.okSoft : COLORS.soft,
     });
     this.page.drawText(pdfText(label).toUpperCase(), {
       x: MARGIN_X + 14,
       y: this.y - 18,
       size: 8,
       font: this.fonts.bold,
-      color: COLORS.dawn,
+      color: tone === 'ok' ? COLORS.ok : COLORS.dawn,
     });
     this.page.drawText(pdfText(value), {
       x: MARGIN_X + 14,
