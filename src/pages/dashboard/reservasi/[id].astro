@@ -9,6 +9,7 @@ import '../../../styles/pages/dashboard-reservasi.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Badge from '../../../components/dashboard/Badge.astro';
 import Icon from '../../../components/dashboard/Icon.astro';
+import ProofDialog from '../../../components/dashboard/ProofDialog.astro';
 import {
   ago,
   bookingTone,
@@ -51,7 +52,16 @@ if ('response' in g) return g.response;
 const db = getDb();
 const detail = await getReservation(db, Astro.params.id ?? '');
 const flash = cancelFlash(Astro.url.searchParams.get('hasil'), Astro.url.searchParams.get('galat'));
-const back = safeBack(Astro.url.searchParams.get('balik'));
+// Halaman ini dibuka dari daftar Reservasi atau dari tabel Pembayaran; tombol Kembali mengikuti asalnya.
+const backRaw = Astro.url.searchParams.get('balik');
+// Asal kembali: daftar Pembayaran, halaman Pelunasan dan Refund, atau (bawaan) daftar Reservasi.
+const origin = backRaw?.startsWith('/dashboard/pembayaran')
+  ? ({ base: '/dashboard/pembayaran', label: 'Pembayaran' } as const)
+  : backRaw?.startsWith('/dashboard/refund')
+    ? ({ base: '/dashboard/refund', label: 'Pelunasan dan Refund' } as const)
+    : ({ base: '/dashboard/reservasi', label: 'Reservasi' } as const);
+const back = safeBack(backRaw, origin.base);
+const backLabel = origin.label;
 const now = new Date();
 if (!detail) Astro.response.status = 404;
 
@@ -128,7 +138,7 @@ if (detail && b) {
   active="reservasi"
 >
   <a class="r-back" href={back}>
-    <Icon name="arrow" size={14} /> Kembali ke Reservasi
+    <Icon name="arrow" size={14} /> Kembali ke {backLabel}
   </a>
 
   {!detail || !b ? (
@@ -417,6 +427,24 @@ if (detail && b) {
                             {p.hasProof
                               ? `Bukti ${p.proofSize ? formatBytes(p.proofSize) : 'terunggah'}`
                               : 'Belum ada bukti'}
+                            {p.hasProof && (
+                              <>
+                                {' · '}
+                                <a
+                                  class="ac"
+                                  href={`/dashboard/pembayaran/${p.id}/bukti`}
+                                  target="_blank"
+                                  rel="noopener"
+                                  data-proof-open={
+                                    p.proofMime?.startsWith('image/')
+                                      ? `dlg-bukti-${p.id}`
+                                      : undefined
+                                  }
+                                >
+                                  Lihat
+                                </a>
+                              </>
+                            )}
                           </span>
                         </td>
                         <td class={p.verifiedAt ? undefined : 'r-muted'}>
@@ -432,6 +460,17 @@ if (detail && b) {
                 </tbody>
               </table>
             )}
+            {detail.payments
+              .filter((p) => p.hasProof && p.proofMime?.startsWith('image/'))
+              .map((p) => (
+                <ProofDialog
+                  id={`dlg-bukti-${p.id}`}
+                  title={`Bukti ${KIND_LABEL[p.kind]} ${detail.booking.code}`}
+                  url={`/dashboard/pembayaran/${p.id}/bukti`}
+                  alt={`Bukti ${KIND_LABEL[p.kind]} ${detail.booking.code} dari ${detail.booking.contactName}`}
+                  meta={`${formatRupiah(p.amount)}${p.proofSize ? ` · ${formatBytes(p.proofSize)}` : ''}`}
+                />
+              ))}
           </section>
 
           <section class="d-pn" aria-labelledby="h-catatan">

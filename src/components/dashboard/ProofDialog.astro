@@ -1,0 +1,32 @@
+---
+import Icon from './Icon.astro';
+// Jendela pop-up bukti pembayaran (gambar). Dibuka oleh tautan `data-proof-open="<id>"` (src/scripts/dashboard.ts);
+// gambar baru dimuat saat dibuka. Tanpa JavaScript tautan "Lihat" tetap membuka berkas di tab baru.
+interface Props {
+  id: string;
+  title: string;
+  url: string;
+  alt: string;
+  /** Keterangan di kaki jendela, mis. nominal dan ukuran berkas. */
+  meta: string;
+}
+const { id, title, url, alt, meta } = Astro.props;
+---
+
+<dialog class="d-modal" id={id} aria-labelledby={`${id}-judul`}>
+  <header>
+    <h2 id={`${id}-judul`}>{title}</h2>
+    <button class="d-modal-x" type="button" data-dialog-close aria-label="Tutup">
+      <Icon name="close" size={18} />
+    </button>
+  </header>
+  <div class="d-modal-body">
+    <img data-src={url} alt={alt} decoding="async" />
+  </div>
+  <footer>
+    <span>{meta}</span>
+    <a class="ac" href={url} target="_blank" rel="noopener">
+      Buka di tab baru
+    </a>
+  </footer>
+</dialog>

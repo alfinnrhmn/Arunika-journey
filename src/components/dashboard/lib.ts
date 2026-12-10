@@ -353,11 +353,15 @@ export function safeBack(
     | '/dashboard/reservasi'
     | '/dashboard/request'
     | '/dashboard/jadwal'
+    | '/dashboard/pembayaran'
+    | '/dashboard/refund'
     | '/dashboard/kotak-masuk' = '/dashboard/reservasi',
 ): string {
   if (!value) return base;
   if (value.includes('..') || value.includes('//') || value.includes('\\')) return base;
-  const re = new RegExp(`^${base.replace(/\//g, '\\/')}(\\?[A-Za-z0-9\\-._~%&=+/]*)?$`);
+  // Daftar Pembayaran juga boleh menjadi asal dari halaman detail satu pembayaran (`/dashboard/pembayaran/<uuid>`).
+  const sub = base === '/dashboard/pembayaran' ? '(\\/[0-9a-f-]{36})?' : '';
+  const re = new RegExp(`^${base.replace(/\//g, '\\/')}${sub}(\\?[A-Za-z0-9\\-._~%&=+/]*)?$`);
   return re.test(value) ? value : base;
 }
 

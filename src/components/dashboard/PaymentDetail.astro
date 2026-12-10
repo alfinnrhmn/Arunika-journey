@@ -3,6 +3,7 @@ import type { PaymentReview } from '../../features/payments';
 import { formatRupiah } from '../../lib/format';
 import Badge from './Badge.astro';
 import Icon from './Icon.astro';
+import ProofDialog from './ProofDialog.astro';
 import { ago, dateWithDay, formatBytes, KIND_LABEL, paymentBadge, stamp } from './lib';
 
 /**
@@ -16,12 +17,24 @@ interface Props {
   review: PaymentReview;
   now: Date;
   closeHref: string;
+  /** Halaman daftar asal (path + query), supaya "kembali" dari rincian reservasi tidak kehilangan tab. */
+  back?: string;
+  /** Kode di judul panel menjadi tautan ke halaman detail pembayaran (mati di halaman detail itu sendiri). */
+  linkCode?: boolean;
   /** Alasan penolakan sebelumnya ditolak server (kosong/terlalu pendek): tandai kolom. */
   reasonError?: boolean;
   /** Panel terbuka otomatis (bukan karena dipilih): disembunyikan di layar sempit. */
   auto?: boolean;
 }
-const { review, now, closeHref, reasonError = false, auto = false } = Astro.props;
+const {
+  review,
+  now,
+  closeHref,
+  back = '/dashboard/pembayaran',
+  linkCode = true,
+  reasonError = false,
+  auto = false,
+} = Astro.props;
 const { payment, booking, proof, decidedBy } = review;
 const badge = paymentBadge(payment.status);
 const awaiting = payment.status === 'needs_verification';
@@ -67,7 +80,13 @@ const presets = [
   <section class="d-pn" aria-label={`Detail pembayaran ${payment.code}`}>
     <header>
       <h2>
-        <a href={`/dashboard/reservasi/${payment.bookingId}`}>{payment.code}</a>
+        {linkCode ? (
+          <a href={`/dashboard/pembayaran/${payment.id}?balik=${encodeURIComponent(back)}`}>
+            {payment.code}
+          </a>
+        ) : (
+          payment.code
+        )}
       </h2>
       <a class="ac" href={closeHref}>
         Tutup
@@ -135,10 +154,25 @@ const presets = [
             <b>{proofLabel}</b>
             Diunggah {stamp(payment.submittedAt, true)} WIB
           </div>
-          <a class="d-bt" href={proofUrl} target="_blank" rel="noopener">
-            <Icon name="eye" size={16} /> Buka
+          <a
+            class="d-bt"
+            href={proofUrl}
+            target="_blank"
+            rel="noopener"
+            data-proof-open={isImage ? 'dlg-bukti' : undefined}
+          >
+            <Icon name="eye" size={16} /> {isImage ? 'Lihat' : 'Buka'}
           </a>
         </div>
+      )}
+      {proof && isImage && (
+        <ProofDialog
+          id="dlg-bukti"
+          title={`Bukti transfer ${payment.code}`}
+          url={proofUrl}
+          alt={`Bukti transfer ${payment.code} dari ${payment.contactName}`}
+          meta={proofLabel}
+        />
       )}
     </div>
 

@@ -6,35 +6,29 @@ import { ago, dateWithDay, KIND_LABEL, paymentBadge, stamp } from './lib';
 
 /**
  * Tabel antrean verifikasi (tab verifikasi) atau riwayat keputusan (tab riwayat). Hanya menyajikan data dari
- * domain pembayaran; memilih baris = tautan GET `?pilih=<id>` (tanpa JavaScript). Kode booking menjadi tautan
- * pemilih, nilai lain di-escape oleh Astro.
+ * domain pembayaran. Baris mana pun membuka halaman detail pembayarannya (`back` = halaman ini, untuk tombol
+ * Kembali); tautan kode meluas menutupi seluruh baris. Nilai lain di-escape oleh Astro.
  */
 interface Props {
   rows: PaymentQueueItem[];
   tab: QueueTab;
-  /** Tab yang dibawa tautan baris bila berbeda dari isi tabel (tabel "Diproses hari ini"). */
-  linkTab?: QueueTab;
   selectedId?: string | null;
   now: Date;
+  /** Alamat halaman ini beserta query-nya. */
+  back?: string;
 }
-const { rows, tab, linkTab = tab, selectedId = null, now } = Astro.props;
+const { rows, tab, selectedId = null, now, back = '/dashboard/pembayaran' } = Astro.props;
 const timeHead = tab === 'verifikasi' ? 'Diunggah' : 'Diputuskan';
-const href = (id: string) => `/dashboard/pembayaran?tab=${linkTab}&pilih=${id}`;
+const href = (r: { id: string }) =>
+  `/dashboard/pembayaran/${r.id}?balik=${encodeURIComponent(back)}`;
 ---
 
-<table class="d-tbl">
+<table class="d-tbl t-pay">
   <caption class="d-sr">
     {tab === 'verifikasi'
       ? 'Bukti transfer menunggu verifikasi, terlama di atas'
       : 'Pembayaran yang sudah diputuskan, terbaru di atas'}
   </caption>
-  <colgroup>
-    <col style="width:156px" />
-    <col />
-    <col style="width:132px" />
-    <col style="width:104px" />
-    <col style="width:136px" />
-  </colgroup>
   <thead>
     <tr>
       <th scope="col">Reservasi</th>
@@ -53,11 +47,7 @@ const href = (id: string) => `/dashboard/pembayaran?tab=${linkTab}&pilih=${id}`;
       return (
         <tr class={r.id === selectedId ? 'sel' : undefined}>
           <th scope="row">
-            <a
-              class="pick"
-              href={href(r.id)}
-              aria-current={r.id === selectedId ? 'true' : undefined}
-            >
+            <a class="pick" href={href(r)} aria-current={r.id === selectedId ? 'true' : undefined}>
               {r.code}
             </a>
             <span class="who">{r.contactName}</span>
