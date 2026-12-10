@@ -109,11 +109,6 @@
   position: relative;
   overflow-x: auto;
 }
-.p-lunas th,
-.p-lunas td {
-  padding-left: 12px;
-  padding-right: 12px;
-}
 .p-lunas b {
   font-weight: 500;
 }
@@ -153,6 +148,9 @@
 .p-lunas td {
   white-space: nowrap;
 }
+.p-lunas td:nth-child(2) {
+  white-space: normal;
+}
 .p-lunas tbody th .pick {
   color: var(--color-dash-muted);
   font-size: 12px;
@@ -179,8 +177,58 @@
   margin-left: 4px;
   font-style: normal;
 }
-.d-tbl.p-lunas {
-  table-layout: auto;
+.d-tbl.p-lunas th:nth-child(1) {
+  width: 12%;
+}
+.d-tbl.p-lunas th:nth-child(2) {
+  width: 17%;
+}
+.d-tbl.p-lunas th:nth-child(3) {
+  width: 10%;
+}
+.d-tbl.p-lunas th:nth-child(4) {
+  width: 11%;
+}
+.d-tbl.p-lunas th:nth-child(5) {
+  width: 10%;
+}
+.d-tbl.p-lunas th:nth-child(6) {
+  width: 12%;
+}
+.d-tbl.p-lunas th:nth-child(7) {
+  width: 15%;
+}
+.d-tbl.p-lunas th:nth-child(8) {
+  width: 13%;
+}
+/* Tabel refund (reservasi, alasan, nominal, status/keputusan). */
+.d-tbl.t-rf th:nth-child(1) {
+  width: 28%;
+}
+.d-tbl.t-rf th:nth-child(2) {
+  width: 30%;
+}
+.d-tbl.t-rf th:nth-child(3) {
+  width: 22%;
+}
+.d-tbl.t-rf th:nth-child(4) {
+  width: 20%;
+}
+/* Daftar pembayaran: reservasi, trip dan jadwal, nominal, waktu, status. */
+.d-tbl.t-pay th:nth-child(1) {
+  width: 22%;
+}
+.d-tbl.t-pay th:nth-child(2) {
+  width: 26%;
+}
+.d-tbl.t-pay th:nth-child(3) {
+  width: 18%;
+}
+.d-tbl.t-pay th:nth-child(4) {
+  width: 14%;
+}
+.d-tbl.t-pay th:nth-child(5) {
+  width: 20%;
 }
 .r-top {
   display: flex;
@@ -193,4 +241,22 @@
   .p-cols > .d-detail[data-auto] {
     display: none;
   }
+}
+
+/* Seluruh baris tabel pembayaran dapat diklik: tautan kode meluas menutupi baris (tetap tautan nyata yang bisa
+   difokus keyboard). Panel samping hanya memakai tautan di judulnya. */
+.t-pay tbody tr {
+  position: relative;
+}
+.t-pay a.pick::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.t-pay a.pick:focus-visible {
+  outline: none;
+}
+.t-pay tbody tr:focus-within {
+  outline: 2px solid var(--color-dash-text);
+  outline-offset: -2px;
 }

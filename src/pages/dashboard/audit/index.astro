@@ -183,7 +183,6 @@ const selWhen = selected ? when(selected.at) : null;
                 <th scope="col">Aksi</th>
                 <th scope="col">Entitas</th>
                 <th scope="col">Ringkasan perubahan</th>
-                <th scope="col">IP</th>
               </tr>
             </thead>
             <tbody>
@@ -225,7 +224,6 @@ const selWhen = selected ? when(selected.at) : null;
                       </span>
                     </td>
                     <td class="a-ar">{r.summary}</td>
-                    <td class="a-mono">{r.ip ?? '-'}</td>
                   </tr>
                 );
               })}

@@ -51,10 +51,36 @@
 select.r-in {
   width: 130px;
   max-width: 130px;
-  padding-right: 8px;
+  padding-right: 30px;
+  background-position: right 8px center;
 }
 
 /* ---- Daftar: tabel dengan baris tautan penuh ---- */
+/* Daftar reservasi (reservasi, trip dan jadwal, total, status) dan daftar permintaan (permintaan, perjalanan, PIC, status). */
+.d-tbl.t-res th:nth-child(1) {
+  width: 22%;
+}
+.d-tbl.t-res th:nth-child(2) {
+  width: 36%;
+}
+.d-tbl.t-res th:nth-child(3) {
+  width: 20%;
+}
+.d-tbl.t-res th:nth-child(4) {
+  width: 22%;
+}
+.d-tbl.t-req th:nth-child(1) {
+  width: 24%;
+}
+.d-tbl.t-req th:nth-child(2) {
+  width: 36%;
+}
+.d-tbl.t-req th:nth-child(3) {
+  width: 18%;
+}
+.d-tbl.t-req th:nth-child(4) {
+  width: 22%;
+}
 .r-tbl tbody tr {
   position: relative;
 }

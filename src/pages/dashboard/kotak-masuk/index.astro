@@ -71,7 +71,7 @@ const wa = picked?.phone ? whatsappLink(picked.phone) : null;
   <div class="d-ph">
     <div>
       <h1>Pesan dan Daftar Tunggu</h1>
-      <p>Pesan dari formulir Kontak, pendaftar daftar tunggu jadwal, dan pelanggan newsletter.</p>
+      <p>Riwayat pesan Kontak, pendaftar daftar tunggu jadwal, dan pelanggan newsletter.</p>
     </div>
     <div class="d-row">
       {view === 'tunggu' && tripId ? (
@@ -145,7 +145,7 @@ const wa = picked?.phone ? whatsappLink(picked.phone) : null;
             Pendaftar muncul saat pelanggan menekan "Beri tahu saya" pada paket tanpa jadwal.
           </div>
         ) : (
-          <table class="d-tbl">
+          <table class="d-tbl t-wait">
             <caption class="d-sr">Pendaftar daftar tunggu</caption>
             <thead>
               <tr>
@@ -214,7 +214,7 @@ const wa = picked?.phone ? whatsappLink(picked.phone) : null;
                 id="cari"
                 name="q"
                 type="search"
-                placeholder="Cari nama, email, kode, atau isi"
+                placeholder="Cari pesan"
                 maxlength="80"
                 value={q}
               />
@@ -243,7 +243,7 @@ const wa = picked?.phone ? whatsappLink(picked.phone) : null;
                     </a>
                   </>
                 ) : (
-                  'Pesan dari formulir di halaman Kontak akan muncul di sini.'
+                  'Belum ada pesan. Formulir pesan sudah dinonaktifkan; pelanggan kini menulis lewat WhatsApp.'
                 )}
               </div>
             ) : (
@@ -327,8 +327,9 @@ const wa = picked?.phone ? whatsappLink(picked.phone) : null;
             </div>
           )}
           <p class="d-note">
-            Pesan masuk dari formulir halaman Kontak. Balasan dikirim manual lewat WhatsApp atau
-            email; setelah dibalas, tandai pesannya.
+            Formulir pesan di halaman Kontak sudah dinonaktifkan: pelanggan kini diarahkan ke
+            WhatsApp dengan pesan yang sudah disiapkan. Pesan di sini adalah riwayat lama; setelah
+            dibalas lewat WhatsApp atau email, tandai pesannya.
           </p>
         </section>
 
@@ -404,7 +405,7 @@ const wa = picked?.phone ? whatsappLink(picked.phone) : null;
         )}
       </div>
 
-      <div class="d-cols">
+      <div class="d-cols" data-eq>
         <section class="d-pn" aria-labelledby="judul-ringkas-tunggu">
           <header>
             <h2 id="judul-ringkas-tunggu">Daftar Tunggu</h2>

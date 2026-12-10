@@ -102,7 +102,7 @@
   font-weight: 400;
   display: flex;
   gap: 10px;
-  align-items: flex-start;
+  align-items: center;
   flex: 1 1 200px;
   padding: 12px 14px;
   border: 1px solid var(--color-dash-border);
@@ -110,6 +110,10 @@
   background: var(--color-dash-surface);
   font-size: 14px;
   cursor: pointer;
+}
+.j-sec .j-choice input {
+  flex: none;
+  margin: 0;
 }
 .j-sec .j-choice label:has(input:checked) {
   border-color: var(--color-dash-text);
@@ -267,15 +271,32 @@
 }
 
 /* Tabel jadwal: lebar kolom mengikuti desain agar nama paket tidak terlalu cepat membungkus. */
-.d-tbl.j-tbl {
-  table-layout: auto;
+.d-tbl.j-tbl th:nth-child(1) {
+  width: 15%;
+}
+.d-tbl.j-tbl th:nth-child(2) {
+  width: 25%;
+}
+.d-tbl.j-tbl th:nth-child(3) {
+  width: 16%;
+}
+.d-tbl.j-tbl th:nth-child(4) {
+  width: 13%;
+}
+.d-tbl.j-tbl th:nth-child(5) {
+  width: 12%;
+}
+.d-tbl.j-tbl th:nth-child(6) {
+  width: 12%;
+}
+.d-tbl.j-tbl th:nth-child(7) {
+  width: 7%;
 }
 .j-tbl th,
 .j-tbl td {
   white-space: nowrap;
 }
 .j-tbl td:nth-child(2) {
-  width: 100%;
   white-space: normal;
 }
 /* Daftar | Kalender */
@@ -333,15 +354,39 @@
   color: var(--color-dash-text);
   font-size: 14px;
 }
-.d-tbl.pk-tbl {
-  table-layout: auto;
+.d-tbl.pk-tbl th:nth-child(1) {
+  width: 42%;
 }
-.pk-tbl th,
+.d-tbl.pk-tbl th:nth-child(2) {
+  width: 22%;
+}
+.d-tbl.pk-tbl th:nth-child(3) {
+  width: 16%;
+}
+.d-tbl.pk-tbl th:nth-child(4) {
+  width: 20%;
+}
 .pk-tbl td {
   white-space: nowrap;
 }
-.pk-tbl tbody th {
-  width: 100%;
+/* Jadwal di bawah daftar paket (kolom: tanggal, kuota, terisi, harga, status, terima booking). */
+.d-tbl.t-pj th:nth-child(1) {
+  width: 20%;
+}
+.d-tbl.t-pj th:nth-child(2) {
+  width: 12%;
+}
+.d-tbl.t-pj th:nth-child(3) {
+  width: 22%;
+}
+.d-tbl.t-pj th:nth-child(4) {
+  width: 18%;
+}
+.d-tbl.t-pj th:nth-child(5) {
+  width: 14%;
+}
+.d-tbl.t-pj th:nth-child(6) {
+  width: 14%;
 }
 .d-tbl .j-month th {
   background: var(--color-dash-bg);
@@ -509,13 +554,34 @@ ul.j-tanpa {
   flex-wrap: wrap;
   gap: 8px;
 }
-.t-cats button {
+.t-cats label {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+.t-cats input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.t-cats span {
   padding: 6px 12px;
   border: 1px solid var(--color-dash-border);
   border-radius: 8px;
   background: var(--color-dash-surface);
   color: var(--color-dash-muted);
   font-size: 13px;
+}
+.t-cats input:checked + span {
+  border-color: var(--color-dash-text);
+  background: var(--color-dash-text);
+  color: var(--color-dash-surface);
+}
+.t-cats input:focus-visible + span {
+  outline: 2px solid var(--color-dash-text);
+  outline-offset: 2px;
 }
 .t-tiles {
   display: grid;
@@ -645,8 +711,23 @@ ul.j-tanpa {
   color: var(--color-dash-muted);
   font-size: 12px;
 }
-.d-tbl.ds-tbl {
-  table-layout: auto;
+.d-tbl.ds-tbl th:nth-child(1) {
+  width: 30%;
+}
+.d-tbl.ds-tbl th:nth-child(2) {
+  width: 17%;
+}
+.d-tbl.ds-tbl th:nth-child(3) {
+  width: 13%;
+}
+.d-tbl.ds-tbl th:nth-child(4) {
+  width: 12%;
+}
+.d-tbl.ds-tbl th:nth-child(5) {
+  width: 18%;
+}
+.d-tbl.ds-tbl th:nth-child(6) {
+  width: 10%;
 }
 .ds-tbl tbody th {
   white-space: nowrap;
