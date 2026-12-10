@@ -7,16 +7,54 @@
   gap: 10px;
   padding: 12px 20px;
 }
-.d-tbl.k-tbl {
-  table-layout: auto;
+.d-tbl.k-tbl th:nth-child(1) {
+  width: 26%;
+}
+.d-tbl.k-tbl th:nth-child(2) {
+  width: 14%;
+}
+.d-tbl.k-tbl th:nth-child(3) {
+  width: 20%;
+}
+.d-tbl.k-tbl th:nth-child(4) {
+  width: 14%;
+}
+.d-tbl.k-tbl th:nth-child(5) {
+  width: 12%;
+}
+.d-tbl.k-tbl th:nth-child(6) {
+  width: 14%;
 }
 .k-tbl th,
 .k-tbl td {
   white-space: nowrap;
 }
 .k-tbl td.k-cut {
-  width: 100%;
   max-width: 0;
+}
+.k-tbl tbody th {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.k-tbl .sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Daftar tunggu: email, trip, tanggal, persetujuan, status. */
+.d-tbl.t-wait th:nth-child(1) {
+  width: 30%;
+}
+.d-tbl.t-wait th:nth-child(2) {
+  width: 26%;
+}
+.d-tbl.t-wait th:nth-child(3) {
+  width: 16%;
+}
+.d-tbl.t-wait th:nth-child(4) {
+  width: 16%;
+}
+.d-tbl.t-wait th:nth-child(5) {
+  width: 12%;
 }
 .k-cut span {
   display: block;
@@ -75,8 +113,26 @@
   font-weight: 600;
 }
 
-.d-tbl.k-testi {
-  table-layout: auto;
+.d-tbl.k-testi th:nth-child(1) {
+  width: 14%;
+}
+.d-tbl.k-testi th:nth-child(2) {
+  width: 16%;
+}
+.d-tbl.k-testi th:nth-child(3) {
+  width: 10%;
+}
+.d-tbl.k-testi th:nth-child(4) {
+  width: 28%;
+}
+.d-tbl.k-testi th:nth-child(5) {
+  width: 12%;
+}
+.d-tbl.k-testi th:nth-child(6) {
+  width: 10%;
+}
+.d-tbl.k-testi th:nth-child(7) {
+  width: 10%;
 }
 .k-testi tbody th,
 .k-testi .k-rate {
@@ -134,11 +190,17 @@
   }
 }
 
-.d-tbl.j-posts {
-  table-layout: auto;
+.d-tbl.j-posts th:nth-child(1) {
+  width: 44%;
 }
-.j-posts tbody th {
-  width: 100%;
+.d-tbl.j-posts th:nth-child(2) {
+  width: 20%;
+}
+.d-tbl.j-posts th:nth-child(3) {
+  width: 24%;
+}
+.d-tbl.j-posts th:nth-child(4) {
+  width: 12%;
 }
 .j-posts td {
   white-space: nowrap;
@@ -249,11 +311,17 @@ ul.dk-grid {
 }
 
 /* Halaman (struktur situs) dan Dokumen Legal. */
-.d-tbl.h-tbl {
-  table-layout: auto;
+.d-tbl.h-tbl th:nth-child(1) {
+  width: 40%;
 }
-.h-tbl tbody th {
-  width: 100%;
+.d-tbl.h-tbl th:nth-child(2) {
+  width: 20%;
+}
+.d-tbl.h-tbl th:nth-child(3) {
+  width: 24%;
+}
+.d-tbl.h-tbl th:nth-child(4) {
+  width: 16%;
 }
 .h-tbl td {
   white-space: nowrap;

@@ -131,9 +131,6 @@
 }
 
 /* Kolom pengguna diberi ruang; peran dan status tidak dipecah. */
-.u-tbl tbody th {
-  min-width: 220px;
-}
 .u-tbl td:nth-child(2),
 .u-tbl td:nth-child(3) {
   white-space: nowrap;
@@ -281,11 +278,21 @@
   color: var(--color-dash-muted);
   font-size: 12px;
 }
-.d-tbl.u-tbl {
-  table-layout: auto;
+/* Daftar pengguna: pengguna, peran, terakhir aktif, status, aksi. */
+.d-tbl.u-tbl th:nth-child(1) {
+  width: 36%;
 }
-.u-tbl tbody th {
-  width: 100%;
+.d-tbl.u-tbl th:nth-child(2) {
+  width: 20%;
+}
+.d-tbl.u-tbl th:nth-child(3) {
+  width: 20%;
+}
+.d-tbl.u-tbl th:nth-child(4) {
+  width: 16%;
+}
+.d-tbl.u-tbl th:nth-child(5) {
+  width: 8%;
 }
 ul.u-notes {
   padding: 12px 20px 8px;
