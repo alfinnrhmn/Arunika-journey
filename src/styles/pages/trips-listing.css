@@ -39,7 +39,89 @@
   font-size: 14px;
   color: var(--color-ink);
 }
-/* Akordeon filter (tampilan saja pada tahap ini) */
+/* Form filter: tidak membuat kotak sendiri, supaya isi (badan + kaki) tetap anak langsung panelnya. */
+.tl-form {
+  display: contents;
+}
+a.tl-chip {
+  text-decoration: none;
+}
+label.tl-chip {
+  position: relative;
+  cursor: pointer;
+}
+.tl-chip input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.tl-chip:has(input:checked) {
+  background: var(--color-paper-2);
+  border-color: var(--color-ink-2);
+  color: var(--color-ink);
+}
+.tl-chip:has(input:focus-visible),
+a.tl-chip:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+.tl-opts {
+  margin: 0;
+  padding: 6px 0 12px;
+  list-style: none;
+}
+.tl-opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.tl-opt input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-ink);
+}
+.tl-acc-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: 11px;
+  font-style: normal;
+}
+.tl-apply-ns {
+  margin-top: 20px;
+  padding: 12px 22px;
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: 14px;
+  cursor: pointer;
+}
+.tl-empty-a {
+  display: inline-block;
+  margin-top: 12px;
+  font-family: var(--font-ui);
+  font-size: 16px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+/* Akordeon filter */
 .tl-acc-d > summary {
   list-style: none;
   cursor: pointer;
@@ -669,10 +751,15 @@
     font-size: 15px;
     color: var(--color-ink);
   }
-  .tl-sheet-body .tl-chip.on {
+  .tl-sheet-body .tl-chip.on,
+  .tl-sheet-body .tl-chip:has(input:checked) {
     background: var(--color-ink);
     border-color: var(--color-ink);
     color: var(--color-paper);
+  }
+  .tl-sheet-body .tl-opt {
+    min-height: 48px;
+    font-size: 16px;
   }
   .tl-sheet-body .tl-acc {
     min-height: 56px;
@@ -705,10 +792,13 @@
     border-radius: var(--radius-pill);
     background: var(--color-ink);
     color: var(--color-paper);
+    font-family: inherit;
     font-size: 15px;
     font-weight: 500;
     line-height: 20px;
     text-decoration: none;
+    border: 0;
+    cursor: pointer;
   }
   .tl-apply-ic {
     display: flex;

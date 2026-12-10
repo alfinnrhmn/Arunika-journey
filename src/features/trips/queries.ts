@@ -13,6 +13,7 @@ import {
 import { todayInJakarta } from '../../lib/format';
 import { photoRef, type PhotoRef } from '../media/thumb';
 import { seatStatus, seatsLeft, type SeatStatus } from '../schedules/seats';
+import { matchesTripFilter, matchingSchedules, type TripFilter } from './filters';
 
 /**
  * Kueri baca katalog Open Trip untuk halaman publik. Hanya trip `published` dan belum dihapus yang
@@ -122,12 +123,27 @@ const publicTrips = and(
   isNull(trips.deletedAt),
 );
 
-/** Daftar Open Trip, diurutkan menurut jadwal terdekat (trip tanpa jadwal di akhir). */
+/** Pilihan yang tersedia untuk panel filter, dihitung dari SEMUA trip terbit (bukan hanya yang lolos filter). */
+export interface ListingFacets {
+  /** Wilayah destinasi, urut abjad. */
+  regions: string[];
+  /** Bulan keberangkatan (YYYY-MM) yang punya jadwal mendatang, urut waktu. */
+  months: string[];
+  /** Lencana yang dipakai paket ("Terlaris", ...), urut abjad. */
+  badges: string[];
+}
+
+/**
+ * Daftar Open Trip, diurutkan menurut jadwal terdekat (trip tanpa jadwal di akhir). `filter` menyaring paket (lihat
+ * filters.ts); `total` adalah jumlah paket yang lolos. Saat filter bulan atau kuota aktif, `next` pada kartu adalah
+ * jadwal terdekat yang MEMENUHI filter itu, supaya tanggal di kartu cocok dengan yang dicari.
+ */
 export async function listOpenTrips(
   db: Executor,
-  opts: { limit?: number; offset?: number; today?: string } = {},
-): Promise<{ items: TripCard[]; total: number }> {
-  const { limit = 12, offset = 0, today = todayInJakarta() } = opts;
+  opts: { limit?: number; offset?: number; today?: string; filter?: TripFilter } = {},
+): Promise<{ items: TripCard[]; total: number; facets: ListingFacets }> {
+  const { limit = 12, offset = 0, today = todayInJakarta(), filter } = opts;
+  const noFacets: ListingFacets = { regions: [], months: [], badges: [] };
 
   const rows = await db
     .select({ trip: trips, region: destinations.region, heroMediaId: destinations.heroMediaId })
@@ -135,7 +151,7 @@ export async function listOpenTrips(
     .leftJoin(destinations, eq(destinations.id, trips.destinationId))
     .where(publicTrips);
 
-  if (rows.length === 0) return { items: [], total: 0 };
+  if (rows.length === 0) return { items: [], total: 0, facets: noFacets };
   const ids = rows.map((r) => r.trip.id);
 
   const [schedules, photos] = await Promise.all([
@@ -166,8 +182,13 @@ export async function listOpenTrips(
       .orderBy(asc(tripMedia.position)),
   ]);
 
-  const nextByTrip = new Map<string, typeof tripSchedules.$inferSelect>();
-  for (const s of schedules) if (!nextByTrip.has(s.tripId)) nextByTrip.set(s.tripId, s);
+  const scheduleViews = new Map<string, ScheduleView[]>();
+  const basePriceOf = new Map(rows.map((r) => [r.trip.id, r.trip.basePrice ?? 0]));
+  for (const sc of schedules) {
+    const list = scheduleViews.get(sc.tripId) ?? [];
+    list.push(toScheduleView(sc, basePriceOf.get(sc.tripId) ?? 0));
+    scheduleViews.set(sc.tripId, list);
+  }
 
   const photoByTrip = new Map<string, PhotoRef>();
   for (const p of photos) {
@@ -181,8 +202,39 @@ export async function listOpenTrips(
     rows.filter((r) => !photoByTrip.has(r.trip.id)).map((r) => r.heroMediaId),
   );
 
-  const cards: TripCard[] = rows.map(({ trip, region, heroMediaId }) => {
-    const next = nextByTrip.get(trip.id);
+  const facets: ListingFacets = {
+    regions: [...new Set(rows.flatMap((r) => (r.region ? [r.region] : [])))].sort((a, b) =>
+      a.localeCompare(b),
+    ),
+    months: [
+      ...new Set(
+        [...scheduleViews.values()].flatMap((l) => l.map((v) => v.departureDate.slice(0, 7))),
+      ),
+    ].sort(),
+    badges: [...new Set(rows.flatMap((r) => (r.trip.badge ? [r.trip.badge] : [])))].sort((a, b) =>
+      a.localeCompare(b),
+    ),
+  };
+
+  const kept = filter
+    ? rows.filter(({ trip, region }) =>
+        matchesTripFilter(
+          {
+            categories: trip.categories,
+            region,
+            durationDays: trip.durationDays,
+            basePrice: trip.basePrice ?? 0,
+            badge: trip.badge,
+            schedules: scheduleViews.get(trip.id) ?? [],
+          },
+          filter,
+        ),
+      )
+    : rows;
+
+  const cards: TripCard[] = kept.map(({ trip, region, heroMediaId }) => {
+    const own = scheduleViews.get(trip.id) ?? [];
+    const next = (filter ? matchingSchedules(own, filter) : own)[0];
     return {
       id: trip.id,
       slug: trip.slug,
@@ -193,7 +245,7 @@ export async function listOpenTrips(
       basePrice: trip.basePrice ?? 0,
       badge: trip.badge,
       photo: photoByTrip.get(trip.id) ?? (heroMediaId ? heroes.get(heroMediaId) : null) ?? null,
-      next: next ? toScheduleView(next, trip.basePrice ?? 0) : null,
+      next: next ?? null,
     };
   });
 
@@ -204,7 +256,7 @@ export async function listOpenTrips(
     return a.title.localeCompare(b.title);
   });
 
-  return { items: cards.slice(offset, offset + limit), total: cards.length };
+  return { items: cards.slice(offset, offset + limit), total: cards.length, facets };
 }
 
 /** Detail satu Open Trip menurut slug; null bila tidak ada, belum terbit, atau sudah dihapus. */

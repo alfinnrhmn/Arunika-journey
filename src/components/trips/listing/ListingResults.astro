@@ -2,7 +2,8 @@
 import { photoImg } from '../../../lib/photo';
 import { formatDateShort, formatDuration, formatRupiah } from '../../../lib/format';
 import { seatLabel } from '../../../features/schedules/seats';
-import type { TripCard } from '../../../features/trips/queries';
+import type { ListingFacets, TripCard } from '../../../features/trips/queries';
+import type { TripFilter } from '../../../features/trips/filters';
 import HFTripTile from '../../hf/HFTripTile.astro';
 import ListingSidebar from './ListingSidebar.astro';
 
@@ -10,8 +11,12 @@ interface Props {
   items: TripCard[];
   /** Jumlah seluruh Open Trip yang dibuka (untuk baris "Menampilkan N dari M trip" di tablet dan mobile). */
   total?: number;
+  filter: TripFilter;
+  /** Ada filter yang aktif (mengubah teks kosong dan tautan hapus filter). */
+  filtered?: boolean;
+  facets: ListingFacets;
 }
-const { items, total = items.length } = Astro.props;
+const { items, total = items.length, filter, filtered = false, facets } = Astro.props;
 ---
 
 <section class="tl4" id="tl-hasil">
@@ -44,10 +49,21 @@ const { items, total = items.length } = Astro.props;
       {` dari ${total} trip, urut tanggal terdekat`}
     </p>
   </div>
-  <ListingSidebar count={items.length} />
+  <ListingSidebar count={total} filter={filter} facets={facets} />
   <div class="tl13">
     {items.length === 0 && (
-      <p class="tl-empty">Belum ada Open Trip yang dibuka. Silakan kembali lagi tak lama lagi.</p>
+      <p class="tl-empty">
+        {filtered ? (
+          <>
+            Belum ada trip yang cocok dengan filter ini.{' '}
+            <a class="tl-empty-a" href="/trips#tl-hasil">
+              Hapus semua filter
+            </a>
+          </>
+        ) : (
+          'Belum ada Open Trip yang dibuka. Silakan kembali lagi tak lama lagi.'
+        )}
+      </p>
     )}
     {items.map((card, i) => (
       <HFTripTile

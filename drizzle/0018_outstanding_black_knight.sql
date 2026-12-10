@@ -1,0 +1,1 @@
+ALTER TABLE "trips" ADD COLUMN "categories" text[] DEFAULT '{}'::text[] NOT NULL;
