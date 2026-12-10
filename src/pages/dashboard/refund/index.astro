@@ -4,10 +4,12 @@
 // POST (field `aksi`); keputusan dijalankan domain (features/refunds) dan kembali lewat redirect 303 dengan kunci tetap,
 // jadi teks dari masukan tidak pernah dipantulkan. Izin: halaman `pembayaran.verifikasi`; setujui/tolak `refund.setujui`.
 import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-pembayaran.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Badge from '../../../components/dashboard/Badge.astro';
 import Icon from '../../../components/dashboard/Icon.astro';
-import { ago, stamp } from '../../../components/dashboard/lib';
+import PaymentTabs from '../../../components/dashboard/PaymentTabs.astro';
+import { ago, dateWithDay, stamp } from '../../../components/dashboard/lib';
 import type { Flash } from '../../../components/dashboard/lib';
 import { attempt, REASON_MAX } from '../../../features/booking';
 import {
@@ -20,6 +22,7 @@ import {
   type RefundCase,
   type RefundTab,
 } from '../../../features/refunds';
+import { listOutstandingBalances } from '../../../features/payments';
 import { formatRupiah } from '../../../lib/format';
 import { guard, isUuid } from '../../../server/auth/guard';
 import { can } from '../../../server/auth/permissions';
@@ -34,6 +37,7 @@ const TABS: RefundTab[] = ['menunggu', 'transfer', 'riwayat'];
 const params = Astro.url.searchParams;
 const tabParam = params.get('tab') ?? '';
 const tab: RefundTab = (TABS as string[]).includes(tabParam) ? (tabParam as RefundTab) : 'menunggu';
+const here = `${Astro.url.pathname}${Astro.url.search}`;
 const to = (query: string) => Astro.redirect(`/dashboard/refund?${query}`, 303);
 
 if (Astro.request.method === 'POST') {
@@ -122,11 +126,22 @@ const flash = Object.hasOwn(ERRORS, errKey)
     : null;
 
 const now = new Date();
-const [counts, rows] = await Promise.all([refundCounts(db), listRefundCases(db, tab)]);
+const [counts, rows, balances, decided] = await Promise.all([
+  refundCounts(db),
+  listRefundCases(db, tab),
+  listOutstandingBalances(db),
+  listRefundCases(db, 'riwayat'),
+]);
+const restTotal = balances.reduce((sum, b) => sum + b.rest, 0);
+const reminded = balances.filter((b) => b.remindedAt).length;
+const overdue = balances.filter((b) => b.balanceStatus === 'overdue').length;
 const pickRaw = params.get('pilih') ?? '';
+// Di antrean persetujuan, kasus teratas langsung dibuka seperti di desain; `pilih=0` menutupnya.
 const picked: RefundCase | null = isUuid(pickRaw)
   ? (rows.find((r) => r.bookingId === pickRaw) ?? null)
-  : null;
+  : pickRaw === '' && tab === 'menunggu'
+    ? (rows[0] ?? null)
+    : null;
 // Batas nominal yang boleh disetujui (sama dengan pemeriksaan server di approveRefunds).
 const pickedActive =
   !!picked &&
@@ -158,18 +173,22 @@ const STATUS: Record<
   processed: { tone: 'ok', label: 'Ditransfer' },
   rejected: { tone: 'bad', label: 'Ditolak' },
 };
-const subtitle =
-  counts.menunggu + counts.transfer > 0
-    ? `${counts.menunggu} menunggu persetujuan Owner · ${counts.transfer} menunggu transfer`
-    : 'Tidak ada refund yang menunggu keputusan';
+const subtitle = `Pelunasan dan refund · ${balances.length} reservasi menunggu pelunasan · ${counts.menunggu} refund menunggu persetujuan Owner`;
 ---
 
-<Dashboard title="Refund" crumb={['Operasional', 'Refund']} active="refund">
+<Dashboard
+  title="Pelunasan dan Refund"
+  crumb={['Operasional', 'Pembayaran', 'Pelunasan dan Refund']}
+  active="pembayaran"
+>
   <div class="d-ph">
     <div>
-      <h1>Refund</h1>
+      <h1>Pembayaran</h1>
       <p>{subtitle}</p>
     </div>
+    <button type="button" class="d-bt" disabled title="Ekspor segera hadir">
+      <Icon name="download" size={16} /> Ekspor <span class="d-soon">Segera</span>
+    </button>
   </div>
 
   {flash && (
@@ -179,27 +198,145 @@ const subtitle =
     </div>
   )}
 
-  <div class="d-tools">
-    <nav class="d-chips" aria-label="Tab refund">
-      {TABS.map((t) => (
-        <a
-          class="d-ch"
-          href={`/dashboard/refund?tab=${t}`}
-          aria-current={tab === t ? 'page' : undefined}
-        >
-          <span>{TAB_LABEL[t]}</span>
-          {TAB_COUNT[t] !== undefined && <i>{TAB_COUNT[t]}</i>}
-        </a>
-      ))}
-    </nav>
+  <div class="d-stats">
+    <div class="d-st" data-tone="neutral">
+      <span class="l">Menunggu pelunasan</span>
+      <span class="v">{balances.length}</span>
+      <span class="n">
+        {overdue > 0 ? `${overdue} lewat jatuh tempo` : 'Belum ada yang lewat tempo'}
+      </span>
+    </div>
+    <div class="d-st" data-tone={restTotal > 0 ? 'warn' : 'good'}>
+      <span class="l">Total sisa tagihan</span>
+      <span class="v">{formatRupiah(restTotal)}</span>
+      <span class="n">Dari {balances.length} reservasi</span>
+    </div>
+    <div class="d-st" data-tone="neutral">
+      <span class="l">Pengingat terkirim</span>
+      <span class="v">{reminded}</span>
+      <span class="n">Pengingat otomatis sebelum tempo</span>
+    </div>
+    <div class="d-st" data-tone={counts.menunggu > 0 ? 'warn' : 'good'}>
+      <span class="l">Refund menunggu Owner</span>
+      <span class="v">{counts.menunggu}</span>
+      <span class="n">{counts.transfer} menunggu transfer</span>
+    </div>
   </div>
 
-  <div class="d-cols" data-solo={picked ? undefined : ''}>
+  <PaymentTabs active="pelunasan" balances={balances.length} />
+
+  <section class="d-pn" aria-labelledby="judul-pelunasan">
+    <header>
+      <h2 id="judul-pelunasan">Pelunasan</h2>
+      <span class="d-help">Urut: jatuh tempo</span>
+    </header>
+    {balances.length === 0 ? (
+      <div class="d-empty">
+        <b>Tidak ada sisa tagihan</b>
+        Reservasi yang DP-nya sudah disetujui tetapi belum lunas muncul di sini.
+      </div>
+    ) : (
+      <>
+        <div class="p-scroll">
+          <table class="d-tbl p-lunas">
+            <caption class="d-sr">Reservasi yang menunggu pelunasan</caption>
+            <thead>
+              <tr>
+                <th scope="col">Reservasi</th>
+                <th scope="col">Trip dan jadwal</th>
+                <th scope="col" class="num">
+                  Total
+                </th>
+                <th scope="col" class="num">
+                  Sudah dibayar (DP)
+                </th>
+                <th scope="col" class="num">
+                  Sisa tagihan
+                </th>
+                <th scope="col">Jatuh tempo</th>
+                <th scope="col">Status tagihan</th>
+                <th scope="col">
+                  <span class="d-sr">Aksi</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {balances.map((r) => (
+                <tr>
+                  <th scope="row">
+                    <a
+                      class="pick"
+                      href={`/dashboard/reservasi/${r.id}?balik=${encodeURIComponent(here)}`}
+                    >
+                      {r.code}
+                    </a>
+                    <span class="who">{r.contactName}</span>
+                  </th>
+                  <td>
+                    {r.tripTitle}
+                    <span class="sub">
+                      {r.departureDate ? dateWithDay(r.departureDate) : 'Tanggal belum ditentukan'}{' '}
+                      · {r.seatCount} peserta
+                    </span>
+                  </td>
+                  <td class="num">{formatRupiah(r.totalAmount)}</td>
+                  <td class="num">{formatRupiah(r.paid)}</td>
+                  <td class="num">
+                    <b>{formatRupiah(r.rest)}</b>
+                  </td>
+                  <td>{r.balanceDueDate ? dateWithDay(r.balanceDueDate) : '-'}</td>
+                  <td>
+                    <Badge
+                      tone={r.balanceStatus === 'overdue' ? 'bad' : r.remindedAt ? 'info' : 'warn'}
+                      label={
+                        r.balanceStatus === 'overdue'
+                          ? 'Lewat tempo'
+                          : r.remindedAt
+                            ? 'Sudah diingatkan'
+                            : 'Belum jatuh tempo'
+                      }
+                    />
+                    {r.remindedAt && <span class="sub">{stamp(r.remindedAt, true)}</span>}
+                  </td>
+                  <td>
+                    <form
+                      method="post"
+                      action={`/dashboard/reservasi/${r.id}/kirim-ulang`}
+                      data-once
+                      data-confirm={`Kirim email berisi sisa tagihan ${r.code} ke pemesan?`}
+                    >
+                      <button class="d-bt" type="submit">
+                        Kirim tagihan
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="p-ppn">Harga sudah termasuk PPN</p>
+        <p class="d-note">Tagihan dikirim lewat email. Pengiriman lewat WhatsApp belum tersedia.</p>
+      </>
+    )}
+  </section>
+
+  <div class="d-cols p-cols" data-solo={picked ? undefined : ''}>
     <div class="d-stack">
-      <section class="d-pn" aria-labelledby="judul-refund">
+      <section class="d-pn" id="refund" aria-labelledby="judul-refund">
         <header>
-          <h2 id="judul-refund">{TAB_LABEL[tab]}</h2>
-          <span class="d-help">{tab === 'riwayat' ? 'Urut: terbaru' : 'Urut: terlama'}</span>
+          <h2 id="judul-refund">Refund</h2>
+          <nav class="p-sub" aria-label="Tab refund">
+            {TABS.map((t) => (
+              <a
+                href={`/dashboard/refund?tab=${t}#refund`}
+                aria-current={tab === t ? 'page' : undefined}
+              >
+                {TAB_LABEL[t]}
+                {TAB_COUNT[t] !== undefined && <i>{TAB_COUNT[t]}</i>}
+              </a>
+            ))}
+          </nav>
         </header>
         {rows.length === 0 ? (
           <div class="d-empty">
@@ -207,16 +344,15 @@ const subtitle =
             Refund muncul di sini setelah reservasi yang sudah dibayar dibatalkan.
           </div>
         ) : (
-          <table class="d-tbl">
+          <table class="d-tbl t-rf">
             <caption class="d-sr">Daftar refund</caption>
             <thead>
               <tr>
                 <th scope="col">Reservasi</th>
-                <th scope="col">Trip</th>
+                <th scope="col">Alasan</th>
                 <th scope="col" class="num">
-                  Refund
+                  Usulan refund
                 </th>
-                <th scope="col">Diajukan</th>
                 <th scope="col">Status</th>
               </tr>
             </thead>
@@ -230,15 +366,19 @@ const subtitle =
                         {r.code}
                       </a>
                       <span class="who">{r.contactName}</span>
+                      <span class="sub">{r.tripTitle}</span>
                     </th>
-                    <td>{r.tripTitle}</td>
+                    <td>
+                      {r.reason}
+                      <span class="sub">{ago(r.requestedAt, now)}</span>
+                    </td>
                     <td class="num">
                       {formatRupiah(r.amount)}
-                      <span class="sub">dari {formatRupiah(r.paid)} dibayar</span>
-                    </td>
-                    <td>
-                      {ago(r.requestedAt, now)}
-                      <span class="sub">{stamp(r.requestedAt)}</span>
+                      <span class="sub">
+                        {r.percent === null
+                          ? `dari ${formatRupiah(r.paid)} dibayar`
+                          : `${r.percent}% dari kebijakan`}
+                      </span>
                     </td>
                     <td>
                       <Badge tone={st.tone} label={st.label} />
@@ -250,41 +390,106 @@ const subtitle =
           </table>
         )}
       </section>
+
+      <section class="d-pn" aria-labelledby="judul-cara">
+        <header>
+          <h2 id="judul-cara">Cara usulan refund dihitung</h2>
+          {can(g.staff.role, 'pengaturan.kelola') && (
+            <a class="ac" href="/dashboard/pengaturan#form-kebijakan">
+              Kebijakan pembatalan
+            </a>
+          )}
+        </header>
+        <ol class="p-pol">
+          {[
+            'Pembatalan oleh peserta: persentase refund mengikuti kebijakan menurut selisih hari dari tanggal keberangkatan.',
+            'Jadwal dibatalkan oleh Arunika: peserta menerima pengembalian sesuai keputusan saat pembatalan jadwal.',
+            'Dana ditransfer manual setelah disetujui Owner, lalu staf menandainya sudah ditransfer.',
+          ].map((text, i) => (
+            <li>
+              <i aria-hidden="true">{i + 1}</i>
+              <span>{text}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {tab !== 'riwayat' && decided.length > 0 && (
+        <section class="d-pn" aria-labelledby="judul-keputusan">
+          <header>
+            <h2 id="judul-keputusan">Keputusan refund terbaru</h2>
+            <a class="ac" href="/dashboard/refund?tab=riwayat#refund">
+              Lihat riwayat
+            </a>
+          </header>
+          <table class="d-tbl t-rf">
+            <caption class="d-sr">Keputusan refund terbaru</caption>
+            <thead>
+              <tr>
+                <th scope="col">Reservasi</th>
+                <th scope="col">Alasan</th>
+                <th scope="col" class="num">
+                  Nominal
+                </th>
+                <th scope="col">Keputusan</th>
+              </tr>
+            </thead>
+            <tbody>
+              {decided.slice(0, 4).map((r) => (
+                <tr>
+                  <th scope="row">
+                    <a
+                      class="pick"
+                      href={`/dashboard/reservasi/${r.bookingId}?balik=${encodeURIComponent(here)}`}
+                    >
+                      {r.code}
+                    </a>
+                    <span class="who">{r.contactName}</span>
+                  </th>
+                  <td>{r.reason}</td>
+                  <td class="num">{formatRupiah(r.amount)}</td>
+                  <td>
+                    <Badge tone={STATUS[r.status].tone} label={STATUS[r.status].label} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
     </div>
 
     {picked && (
-      <aside class="d-pn" aria-labelledby="judul-detail">
+      <aside
+        class="d-pn d-detail"
+        aria-labelledby="judul-detail"
+        data-auto={isUuid(pickRaw) ? undefined : ''}
+      >
         <header>
-          <h2 id="judul-detail">{picked.code}</h2>
-          <a class="ac" href={`/dashboard/refund?tab=${tab}`}>
+          <h2 id="judul-detail">Refund {picked.code}</h2>
+          <a class="ac" href={`/dashboard/refund?tab=${tab}&pilih=0`}>
             Tutup
           </a>
         </header>
-        <dl class="r-pn-body">
+        <dl class="d-sec">
           <div class="d-rw">
             <dt>Pemesan</dt>
             <dd>{picked.contactName}</dd>
           </div>
           <div class="d-rw">
-            <dt>Status</dt>
+            <dt>Trip</dt>
+            <dd>{picked.tripTitle}</dd>
+          </div>
+          <div class="d-rw">
+            <dt>Berangkat</dt>
             <dd>
-              <Badge tone={STATUS[picked.status].tone} label={STATUS[picked.status].label} />
+              {picked.departureDate ? dateWithDay(picked.departureDate) : 'Belum ditentukan'} ·{' '}
+              {picked.seatCount} peserta
             </dd>
           </div>
           <div class="d-rw">
-            <dt>Total booking</dt>
-            <dd>{formatRupiah(picked.totalAmount)}</dd>
-          </div>
-          <div class="d-rw">
-            <dt>Sudah dibayar</dt>
-            <dd>{formatRupiah(picked.paid)}</dd>
-          </div>
-          <div class="d-rw remain">
-            <dt>Refund</dt>
-            <dd>
-              {formatRupiah(picked.amount)}
-              {picked.percent !== null && <small>{picked.percent}% sesuai kebijakan</small>}
-            </dd>
+            <dt>{pickedActive ? 'Alasan refund' : 'Alasan pembatalan'}</dt>
+            <dd>{picked.reason}</dd>
           </div>
           <div class="d-rw">
             <dt>Diajukan</dt>
@@ -293,34 +498,60 @@ const subtitle =
               {picked.requestedByName && <small>oleh {picked.requestedByName}</small>}
             </dd>
           </div>
-          <div class="d-rw">
-            <dt>{pickedActive ? 'Alasan refund' : 'Alasan pembatalan'}</dt>
-            <dd>{picked.reason}</dd>
-          </div>
-          {picked.decisionNote && (
-            <div class="d-rw">
-              <dt>Catatan Owner</dt>
-              <dd>{picked.decisionNote}</dd>
-            </div>
-          )}
-          {picked.processedNote && (
-            <div class="d-rw">
-              <dt>Catatan transfer</dt>
-              <dd>{picked.processedNote}</dd>
-            </div>
-          )}
         </dl>
-        <p class="r-refund">
-          <a class="ac" href={`/dashboard/reservasi/${picked.bookingId}`}>
-            Buka reservasi
-          </a>
-        </p>
+
+        <div class="d-sec">
+          <h3 class="d-h">Perhitungan refund</h3>
+          <dl>
+            <div class="d-rw">
+              <dt>Total reservasi</dt>
+              <dd>{formatRupiah(picked.totalAmount)}</dd>
+            </div>
+            <div class="d-rw">
+              <dt>Sudah dibayar</dt>
+              <dd>{formatRupiah(picked.paid)}</dd>
+            </div>
+            <div class="d-rw">
+              <dt>Usulan dari kebijakan</dt>
+              <dd>{picked.percent === null ? 'Tanpa persentase' : `${picked.percent}%`}</dd>
+            </div>
+            <div class="d-rw">
+              <dt>Nominal refund</dt>
+              <dd>
+                <b>{formatRupiah(picked.amount)}</b>
+              </dd>
+            </div>
+            <div class="d-rw">
+              <dt>Rekening tujuan</dt>
+              <dd>
+                <span class="d-soon">Segera</span>
+              </dd>
+            </div>
+          </dl>
+          <p class="d-help p-right">Harga sudah termasuk PPN</p>
+        </div>
+
+        <div class="d-sec">
+          <h3 class="d-h">Status</h3>
+          <div>
+            <Badge tone={STATUS[picked.status].tone} label={STATUS[picked.status].label} />
+          </div>
+          {picked.decisionNote && <p class="d-help">Catatan Owner: {picked.decisionNote}</p>}
+          {picked.processedNote && <p class="d-help">Catatan transfer: {picked.processedNote}</p>}
+          <p class="d-help">
+            <a
+              class="ac"
+              href={`/dashboard/reservasi/${picked.bookingId}?balik=${encodeURIComponent(here)}`}
+            >
+              Buka reservasi
+            </a>
+          </p>
+        </div>
 
         {picked.status === 'pending_approval' && isOwner && (
-          <>
-            <form method="post" class="r-cancel-form" data-once>
-              <input type="hidden" name="aksi" value="setujui" />
-              <input type="hidden" name="booking" value={picked.bookingId} />
+          <form method="post" data-once>
+            <input type="hidden" name="booking" value={picked.bookingId} />
+            <div class="d-sec">
               <div class="d-fd">
                 <label for="nominal-setuju">Nominal disetujui (Rp)</label>
                 <input
@@ -334,79 +565,70 @@ const subtitle =
                 />
                 <span class="d-help">
                   {pickedCap !== null && pickedActive
-                    ? `Ubah bila perlu; booking ini masih berjalan, jadi paling banyak ${formatRupiah(pickedCap)} (kelebihan bayar di atas total booking).`
-                    : `Ubah bila perlu; paling banyak ${formatRupiah(pickedCap ?? picked.paid)} yang sudah dibayar dan belum direfund.`}
+                    ? `Booking ini masih berjalan, jadi paling banyak ${formatRupiah(pickedCap)} (kelebihan bayar di atas total).`
+                    : `Paling banyak ${formatRupiah(pickedCap ?? picked.paid)} yang sudah dibayar dan belum direfund.`}
                 </span>
               </div>
               <div class="d-fd">
-                <label for="catatan-setuju">Catatan (opsional)</label>
+                <label for="catatan-putusan">Catatan keputusan</label>
                 <input
                   class="d-in"
-                  id="catatan-setuju"
+                  id="catatan-putusan"
                   name="catatan"
                   type="text"
                   maxlength={REASON_MAX}
+                  placeholder="Opsional untuk disetujui, wajib bila ditolak"
                 />
+                <span class="d-help">
+                  Tersimpan di riwayat. Alasan penolakan dikirim ke pemesan.
+                </span>
               </div>
-              <button class="d-bt" data-tone="primary" type="submit">
-                Setujui refund
+            </div>
+            <div class="d-btns">
+              <button class="d-bt" data-tone="primary" data-full name="aksi" value="setujui">
+                <Icon name="check" size={16} /> Setujui refund
               </button>
-            </form>
-            <details class="r-cancel">
-              <summary class="d-bt" data-tone="danger">
-                Tolak refund
-              </summary>
-              <form method="post" data-once>
-                <input type="hidden" name="aksi" value="tolak" />
-                <input type="hidden" name="booking" value={picked.bookingId} />
-                <div class="d-fd">
-                  <label for="catatan-tolak">Alasan penolakan (dikirim ke pemesan)</label>
-                  <textarea
-                    class="d-ta"
-                    id="catatan-tolak"
-                    name="catatan"
-                    rows="3"
-                    required
-                    minlength="3"
-                    maxlength={REASON_MAX}
-                  ></textarea>
-                </div>
-                <button class="d-bt" data-tone="danger" type="submit">
-                  Tolak refund
-                </button>
-              </form>
-            </details>
-          </>
-        )}
-        {picked.status === 'pending_approval' && !isOwner && (
-          <p class="d-note">Hanya Owner yang dapat menyetujui atau menolak refund.</p>
+              <button class="d-bt" data-tone="danger" data-full name="aksi" value="tolak">
+                Tolak
+              </button>
+            </div>
+          </form>
         )}
 
         {picked.status === 'approved' && (
-          <form method="post" class="r-cancel-form" data-once>
+          <form method="post" data-once>
             <input type="hidden" name="aksi" value="transfer" />
             <input type="hidden" name="booking" value={picked.bookingId} />
-            <div class="d-fd">
-              <label for="catatan-transfer">Catatan transfer</label>
-              <input
-                class="d-in"
-                id="catatan-transfer"
-                name="catatan"
-                type="text"
-                required
-                minlength="3"
-                maxlength={REASON_MAX}
-                placeholder="Mis. ditransfer 3 Des ke rekening pengirim"
-              />
-              <span class="d-help">
-                Jangan menulis nomor rekening lengkap. Pemesan dikabari lewat email.
-              </span>
+            <div class="d-sec">
+              <div class="d-fd">
+                <label for="catatan-transfer">Catatan transfer</label>
+                <input
+                  class="d-in"
+                  id="catatan-transfer"
+                  name="catatan"
+                  type="text"
+                  required
+                  minlength="3"
+                  maxlength={REASON_MAX}
+                  placeholder="Mis. ditransfer 3 Des ke rekening pengirim"
+                />
+                <span class="d-help">
+                  Jangan menulis nomor rekening lengkap. Pemesan dikabari lewat email.
+                </span>
+              </div>
             </div>
-            <button class="d-bt" data-tone="primary" type="submit">
-              Tandai sudah ditransfer
-            </button>
+            <div class="d-btns">
+              <button class="d-bt" data-tone="primary" data-full type="submit">
+                Tandai sudah ditransfer
+              </button>
+            </div>
           </form>
         )}
+
+        <p class="d-note">
+          Hanya Owner yang dapat menyetujui atau menolak refund. Admin Operasional melihat antrean
+          dan menandai dana yang sudah ditransfer.
+        </p>
       </aside>
     )}
   </div>

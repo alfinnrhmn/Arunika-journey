@@ -8,6 +8,18 @@ import { ROLE_LABEL } from '../../components/dashboard/lib';
 
 const staff = Astro.locals.staff;
 if (!staff) return Astro.redirect('/dashboard/masuk?lanjut=/dashboard', 303);
+// Nama halaman dari daftar tetap; nilai dari alamat tidak pernah ditampilkan.
+const PAGE: Record<string, string> = {
+  'pengguna.kelola': 'Pengguna dan Peran',
+  'pengaturan.kelola': 'Pengaturan',
+  'audit.lihat': 'Log Audit',
+  'refund.setujui': 'Persetujuan refund',
+  'paket.harga': 'Harga paket',
+  'legal.terbit': 'Penerbitan dokumen legal',
+  'pesan.hapus': 'Hapus pesan',
+};
+const wanted = Astro.url.searchParams.get('izin') ?? '';
+const opened = Object.hasOwn(PAGE, wanted) ? PAGE[wanted] : null;
 Astro.response.status = 403;
 ---
 
@@ -25,6 +37,12 @@ Astro.response.status = 403;
         Audit hanya bisa dibuka oleh peran Owner. Hubungi Owner bila Anda memerlukannya.
       </p>
       <dl class="d-na-info">
+        {opened && (
+          <div>
+            <dt>Halaman yang dibuka</dt>
+            <dd>{opened}</dd>
+          </div>
+        )}
         <div>
           <dt>Akun Anda</dt>
           <dd>{staff.name}</dd>
@@ -35,11 +53,20 @@ Astro.response.status = 403;
             <Badge label={ROLE_LABEL[staff.role]} />
           </dd>
         </div>
+        <div>
+          <dt>Peran yang diizinkan</dt>
+          <dd>
+            <Badge tone="info" label={ROLE_LABEL.owner} />
+          </dd>
+        </div>
       </dl>
       <div class="d-na-cta">
         <a class="d-bt" data-tone="primary" data-size="md" href="/dashboard">
           <Icon name="arrow" size={16} /> Kembali ke Ringkasan
         </a>
+        <button class="d-bt" data-tone="ghost" type="button" disabled>
+          Minta akses ke Owner <span class="d-soon">Segera</span>
+        </button>
       </div>
       <p class="d-na-foot">Perubahan peran dilakukan oleh Owner di Pengguna dan Peran.</p>
     </section>

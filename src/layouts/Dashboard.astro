@@ -5,9 +5,9 @@ import Sidebar from '../components/dashboard/Sidebar.astro';
 import Topbar from '../components/dashboard/Topbar.astro';
 import { countNewMessages } from '../features/contact';
 import { countPendingReviews } from '../features/reviews';
+import { countAwaitingDeposit } from '../features/overview';
 import { countAwaitingVerification } from '../features/payments';
 import { countPendingRequests } from '../features/quotes';
-import { refundCounts } from '../features/refunds';
 import { countPendingAccessRequests } from '../features/staff/access';
 import { can } from '../server/auth/permissions';
 import { getDb } from '../server/db';
@@ -30,12 +30,12 @@ const badge =
   showShell && staff && can(staff.role, 'pembayaran.verifikasi')
     ? (awaiting ?? (await countAwaitingVerification(getDb())))
     : 0;
+const awaitingDeposit =
+  showShell && staff && can(staff.role, 'reservasi.kelola')
+    ? await countAwaitingDeposit(getDb())
+    : 0;
 const pendingRequests =
   showShell && staff && can(staff.role, 'request.kelola') ? await countPendingRequests(getDb()) : 0;
-const pendingRefunds =
-  showShell && staff && can(staff.role, 'pembayaran.verifikasi')
-    ? await refundCounts(getDb()).then((c) => c.menunggu + c.transfer)
-    : 0;
 const newMessages =
   showShell && staff && can(staff.role, 'pesan.kelola') ? await countNewMessages(getDb()) : 0;
 const pendingReviews =
@@ -68,9 +68,9 @@ const pendingAccess =
             staff={staff}
             active={active}
             awaiting={badge}
+            deposits={awaitingDeposit}
             requests={pendingRequests}
             access={pendingAccess}
-            refunds={pendingRefunds}
             messages={newMessages}
             reviews={pendingReviews}
           />
@@ -85,5 +85,8 @@ const pendingAccess =
     ) : (
       <slot />
     )}
+    <script>
+      import '../scripts/dashboard-tanggal';
+    </script>
   </body>
 </html>

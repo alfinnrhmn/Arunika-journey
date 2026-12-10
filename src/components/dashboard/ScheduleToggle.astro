@@ -1,0 +1,61 @@
+---
+/**
+ * Sakelar "Terima booking" satu jadwal (frame Doop "Dashboard 4" dan "10"). Berupa form POST biasa ke halaman jadwal,
+ * yang memeriksa izin dan aturan status di server; staf dikembalikan ke daftar jadwal (`back`) atau ke paket (`trip`). Jadwal draf
+ * yang dinyalakan berarti diterbitkan. Jadwal dibatalkan atau sudah berangkat tidak bisa diubah.
+ */
+interface Props {
+  id: string;
+  status: 'draft' | 'open' | 'full' | 'closed' | 'cancelled';
+  /** Keterangan untuk pembaca layar, mis. nama paket dan tanggal. */
+  label: string;
+  /** Alamat halaman ini (harus di bawah /dashboard/jadwal agar diterima sebagai tujuan kembali). */
+  back?: string;
+  /** Bila diisi, kembali ke halaman Paket Trip dengan paket ini terpilih. */
+  trip?: string;
+  past?: boolean;
+  /** Tetap di halaman detail jadwal setelah mengubah. */
+  stay?: boolean;
+}
+const {
+  id,
+  status,
+  label,
+  back = '/dashboard/jadwal',
+  trip,
+  past = false,
+  stay = false,
+} = Astro.props;
+const on = status === 'open' || status === 'full';
+const locked = past || status === 'cancelled';
+const action = on ? 'tutup' : status === 'draft' ? 'terbitkan' : 'buka';
+const text = on
+  ? 'Terbuka'
+  : status === 'draft'
+    ? 'Draf'
+    : status === 'cancelled'
+      ? 'Batal'
+      : 'Ditutup';
+const ask = on
+  ? `Tutup booking untuk ${label}? Booking yang sudah ada tidak berubah.`
+  : status === 'draft'
+    ? `Terbitkan jadwal ${label}? Jadwal akan tampil di website dan bisa dipesan.`
+    : `Buka kembali booking untuk ${label}?`;
+---
+
+<form
+  class="d-sw"
+  method="post"
+  action={`/dashboard/jadwal/${id}?balik=${encodeURIComponent(back)}`}
+  data-once
+  data-confirm={ask}
+>
+  <input type="hidden" name="aksi" value={action} />
+  {!stay && <input type="hidden" name="kembali" value={trip ? 'paket' : 'daftar'} />}
+  {trip && <input type="hidden" name="paket" value={trip} />}
+  <button type="submit" role="switch" aria-checked={on ? 'true' : 'false'} disabled={locked}>
+    <i aria-hidden="true"></i>
+    <span class="d-sr">Terima booking {label}</span>
+  </button>
+  <span aria-hidden="true">{text}</span>
+</form>

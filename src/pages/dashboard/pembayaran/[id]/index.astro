@@ -1,0 +1,253 @@
+---
+// Detail satu pembayaran (transaksi): ringkasan pembayaran, reservasi terkait, peserta, riwayat, dan panel keputusan
+// (bukti, cocokkan nominal, setujui/tolak) yang sama dengan panel di daftar Pembayaran. Halaman ini hanya MENYAJIKAN
+// data; keputusan tetap dikirim ke endpoint `setujui`/`tolak` yang menjaga izin, status, kuota, dan log audit.
+// `?balik=` dibatasi ke daftar Pembayaran lewat `safeBack`, jadi tidak bisa dipakai sebagai pengalihan terbuka.
+import '../../../../styles/pages/dashboard-pembayaran.css';
+import '../../../../styles/pages/dashboard-reservasi.css';
+import Dashboard from '../../../../layouts/Dashboard.astro';
+import Badge from '../../../../components/dashboard/Badge.astro';
+import Icon from '../../../../components/dashboard/Icon.astro';
+import PaymentDetail from '../../../../components/dashboard/PaymentDetail.astro';
+import {
+  KIND_LABEL,
+  dateWithDay,
+  eventLabel,
+  paymentBadge,
+  paymentFlash,
+  safeBack,
+  stamp,
+} from '../../../../components/dashboard/lib';
+import { countAwaitingVerification, getPaymentReview } from '../../../../features/payments';
+import { getReservation } from '../../../../features/reservations/queries';
+import { formatRupiah } from '../../../../lib/format';
+import { guard, isUuid } from '../../../../server/auth/guard';
+import { getDb } from '../../../../server/db';
+
+const g = guard(Astro.locals, 'pembayaran.verifikasi');
+if ('response' in g) return g.response;
+
+const { id = '' } = Astro.params;
+const params = Astro.url.searchParams;
+const back = safeBack(params.get('balik'), '/dashboard/pembayaran');
+const flash = paymentFlash(params.get('hasil'), params.get('galat'));
+const reasonError = params.get('galat') === 'alasan';
+
+const db = getDb();
+const now = new Date();
+const review = isUuid(id) ? await getPaymentReview(db, id) : null;
+const [awaiting, reservation] = await Promise.all([
+  countAwaitingVerification(db),
+  review ? getReservation(db, review.payment.bookingId) : null,
+]);
+const timeline = (reservation?.events ?? [])
+  .slice()
+  .sort((a, b) => b.at.getTime() - a.at.getTime());
+const p = review?.payment;
+const b = review?.booking;
+const badge = p ? paymentBadge(p.status) : null;
+const here = `${Astro.url.pathname}${Astro.url.search}`;
+const decidedAt = p?.decidedAt ?? null;
+---
+
+<Dashboard
+  title={p ? `Pembayaran ${p.code}` : 'Pembayaran tidak ditemukan'}
+  crumb={['Operasional', 'Pembayaran', p ? p.code : 'Tidak ditemukan']}
+  active="pembayaran"
+  awaiting={awaiting}
+>
+  <a class="r-back" href={back}>
+    <Icon name="arrow" size={14} /> Kembali ke Pembayaran
+  </a>
+
+  {!review || !p || !b || !badge ? (
+    <section class="d-pn">
+      <div class="d-empty">
+        <b>Pembayaran tidak ditemukan</b>
+        Tautannya mungkin salah, atau pembayaran ini tidak ada.{' '}
+        <a class="ac" href={back}>
+          Kembali ke daftar
+        </a>
+      </div>
+    </section>
+  ) : (
+    <>
+      <div class="d-ph">
+        <div>
+          <h1>
+            {p.code} <Badge tone={badge.tone} label={badge.label} />
+          </h1>
+          <p>
+            {p.contactName} · {KIND_LABEL[p.kind]} {formatRupiah(p.amount)} · {p.tripTitle}
+          </p>
+        </div>
+        <a
+          class="d-bt"
+          href={`/dashboard/reservasi/${p.bookingId}?balik=${encodeURIComponent(here)}`}
+        >
+          Buka reservasi
+        </a>
+      </div>
+
+      {flash && (
+        <div
+          class="d-flash"
+          data-tone={flash.tone}
+          role={flash.tone === 'bad' ? 'alert' : 'status'}
+        >
+          <Icon name={flash.tone === 'ok' ? 'check' : 'alert'} size={16} />
+          <span>{flash.text}</span>
+        </div>
+      )}
+
+      <div class="d-cols p-cols">
+        <div class="d-stack">
+          <section class="d-pn" aria-labelledby="judul-transaksi">
+            <header>
+              <h2 id="judul-transaksi">Rincian transaksi</h2>
+            </header>
+            <div class="d-sec">
+              <dl>
+                <div class="d-rw">
+                  <dt>Kode reservasi</dt>
+                  <dd>{p.code}</dd>
+                </div>
+                <div class="d-rw">
+                  <dt>Jenis pembayaran</dt>
+                  <dd>{KIND_LABEL[p.kind]}</dd>
+                </div>
+                <div class="d-rw">
+                  <dt>Nominal</dt>
+                  <dd>
+                    {formatRupiah(p.amount)}
+                    <small>dari total {formatRupiah(p.totalAmount)} (sudah termasuk PPN)</small>
+                  </dd>
+                </div>
+                <div class="d-rw">
+                  <dt>Metode</dt>
+                  <dd>{p.method === 'bank_transfer' || !p.method ? 'Transfer bank' : p.method}</dd>
+                </div>
+                <div class="d-rw">
+                  <dt>Status</dt>
+                  <dd>
+                    <Badge tone={badge.tone} label={badge.label} />
+                  </dd>
+                </div>
+                <div class="d-rw">
+                  <dt>Diunggah</dt>
+                  <dd>{stamp(p.submittedAt, true)} WIB</dd>
+                </div>
+                <div class="d-rw">
+                  <dt>Diputuskan</dt>
+                  <dd>
+                    {decidedAt ? `${stamp(decidedAt, true)} WIB` : 'Belum diputuskan'}
+                    {review.decidedBy && <small>oleh {review.decidedBy}</small>}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </section>
+
+          <section class="d-pn" aria-labelledby="judul-reservasi">
+            <header>
+              <h2 id="judul-reservasi">Reservasi terkait</h2>
+              <a
+                class="ac"
+                href={`/dashboard/reservasi/${p.bookingId}?balik=${encodeURIComponent(here)}`}
+              >
+                Lihat reservasi
+              </a>
+            </header>
+            <div class="d-sec">
+              <dl>
+                <div class="d-rw">
+                  <dt>Pemesan</dt>
+                  <dd>{p.contactName}</dd>
+                </div>
+                <div class="d-rw">
+                  <dt>Email</dt>
+                  <dd>{b.contactEmail}</dd>
+                </div>
+                <div class="d-rw">
+                  <dt>Telepon</dt>
+                  <dd>{b.contactPhone}</dd>
+                </div>
+                <div class="d-rw">
+                  <dt>Trip</dt>
+                  <dd>{p.tripTitle}</dd>
+                </div>
+                <div class="d-rw">
+                  <dt>Berangkat</dt>
+                  <dd>
+                    {p.departureDate ? dateWithDay(p.departureDate) : 'Tanggal belum ditentukan'} ·{' '}
+                    {p.seatCount} peserta
+                  </dd>
+                </div>
+                <div class="d-rw">
+                  <dt>Uang muka ({b.dpPercent}%)</dt>
+                  <dd>{formatRupiah(b.dpAmount)}</dd>
+                </div>
+              </dl>
+            </div>
+          </section>
+
+          {review.participants.length > 0 && (
+            <section class="d-pn" aria-labelledby="judul-peserta">
+              <header>
+                <h2 id="judul-peserta">Peserta</h2>
+                <span class="d-help">{review.participants.length} orang</span>
+              </header>
+              <div class="d-sec">
+                <ul>
+                  {review.participants.map((x) => (
+                    <li class="d-li">
+                      <span>
+                        {x.fullName}
+                        {x.kind === 'child' ? ' (anak)' : x.kind === 'infant' ? ' (bayi)' : ''}
+                        {x.specialNeeds ? ` · ${x.specialNeeds}` : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          )}
+
+          {timeline.length > 0 && (
+            <section class="d-pn" aria-labelledby="judul-riwayat">
+              <header>
+                <h2 id="judul-riwayat">Riwayat {p.code}</h2>
+              </header>
+              <ul class="p-tl">
+                {timeline.map((e) => (
+                  <li>
+                    <i aria-hidden="true" />
+                    <div>
+                      <b>{eventLabel(e.action)}</b>
+                      <span class="d-help">
+                        {stamp(e.at, true)} WIB{e.actorName ? ` · ${e.actorName}` : ''}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+
+        <PaymentDetail
+          review={review}
+          now={now}
+          closeHref={back}
+          back={back}
+          linkCode={false}
+          reasonError={reasonError}
+        />
+      </div>
+    </>
+  )}
+</Dashboard>
+
+<script>
+  import '../../../../scripts/dashboard';
+</script>

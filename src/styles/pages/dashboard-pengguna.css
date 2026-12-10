@@ -131,9 +131,6 @@
 }
 
 /* Kolom pengguna diberi ruang; peran dan status tidak dipecah. */
-.u-tbl tbody th {
-  min-width: 220px;
-}
 .u-tbl td:nth-child(2),
 .u-tbl td:nth-child(3) {
   white-space: nowrap;
@@ -219,4 +216,84 @@
 }
 .u-confirm .j-acts {
   justify-content: flex-end;
+}
+
+/* Menu aksi per baris. */
+.u-menu {
+  position: relative;
+  display: inline-block;
+}
+.u-menu summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 2px 10px;
+  border-radius: 6px;
+  font-weight: 700;
+}
+.u-menu summary::-webkit-details-marker {
+  display: none;
+}
+.u-menu summary:hover,
+.u-menu[open] summary {
+  background: var(--color-dash-hover);
+}
+.u-menu > div {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 170px;
+  padding: 8px;
+  border: 1px solid var(--color-dash-border);
+  border-radius: 10px;
+  background: var(--color-dash-surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+}
+.u-menu form {
+  display: flex;
+  margin: 0;
+}
+.u-menu .d-bt {
+  width: 100%;
+  justify-content: flex-start;
+}
+.u-role[data-off] {
+  background: none;
+  box-shadow: none;
+  color: var(--color-dash-muted);
+}
+.u-2fa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 14px;
+}
+.u-2fa small {
+  display: block;
+  color: var(--color-dash-muted);
+  font-size: 12px;
+}
+/* Daftar pengguna: pengguna, peran, terakhir aktif, status, aksi. */
+.d-tbl.u-tbl th:nth-child(1) {
+  width: 36%;
+}
+.d-tbl.u-tbl th:nth-child(2) {
+  width: 20%;
+}
+.d-tbl.u-tbl th:nth-child(3) {
+  width: 20%;
+}
+.d-tbl.u-tbl th:nth-child(4) {
+  width: 16%;
+}
+.d-tbl.u-tbl th:nth-child(5) {
+  width: 8%;
+}
+ul.u-notes {
+  padding: 12px 20px 8px;
 }

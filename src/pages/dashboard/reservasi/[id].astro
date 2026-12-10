@@ -9,6 +9,7 @@ import '../../../styles/pages/dashboard-reservasi.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Badge from '../../../components/dashboard/Badge.astro';
 import Icon from '../../../components/dashboard/Icon.astro';
+import ProofDialog from '../../../components/dashboard/ProofDialog.astro';
 import {
   ago,
   bookingTone,
@@ -51,7 +52,16 @@ if ('response' in g) return g.response;
 const db = getDb();
 const detail = await getReservation(db, Astro.params.id ?? '');
 const flash = cancelFlash(Astro.url.searchParams.get('hasil'), Astro.url.searchParams.get('galat'));
-const back = safeBack(Astro.url.searchParams.get('balik'));
+// Halaman ini dibuka dari daftar Reservasi atau dari tabel Pembayaran; tombol Kembali mengikuti asalnya.
+const backRaw = Astro.url.searchParams.get('balik');
+// Asal kembali: daftar Pembayaran, halaman Pelunasan dan Refund, atau (bawaan) daftar Reservasi.
+const origin = backRaw?.startsWith('/dashboard/pembayaran')
+  ? ({ base: '/dashboard/pembayaran', label: 'Pembayaran' } as const)
+  : backRaw?.startsWith('/dashboard/refund')
+    ? ({ base: '/dashboard/refund', label: 'Pelunasan dan Refund' } as const)
+    : ({ base: '/dashboard/reservasi', label: 'Reservasi' } as const);
+const back = safeBack(backRaw, origin.base);
+const backLabel = origin.label;
 const now = new Date();
 if (!detail) Astro.response.status = 404;
 
@@ -100,6 +110,11 @@ const resendKind = b ? resendKindOf(b, now) : null;
 const partyEditable = !!b && partyChangeable(b, now) && !awaiting;
 const holding = !!b && ['pending_payment', 'confirmed', 'completed'].includes(b.status);
 
+const unitPriceOf = (kind: keyof typeof PARTICIPANT_LABEL) => {
+  const line = b?.priceLines.find((l) => l.label === PARTICIPANT_LABEL[kind]);
+  return line ? formatRupiah(line.unitPrice) : '-';
+};
+
 // Booking yang masih menagih sisa pembayaran (selain itu sisa dan batas pelunasan tidak ditampilkan).
 const billing = !!b && ['pending_payment', 'confirmed', 'needs_attention'].includes(b.status);
 
@@ -123,7 +138,7 @@ if (detail && b) {
   active="reservasi"
 >
   <a class="r-back" href={back}>
-    <Icon name="arrow" size={14} /> Kembali ke Reservasi
+    <Icon name="arrow" size={14} /> Kembali ke {backLabel}
   </a>
 
   {!detail || !b ? (
@@ -138,22 +153,41 @@ if (detail && b) {
     </section>
   ) : (
     <>
-      <div>
-        <div class="r-head">
-          <h1>{b.code}</h1>
-          <Badge tone={bookingTone(b.status)} label={BOOKING_STATUS_LABEL[b.status]} />
-        </div>
-        <p class="r-sub">
-          {b.contactName} · {b.seatCount} peserta · {tripTitle}
-          {schedule && ` · ${dateWithDay(schedule.departureDate)}`}
-        </p>
-        {summaryAvailable(b.status) && (
+      <div class="r-top-bar">
+        <div>
+          <div class="r-head">
+            <h1>{b.code}</h1>
+            <Badge tone={bookingTone(b.status)} label={BOOKING_STATUS_LABEL[b.status]} />
+          </div>
           <p class="r-sub">
-            <a href={`${selfPath}/ringkasan.pdf`} download>
-              Unduh ringkasan reservasi (PDF)
-            </a>
+            {b.contactName} · {b.seatCount} peserta · {tripTitle}
+            {schedule && ` · ${dateWithDay(schedule.departureDate)}`}
           </p>
-        )}
+        </div>
+        <div class="d-row">
+          {summaryAvailable(b.status) ? (
+            <a class="d-bt" href={`${selfPath}/ringkasan.pdf`} download>
+              <Icon name="download" size={16} /> Unduh ringkasan
+            </a>
+          ) : (
+            <button
+              type="button"
+              class="d-bt"
+              disabled
+              title="Ringkasan PDF tersedia untuk reservasi Confirmed dan Selesai"
+            >
+              <Icon name="download" size={16} /> Unduh ringkasan
+            </button>
+          )}
+          {resendKind && (
+            <form method="post" action={`${selfPath}/kirim-ulang`} data-once>
+              <button class="d-bt" data-tone="primary" type="submit">
+                <Icon name="arrow" size={16} />
+                {resendKind === 'konfirmasi' ? 'Kirim ulang konfirmasi' : 'Kirim ulang tagihan DP'}
+              </button>
+            </form>
+          )}
+        </div>
       </div>
 
       {flash && (
@@ -182,6 +216,9 @@ if (detail && b) {
           <section class="d-pn" aria-labelledby="h-ringkasan">
             <header>
               <h2 id="h-ringkasan">Ringkasan perjalanan</h2>
+              <a class="ac" href="/dashboard/jadwal">
+                Lihat jadwal
+              </a>
             </header>
             <dl class="r-grid2">
               <div class="d-rw">
@@ -246,6 +283,9 @@ if (detail && b) {
                     <th scope="col">Nama</th>
                     <th scope="col">Jenis</th>
                     <th scope="col">Kebutuhan khusus</th>
+                    <th scope="col" class="num">
+                      Harga
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -259,6 +299,7 @@ if (detail && b) {
                       <td class={p.specialNeeds ? undefined : 'r-muted'}>
                         {p.specialNeeds ?? 'Tidak ada'}
                       </td>
+                      <td class="num">{unitPriceOf(p.kind)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -378,11 +419,32 @@ if (detail && b) {
                         </th>
                         <td class="num">{formatRupiah(p.amount)}</td>
                         <td>
-                          {p.method ?? '-'}
+                          {p.method
+                            ? (MANUAL_METHOD_LABEL[p.method as keyof typeof MANUAL_METHOD_LABEL] ??
+                              p.method)
+                            : '-'}
                           <span class="sub">
                             {p.hasProof
                               ? `Bukti ${p.proofSize ? formatBytes(p.proofSize) : 'terunggah'}`
                               : 'Belum ada bukti'}
+                            {p.hasProof && (
+                              <>
+                                {' · '}
+                                <a
+                                  class="ac"
+                                  href={`/dashboard/pembayaran/${p.id}/bukti`}
+                                  target="_blank"
+                                  rel="noopener"
+                                  data-proof-open={
+                                    p.proofMime?.startsWith('image/')
+                                      ? `dlg-bukti-${p.id}`
+                                      : undefined
+                                  }
+                                >
+                                  Lihat
+                                </a>
+                              </>
+                            )}
                           </span>
                         </td>
                         <td class={p.verifiedAt ? undefined : 'r-muted'}>
@@ -398,6 +460,28 @@ if (detail && b) {
                 </tbody>
               </table>
             )}
+            {detail.payments
+              .filter((p) => p.hasProof && p.proofMime?.startsWith('image/'))
+              .map((p) => (
+                <ProofDialog
+                  id={`dlg-bukti-${p.id}`}
+                  title={`Bukti ${KIND_LABEL[p.kind]} ${detail.booking.code}`}
+                  url={`/dashboard/pembayaran/${p.id}/bukti`}
+                  alt={`Bukti ${KIND_LABEL[p.kind]} ${detail.booking.code} dari ${detail.booking.contactName}`}
+                  meta={`${formatRupiah(p.amount)}${p.proofSize ? ` · ${formatBytes(p.proofSize)}` : ''}`}
+                />
+              ))}
+          </section>
+
+          <section class="d-pn" aria-labelledby="h-catatan">
+            <header>
+              <h2 id="h-catatan">Catatan internal</h2>
+              <span class="d-soon">Segera</span>
+            </header>
+            <div class="d-empty">Catatan tim untuk reservasi ini belum tersedia.</div>
+            <p class="d-note">
+              Catatan hanya akan terlihat oleh tim internal dan tidak dikirim ke pemesan.
+            </p>
           </section>
         </div>
 
@@ -611,15 +695,24 @@ if (detail && b) {
                 </a>
               </p>
             )}
+            <div class="r-acts r-tight">
+              <button type="button" class="d-bt" disabled title="Catatan internal segera hadir">
+                <Icon name="plus" size={16} /> Tambah catatan <span class="d-soon">Segera</span>
+              </button>
+            </div>
             {editable && (
-              <a class="d-bt" href={`${selfPath}/ubah`}>
-                Ubah data pemesan dan peserta
-              </a>
+              <div class="r-acts r-tight">
+                <a class="d-bt" href={`${selfPath}/ubah`}>
+                  Ubah data pemesan dan peserta
+                </a>
+              </div>
             )}
             {partyEditable && (
-              <a class="d-bt" href={`${selfPath}/jumlah`}>
-                Ubah jumlah peserta
-              </a>
+              <div class="r-acts r-tight">
+                <a class="d-bt" href={`${selfPath}/jumlah`}>
+                  Ubah jumlah peserta
+                </a>
+              </div>
             )}
             {extendable && (
               <details class="r-cancel">

@@ -10,6 +10,8 @@ interface Props {
   active?: string;
   /** Jumlah pembayaran menunggu verifikasi untuk lencana menu Pembayaran. */
   awaiting?: number;
+  /** Jumlah booking menunggu DP, untuk lencana menu Reservasi. */
+  deposits?: number;
   /** Jumlah permintaan Private Trip berstatus Pending Review untuk lencana menu Request. */
   requests?: number;
   /** Jumlah permintaan akses (layar Masuk) menunggu keputusan Owner, untuk lencana menu Pengguna. */
@@ -18,16 +20,14 @@ interface Props {
   messages?: number;
   /** Ulasan pelanggan yang menunggu diperiksa. */
   reviews?: number;
-  /** Jumlah refund yang menunggu persetujuan atau transfer, untuk lencana menu Refund. */
-  refunds?: number;
 }
 const {
   staff,
   active,
   awaiting = 0,
+  deposits = 0,
   requests = 0,
   access = 0,
-  refunds = 0,
   messages = 0,
   reviews = 0,
 } = Astro.props;
@@ -67,16 +67,16 @@ const groups = navFor(staff.role);
                     <Icon name={item.icon} />
                   </span>
                   <span class="lb">{item.label}</span>
+                  {item.key === 'reservasi' && deposits > 0 && (
+                    <span class="c">
+                      {deposits}
+                      <span class="d-sr"> menunggu pembayaran</span>
+                    </span>
+                  )}
                   {item.key === 'request' && requests > 0 && (
                     <span class="c">
                       {requests}
                       <span class="d-sr"> menunggu ditinjau</span>
-                    </span>
-                  )}
-                  {item.key === 'refund' && refunds > 0 && (
-                    <span class="c">
-                      {refunds}
-                      <span class="d-sr"> menunggu keputusan atau transfer</span>
                     </span>
                   )}
                   {item.key === 'kotak-masuk' && messages > 0 && (
@@ -121,15 +121,37 @@ const groups = navFor(staff.role);
       </>
     ))}
   </nav>
-  <div class="d-user">
-    <span class="d-av" aria-hidden="true">
-      {initials(staff.name)}
-    </span>
-    <div class="ui">
-      <div class="un">{staff.name}</div>
-      <div class="ur">{ROLE_LABEL[staff.role]}</div>
+  <!-- Menu akun: <details> bawaan peramban, jalan tanpa JavaScript. -->
+  <details class="d-user">
+    <summary>
+      <span class="d-av" aria-hidden="true">
+        {initials(staff.name)}
+      </span>
+      <span class="ui">
+        <span class="un">{staff.name}</span>
+        <span class="ur">{ROLE_LABEL[staff.role]}</span>
+      </span>
+      <Icon name="chevron" size={16} />
+      <span class="d-sr">Menu akun</span>
+    </summary>
+    <div class="d-um">
+      <a class="d-ni" href="/dashboard/keamanan/2fa">
+        <span class="ic">
+          <Icon name="shield" />
+        </span>
+        <span class="lb">Keamanan akun</span>
+      </a>
+      <!-- Keluar lewat POST (dilindungi cek asal): sesi dihapus di server, bukan sekadar cookie dibuang. -->
+      <form method="post" action="/dashboard/keluar">
+        <button type="submit" class="d-ni">
+          <span class="ic">
+            <Icon name="logout" />
+          </span>
+          <span class="lb">Keluar</span>
+        </button>
+      </form>
     </div>
-  </div>
+  </details>
 </aside>
 
 <script>

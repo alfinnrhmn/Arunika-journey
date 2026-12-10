@@ -49,7 +49,7 @@ test('booking Open Trip sampai Confirmed setelah staf menyetujui DP', async ({ p
     .first()
     .click();
   staff.once('dialog', (d) => void d.accept());
-  await staff.getByRole('button', { name: 'Setujui pembayaran' }).click();
+  await staff.getByRole('button', { name: 'Verifikasi pembayaran' }).click();
   await expect(staff.getByRole('status').filter({ hasText: /disetujui/i })).toBeVisible();
 
   await staff.goto(`/dashboard/reservasi?q=${code}`);

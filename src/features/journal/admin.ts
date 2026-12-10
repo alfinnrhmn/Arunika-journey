@@ -13,7 +13,7 @@ import {
 } from '../../server/db/schema';
 import { slugify } from '../destinations/admin';
 import { mediaChoices, siteMediaIds } from '../media';
-import { blocksOf, bodyImageKeys, bodyToText, parseBody, storedBody } from './body';
+import { blocksOf, bodyImageKeys, bodyToText, parseBody, readMinutesOf, storedBody } from './body';
 
 /**
  * Jurnal di dashboard (izin `konten.kelola`, diperiksa pemanggil): daftar, tulis/ubah, terbitkan sekarang, jadwalkan,
@@ -516,7 +516,15 @@ const escapeLike = (s: string) => s.replace(/[\\%_]/g, '\\$&');
 
 export async function listPosts(
   db: Executor,
-  filters: { tab?: PostTab; q?: string; page?: number; pageSize?: number; now?: Date } = {},
+  filters: {
+    tab?: PostTab;
+    q?: string;
+    /** Slug topik (utama atau tambahan). */
+    topic?: string;
+    page?: number;
+    pageSize?: number;
+    now?: Date;
+  } = {},
 ) {
   const now = filters.now ?? new Date();
   const tab = filters.tab ?? 'semua';
@@ -528,7 +536,11 @@ export async function listPosts(
         sql`${posts.slug} ilike ${`%${escapeLike(text)}%`}`,
       )
     : undefined;
-  const base = and(isNull(posts.deletedAt), search);
+  // Nama tabel ditulis lengkap: Drizzle membuang awalan tabel pada subquery berkorelasi.
+  const byTopic = filters.topic
+    ? sql`exists (select 1 from post_topics pt join topics t on t.id = pt.topic_id where pt.post_id = "posts"."id" and t.slug = ${filters.topic})`
+    : undefined;
+  const base = and(isNull(posts.deletedAt), search, byTopic);
   const where = and(base, tabCondition(tab, now));
 
   const [totalRow] = await db.select({ n: count() }).from(posts).where(where);
@@ -547,12 +559,22 @@ export async function listPosts(
       publishedAt: posts.publishedAt,
       updatedAt: posts.updatedAt,
       topicName: topics.name,
+      topicNames: sql<
+        string[]
+      >`array(select t.name from post_topics pt join topics t on t.id = pt.topic_id where pt.post_id = "posts"."id" order by pt.position)`,
       authorName: posts.authorName,
       authorUser: users.name,
+      body: posts.body,
+      destinationName: destinations.name,
+      coverKey: sql<
+        string | null
+      >`coalesce(${media.variants}->'thumb'->>'key', ${media.storageKey})`,
     })
     .from(posts)
     .leftJoin(topics, eq(topics.id, posts.topicId))
     .leftJoin(users, eq(users.id, posts.authorId))
+    .leftJoin(destinations, eq(destinations.id, posts.destinationId))
+    .leftJoin(media, eq(media.id, posts.coverMediaId))
     .where(where)
     .orderBy(desc(posts.updatedAt), desc(posts.id))
     .limit(pageSize)
@@ -567,7 +589,11 @@ export async function listPosts(
     counts[t] = Number(row?.n ?? 0);
   }
   return {
-    items: items.map((r) => ({ ...r, view: postView(r.status, r.publishAt, now) })),
+    items: items.map(({ body, ...r }) => ({
+      ...r,
+      readMinutes: readMinutesOf(blocksOf(body)),
+      view: postView(r.status, r.publishAt, now),
+    })),
     total,
     page,
     pageSize,
@@ -648,4 +674,18 @@ export async function postFormOptions(db: Executor) {
     mediaChoices(db),
   ]);
   return { topics: topicList, destinations: destList, trips: tripList, photos };
+}
+
+/** Topik beserta jumlah cerita (panel Topik di daftar Jurnal). */
+export async function topicOverview(db: Executor) {
+  const rows = await db
+    .select({
+      slug: topics.slug,
+      name: topics.name,
+      showInFilter: topics.showInFilter,
+      stories: sql<number>`(select count(*) from post_topics pt join posts p on p.id = pt.post_id where pt.topic_id = "topics"."id" and p.deleted_at is null)::int`,
+    })
+    .from(topics)
+    .orderBy(asc(topics.position), asc(topics.name));
+  return rows.map((r) => ({ ...r, stories: Number(r.stories) }));
 }

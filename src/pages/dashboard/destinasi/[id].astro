@@ -113,10 +113,6 @@ const photos = d ? await mediaChoices(db) : [];
   crumb={['Katalog', 'Destinasi', d ? d.name : 'Tidak ditemukan']}
   active="destinasi"
 >
-  <a class="r-back" href="/dashboard/destinasi">
-    <Icon name="arrow" size={14} /> Kembali ke Destinasi
-  </a>
-
   {flash && (
     <div class="d-flash" data-tone={flash.tone} role={flash.tone === 'bad' ? 'alert' : 'status'}>
       <Icon name={flash.tone === 'bad' ? 'alert' : 'check'} size={16} />
@@ -136,86 +132,89 @@ const photos = d ? await mediaChoices(db) : [];
     </section>
   ) : (
     <>
-      <div>
-        <div class="r-head">
-          <h1>{d.name}</h1>
-          <Badge
-            tone={d.status === 'published' ? 'ok' : 'neutral'}
-            label={d.status === 'published' ? 'Terbit' : 'Draf'}
-          />
+      <div class="d-ph">
+        <div>
+          <div class="r-head">
+            <h1>{d.name}</h1>
+            <Badge
+              tone={d.status === 'published' ? 'ok' : 'neutral'}
+              label={d.status === 'published' ? 'Terbit' : 'Draf'}
+            />
+          </div>
+          <p class="r-sub">/destinasi/{d.slug}</p>
         </div>
-        <p class="r-sub">/destinasi/{d.slug}</p>
+        <div class="d-row">
+          <a class="d-bt" data-tone="ghost" href="/dashboard/destinasi">
+            Kembali
+          </a>
+          <button class="d-bt" data-tone="primary" type="submit" form="dest-form">
+            <Icon name="check" size={16} /> Simpan perubahan
+          </button>
+        </div>
       </div>
 
-      <div class="d-cols">
-        <div class="d-stack">
-          <DestinationForm
-            action={self}
-            values={values}
-            issues={issues}
-            submit="Simpan perubahan"
-            aksi="simpan"
-            slugWarning={d.status === 'published'}
-            photos={photos}
-          />
-        </div>
-
-        <div class="d-stack">
-          <section class="d-pn" aria-labelledby="h-paket">
-            <header>
-              <h2 id="h-paket">Paket terkait</h2>
-              <span class="d-help">{linked.length} paket</span>
-            </header>
-            {linked.length === 0 ? (
-              <div class="d-empty">
-                <b>Belum ada paket</b>
-                Paket yang memakai destinasi ini tampil di sini.
-              </div>
-            ) : (
-              <table class="d-tbl">
-                <caption class="d-sr">Paket trip yang memakai destinasi ini</caption>
-                <tbody>
-                  {linked.map((t) => (
-                    <tr>
-                      <th scope="row">{t.title}</th>
-                      <td>
-                        {t.type === 'open' ? 'Open Trip' : 'Private Trip'} ·{' '}
-                        {t.status === 'published' ? 'Terbit' : 'Draf'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
-
-          <section class="d-pn" aria-labelledby="h-hapus">
-            <header>
-              <h2 id="h-hapus">Hapus destinasi</h2>
-            </header>
-            <div class="j-stack">
-              {linked.length > 0 ? (
-                <p class="d-help">
-                  Destinasi ini masih dipakai {linked.length} paket, jadi belum bisa dihapus.
-                  Lepaskan dari paketnya dulu.
-                </p>
-              ) : (
-                <form
-                  method="post"
-                  action={self}
-                  data-once
-                  data-confirm={`Hapus destinasi ${d.name}? Destinasi tidak tampil lagi di situs dan daftar ini.`}
-                >
-                  <input type="hidden" name="aksi" value="hapus" />
-                  <button class="d-bt" data-tone="danger" type="submit">
-                    Hapus destinasi
-                  </button>
-                </form>
-              )}
+      <DestinationForm
+        action={self}
+        values={values}
+        issues={issues}
+        aksi="simpan"
+        slugWarning={d.status === 'published'}
+        photos={photos}
+      >
+        <section class="d-pn" aria-labelledby="h-paket">
+          <header>
+            <h2 id="h-paket">Paket terkait</h2>
+            <span class="d-help">{linked.length} paket</span>
+          </header>
+          {linked.length === 0 ? (
+            <div class="d-empty">
+              <b>Belum ada paket</b>
+              Paket yang memakai destinasi ini tampil di sini.
             </div>
-          </section>
-        </div>
-      </div>
+          ) : (
+            <table class="d-tbl">
+              <caption class="d-sr">Paket trip yang memakai destinasi ini</caption>
+              <tbody>
+                {linked.map((t) => (
+                  <tr>
+                    <th scope="row">{t.title}</th>
+                    <td>
+                      {t.type === 'open' ? 'Open Trip' : 'Private Trip'} ·{' '}
+                      {t.status === 'published' ? 'Terbit' : 'Draf'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+
+        <section class="d-pn" aria-labelledby="h-hapus">
+          <header>
+            <h2 id="h-hapus">Hapus destinasi</h2>
+          </header>
+          <div class="j-stack">
+            {linked.length > 0 ? (
+              <p class="d-help">
+                Destinasi ini masih dipakai {linked.length} paket, jadi belum bisa dihapus. Lepaskan
+                dari paketnya dulu.
+              </p>
+            ) : (
+              <form
+                method="post"
+                action={self}
+                data-once
+                data-confirm={`Hapus destinasi ${d.name}? Destinasi tidak tampil lagi di situs dan daftar ini.`}
+              >
+                <input type="hidden" name="aksi" value="hapus" />
+                <button class="d-bt" data-tone="danger" type="submit">
+                  Hapus destinasi
+                </button>
+              </form>
+            )}
+          </div>
+        </section>
+      </DestinationForm>
     </>
   )}
 </Dashboard>

@@ -78,6 +78,22 @@ const DESTINATIONS: Record<string, { name: string; region: string }> = {
   ubud: { name: 'Ubud', region: 'Bali' },
 };
 
+/** Kategori audiens contoh (kunci dari src/features/trips/categories.ts) untuk mencoba filter /trips. */
+const CATEGORIES: Record<string, string[]> = {
+  'bromo-sunrise-experience': ['pasangan', 'remaja', 'alam-satwa'],
+  'dieng-golden-sunrise': ['pasangan', 'pasangan-muda', 'alam-satwa'],
+  'yogyakarta-heritage-weekend': ['keluarga', 'pasangan'],
+  'karimunjawa-island-escape': ['keluarga', 'alam-satwa'],
+  'ijen-blue-fire-sunrise': ['remaja', 'solo', 'alam-satwa'],
+  'borobudur-sunrise-day-trip': ['keluarga', 'anak-kecil'],
+  'malang-highland-escape': ['pasangan-muda', 'keluarga'],
+  'banyuwangi-savana-dan-pantai': ['remaja', 'solo', 'alam-satwa'],
+  'wonosobo-family-trip': ['keluarga', 'anak-kecil'],
+  'honeymoon-di-karimunjawa': ['honeymoon', 'pasangan', 'premium'],
+  'yogyakarta-untuk-remaja': ['remaja'],
+  'ubud-retreat': ['solo', 'premium', 'pasangan'],
+};
+
 // Urutan, harga, jadwal, dan sisa kursi sama dengan kartu di desain Trip Listing.
 const TRIPS: Seed[] = [
   {
@@ -487,6 +503,7 @@ try {
           : 'Dikabari lewat email setelah booking (contoh)',
         difficulty: isBromo ? 'ringan sampai sedang' : null,
         badge: t.badge ?? null,
+        categories: CATEGORIES[t.slug] ?? [],
         summary: isBromo
           ? BROMO.tagline
           : `${t.title}: perjalanan terorganisir dengan harga per orang yang jelas.`,

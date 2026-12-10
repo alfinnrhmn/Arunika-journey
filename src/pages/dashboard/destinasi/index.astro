@@ -1,7 +1,7 @@
 ---
-// Daftar Destinasi (frame Doop "Dashboard 37"): tab Semua/Terbit/Draf, pencarian nama atau wilayah, jumlah paket
-// terkait. Semua lewat GET, jadi bekerja tanpa JavaScript. Data milik features/destinations/admin.ts. Foto, kolom
-// "oleh" (siapa yang mengubah), dan tombol hapus di baris belum ada: ubah dan hapus dari halaman Ubah.
+// Daftar Destinasi (frame Doop "Dashboard 37"): tab Semua/Terbit/Draf, pencarian nama atau wilayah, foto, jumlah paket
+// terkait, dan pengubah terakhir. Semua lewat GET, jadi bekerja tanpa JavaScript. Data milik
+// features/destinations/admin.ts. Hapus dikonfirmasi di halaman Ubah; halaman destinasi publik belum ada.
 // Izin `paket.konten` dicek di server.
 import '../../../styles/pages/dashboard-reservasi.css';
 import '../../../styles/pages/dashboard-jadwal.css';
@@ -15,6 +15,7 @@ import {
   listDestinations,
   parseDestinationTab,
 } from '../../../features/destinations/admin';
+import { mediaUrl } from '../../../lib/photo';
 import { guard } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
 
@@ -45,7 +46,7 @@ const anyFilter = !!q || tab !== 'semua';
       <p>{counts.semua} destinasi dipakai di halaman Paket Trip dan Dokumentasi.</p>
     </div>
     <a class="d-bt" data-tone="primary" href="/dashboard/destinasi/baru">
-      Tambah destinasi
+      <Icon name="plus" size={16} /> Tambah destinasi
     </a>
   </div>
 
@@ -82,9 +83,11 @@ const anyFilter = !!q || tab !== 'semua';
           value={q}
         />
       </div>
-      <button class="d-bt" type="submit">
-        Terapkan
-      </button>
+      <noscript>
+        <button class="d-bt" type="submit">
+          Terapkan
+        </button>
+      </noscript>
       {anyFilter && (
         <a class="d-bt" data-tone="ghost" href="/dashboard/destinasi">
           Hapus filter
@@ -119,7 +122,7 @@ const anyFilter = !!q || tab !== 'semua';
         )}
       </div>
     ) : (
-      <table class="d-tbl">
+      <table class="d-tbl ds-tbl">
         <caption class="d-sr">Daftar destinasi menurut waktu diubah</caption>
         <thead>
           <tr>
@@ -130,17 +133,26 @@ const anyFilter = !!q || tab !== 'semua';
             </th>
             <th scope="col">Status</th>
             <th scope="col">Terakhir diubah</th>
-            <th scope="col">
-              <span class="d-sr">Ubah</span>
-            </th>
+            <th scope="col">Aksi</th>
           </tr>
         </thead>
         <tbody>
           {items.map((d) => (
             <tr>
               <th scope="row">
-                {d.name}
-                <span class="sub">/destinasi/{d.slug}</span>
+                <span class="ds-name">
+                  <span class="ds-thumb" aria-hidden="true">
+                    {d.photoKey ? (
+                      <img src={mediaUrl(d.photoKey)} alt="" loading="lazy" />
+                    ) : (
+                      <Icon name="image" size={16} />
+                    )}
+                  </span>
+                  <span>
+                    {d.name}
+                    <span class="sub">/destinasi/{d.slug}</span>
+                  </span>
+                </span>
               </th>
               <td>{d.region ?? <span class="d-help">Belum diisi</span>}</td>
               <td class="num">{d.tripCount}</td>
@@ -150,11 +162,30 @@ const anyFilter = !!q || tab !== 'semua';
                   label={d.status === 'published' ? 'Terbit' : 'Draf'}
                 />
               </td>
-              <td>{stamp(d.updatedAt, true)}</td>
               <td>
-                <a class="ac" href={`/dashboard/destinasi/${d.id}`}>
-                  Ubah
-                </a>
+                {stamp(d.updatedAt, true)}
+                {d.updatedBy && <span class="sub">oleh {d.updatedBy}</span>}
+              </td>
+              <td>
+                <span class="ds-acts">
+                  <a href={`/dashboard/destinasi/${d.id}`} title="Ubah">
+                    <Icon name="pencil" size={16} />
+                    <span class="d-sr">Ubah {d.name}</span>
+                  </a>
+                  <span title="Halaman destinasi publik segera hadir" data-off>
+                    <Icon name="eye" size={16} />
+                  </span>
+                  {d.tripCount === 0 ? (
+                    <a href={`/dashboard/destinasi/${d.id}#h-hapus`} title="Hapus">
+                      <Icon name="trash" size={16} />
+                      <span class="d-sr">Hapus {d.name}</span>
+                    </a>
+                  ) : (
+                    <span title="Dipakai paket, belum bisa dihapus" data-off>
+                      <Icon name="trash" size={16} />
+                    </span>
+                  )}
+                </span>
               </td>
             </tr>
           ))}

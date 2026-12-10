@@ -40,7 +40,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       {
         key: 'ringkasan',
-        label: 'Ringkasan',
+        label: 'Dashboard',
         icon: 'home',
         href: '/dashboard',
         ability: 'ringkasan.lihat',
@@ -64,13 +64,6 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
         label: 'Pembayaran',
         icon: 'wallet',
         href: '/dashboard/pembayaran',
-        ability: 'pembayaran.verifikasi',
-      },
-      {
-        key: 'refund',
-        label: 'Refund',
-        icon: 'wallet',
-        href: '/dashboard/refund',
         ability: 'pembayaran.verifikasi',
       },
       {
@@ -118,6 +111,8 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
         ability: 'konten.kelola',
         href: '/dashboard/halaman',
       },
+      // Di desain ada menu Post terpisah; fiturnya kini ditangani Journal.
+      { key: 'post', label: 'Post', icon: 'pencil', ability: 'konten.kelola' },
       {
         key: 'journal',
         label: 'Journal',
@@ -171,13 +166,6 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
         icon: 'sliders',
         href: '/dashboard/pengaturan',
         ability: 'pengaturan.kelola',
-      },
-      {
-        key: 'audit',
-        label: 'Log Audit',
-        icon: 'shield',
-        href: '/dashboard/audit',
-        ability: 'audit.lihat',
       },
     ],
   },

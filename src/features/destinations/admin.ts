@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, ilike, isNull, ne, or, sql, type SQL } from 
 import { writeAudit } from '../../server/audit';
 import type { getDb } from '../../server/db';
 import type { Executor } from '../../server/db/codes';
-import { destinations, trips } from '../../server/db/schema';
+import { destinations, media, trips } from '../../server/db/schema';
 import { siteMediaIds } from '../media';
 
 /**
@@ -283,6 +283,8 @@ export interface DestinationRow {
   updatedAt: Date;
   /** Paket (belum dihapus) yang memakai destinasi ini. */
   tripCount: number;
+  photoKey: string | null;
+  updatedBy: string | null;
 }
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -317,8 +319,16 @@ export async function listDestinations(
       status: destinations.status,
       updatedAt: destinations.updatedAt,
       tripCount,
+      photoKey: sql<
+        string | null
+      >`coalesce(${media.variants}->'thumb'->>'key', ${media.storageKey})`,
+      // Nama pengubah terakhir diambil dari log audit.
+      updatedBy: sql<
+        string | null
+      >`(select u.name from audit_logs a join users u on u.id = a.actor_id where a.entity = 'destination' and a.entity_id = "destinations"."id"::text order by a.created_at desc limit 1)`,
     })
     .from(destinations)
+    .leftJoin(media, eq(media.id, destinations.heroMediaId))
     .where(and(...base, statusWhere))
     .orderBy(desc(destinations.updatedAt), asc(destinations.name));
 

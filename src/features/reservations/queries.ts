@@ -259,6 +259,8 @@ export interface ReservationDetail {
     verifiedByName: string | null;
     hasProof: boolean;
     proofSize: number | null;
+    /** Jenis berkas bukti (image/jpeg, application/pdf, ...); kosong bila belum ada bukti. */
+    proofMime: string | null;
   }[];
   /** Riwayat peristiwa dari log audit (booking dan pembayarannya), terlama di atas. */
   events: ReservationEvent[];
@@ -325,6 +327,7 @@ export async function getReservation(db: Executor, id: string): Promise<Reservat
         verifiedByName: users.name,
         proofMediaId: payments.proofMediaId,
         proofSize: media.size,
+        proofMime: media.mime,
       })
       .from(payments)
       .leftJoin(users, eq(users.id, payments.verifiedBy))
@@ -383,6 +386,7 @@ export async function getReservation(db: Executor, id: string): Promise<Reservat
       verifiedByName: p.verifiedByName,
       hasProof: !!p.proofMediaId,
       proofSize: p.proofSize,
+      proofMime: p.proofMime,
     })),
     events,
     receivedAmount,

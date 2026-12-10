@@ -23,6 +23,7 @@ import {
   tripItineraryDays,
   tripMedia,
   trips,
+  users,
 } from '../../server/db/schema';
 import type { ObjectStorage } from '../../server/storage';
 import { sniffImage } from './image';
@@ -156,16 +157,17 @@ const toItem = ({
 /** Daftar foto situs, terbaru dulu; `q` mencari di alt, keterangan, dan nama berkas. */
 export async function listMedia(
   db: Executor,
-  opts: { q?: string; page?: number } = {},
+  opts: { q?: string; page?: number; unused?: boolean } = {},
 ): Promise<{ items: MediaItem[]; total: number; page: number; pages: number }> {
   const q = (opts.q ?? '').trim().slice(0, 80);
   const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-  const where = q
-    ? and(
-        siteMedia,
-        or(ilike(media.alt, like), ilike(media.caption, like), ilike(media.storageKey, like)),
-      )
-    : siteMedia;
+  const where = and(
+    siteMedia,
+    q
+      ? or(ilike(media.alt, like), ilike(media.caption, like), ilike(media.storageKey, like))
+      : undefined,
+    opts.unused ? sql`${usageSql} = 0` : undefined,
+  );
   const [[totals], rows] = await Promise.all([
     db.select({ n: count() }).from(media).where(where),
     db
@@ -613,4 +615,23 @@ export async function mediaUsedBy(db: Executor, mediaId: string) {
       .where(and(eq(documentationItems.mediaId, mediaId), isNull(documentationItems.deletedAt))),
   ]);
   return { gallery, days, destinations: dest, documentation: docs };
+}
+
+/** Jumlah berkas dan total ukuran foto situs (judul halaman Pustaka Media). */
+export async function mediaTotals(db: Executor) {
+  const [row] = await db
+    .select({ files: count(), bytes: sql<string>`coalesce(sum(${media.size}), 0)` })
+    .from(media)
+    .where(siteMedia);
+  return { files: Number(row?.files ?? 0), bytes: Number(row?.bytes ?? 0) };
+}
+
+/** Nama staf pengunggah (null untuk foto bawaan). */
+export async function mediaUploader(db: Executor, mediaId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ name: users.name })
+    .from(media)
+    .innerJoin(users, eq(users.id, media.uploadedBy))
+    .where(eq(media.id, mediaId));
+  return row?.name ?? null;
 }

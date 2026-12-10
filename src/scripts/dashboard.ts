@@ -11,6 +11,9 @@ document.addEventListener('click', (event) => {
   const target = document.getElementById(button.getAttribute('aria-controls') ?? '');
   if (!(target instanceof HTMLTextAreaElement)) return;
   target.value = button.dataset.preset ?? '';
+  for (const other of button.parentElement?.querySelectorAll('[aria-pressed]') ?? []) {
+    other.setAttribute('aria-pressed', String(other === button));
+  }
   target.focus();
 });
 
@@ -23,11 +26,29 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-once]')
     }
     // Ditunda satu tick agar pengiriman form tidak terganggu penonaktifan tombol.
     setTimeout(() => {
-      for (const b of form.querySelectorAll<HTMLButtonElement>('button[type=submit]')) {
-        b.disabled = true;
+      // `form.elements` juga memuat tombol di luar form yang menunjuknya lewat atribut `form`.
+      for (const b of form.elements) {
+        if (b instanceof HTMLButtonElement && b.type === 'submit') b.disabled = true;
       }
     }, 0);
   });
+}
+
+// Bukti pembayaran: "Lihat" membuka gambar di jendela pop-up halaman ini. Tanpa JavaScript tautannya tetap membuka
+// berkas di tab baru. Gambar baru dimuat saat jendela dibuka; klik di luar kotak atau Esc menutupnya.
+for (const opener of document.querySelectorAll<HTMLElement>('[data-proof-open]')) {
+  const dialog = document.getElementById(opener.dataset.proofOpen ?? '');
+  if (!(dialog instanceof HTMLDialogElement)) continue;
+  opener.addEventListener('click', (event) => {
+    event.preventDefault();
+    const image = dialog.querySelector<HTMLImageElement>('img[data-src]');
+    if (image && !image.getAttribute('src')) image.src = image.dataset.src ?? '';
+    dialog.showModal();
+  });
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.querySelector('[data-dialog-close]')?.addEventListener('click', () => dialog.close());
 }
 
 // Filter daftar (pilihan bulan dan trip): terapkan begitu berubah. Tombol "Terapkan" tetap ada untuk tanpa JS.
@@ -42,6 +63,45 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-autosub
     }
   });
 }
+
+// Pustaka Media: berkas yang diseret ke kotak unggah mengisi pilihan berkasnya (diunggah lewat tombol).
+const drop = document.querySelector<HTMLElement>('.m-drop');
+const dropInput = drop?.querySelector<HTMLInputElement>('input[type=file]');
+if (drop && dropInput) {
+  for (const type of ['dragenter', 'dragover'] as const) {
+    drop.addEventListener(type, (e) => {
+      e.preventDefault();
+      drop.setAttribute('data-over', '');
+    });
+  }
+  drop.addEventListener('dragleave', () => drop.removeAttribute('data-over'));
+  drop.addEventListener('drop', (e) => {
+    e.preventDefault();
+    drop.removeAttribute('data-over');
+    const file = e.dataTransfer?.files[0];
+    if (!file) return;
+    const files = new DataTransfer();
+    files.items.add(file);
+    dropInput.files = files.files;
+  });
+}
+
+// Pustaka Media: salin alamat berkas (alamat penuh) ke papan klip.
+document
+  .querySelector<HTMLButtonElement>('[data-copy-link]')
+  ?.addEventListener('click', async (e) => {
+    const button = e.currentTarget as HTMLButtonElement;
+    const label = button.textContent ?? '';
+    try {
+      await navigator.clipboard.writeText(
+        new URL(button.dataset.copyLink ?? '', location.origin).href,
+      );
+      button.textContent = 'Tersalin';
+    } catch {
+      button.textContent = 'Gagal menyalin';
+    }
+    setTimeout(() => (button.textContent = label), 1800);
+  });
 
 // Detail reservasi: salin kontak pemesan (email dan telepon) ke papan klip. Hanya ada bila JS aktif.
 for (const el of document.querySelectorAll<HTMLElement>('[data-js-only]')) el.hidden = false;
