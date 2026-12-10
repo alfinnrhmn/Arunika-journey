@@ -2,27 +2,6 @@
    pengaturan yang benar-benar ada di server (kuota dan checkout, DP, rekening transfer manual). Dasar dashboard
    (kartu .d-pn, kolom .d-fd/.d-in, tombol) ada di dashboard.css. */
 
-.s-tabs {
-  display: flex;
-  gap: 28px;
-  border-bottom: 1px solid var(--color-dash-border);
-}
-.s-tabs a {
-  padding: 10px 0 12px;
-  margin-bottom: -1px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--color-dash-muted);
-  border-bottom: 2px solid transparent;
-}
-.s-tabs a:hover {
-  color: var(--color-dash-text);
-}
-.s-tabs a[aria-current='page'] {
-  color: var(--color-dash-text);
-  font-weight: 600;
-  border-bottom-color: var(--color-dash-text);
-}
 .s-form {
   display: flex;
   flex-direction: column;
@@ -159,4 +138,30 @@
   .s-tier {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Sakelar, tabel kebijakan, dan notifikasi. */
+.s-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-dash-border);
+  font-size: 14px;
+}
+.s-switch small {
+  display: block;
+  color: var(--color-dash-muted);
+  font-size: 12px;
+}
+.d-tbl.s-policy td,
+.d-tbl.s-policy th:last-child {
+  width: 130px;
+  text-align: right;
+}
+.d-tbl.s-notif th:not(:first-child),
+.d-tbl.s-notif td {
+  width: 96px;
+  text-align: center;
 }

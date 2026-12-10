@@ -64,6 +64,7 @@ const input = (over: Partial<TripInput> = {}): TripInput => ({
   destinationId: null,
   durationDays: 2,
   nights: 1,
+  categories: [],
   summary: 'Ringkasan paket',
   meetingPoint: 'Stasiun Malang',
   basePrice: 1_250_000,
@@ -122,6 +123,15 @@ describe('parseTripForm', () => {
       '1:Makan siang',
       '2:Sunrise',
     ]);
+  });
+
+  it('kategori: kunci sah disimpan unik, kunci asing ditolak, kosong boleh', () => {
+    const ok = parseTripForm(raw({ kategori: ['keluarga', 'solo', 'keluarga'] }), 'open');
+    expect(ok.ok && ok.value.categories).toEqual(['keluarga', 'solo']);
+    const none = parseTripForm(raw(), 'open');
+    expect(none.ok && none.value.categories).toEqual([]);
+    const bad = parseTripForm(raw({ kategori: ['keluarga', 'ngawur'] }), 'open');
+    expect(!bad.ok && bad.issues.kategori).toMatch(/daftar/);
   });
 
   it('Private Trip: harga dan kuota diabaikan; Open Trip tanpa harga ditolak', () => {
@@ -234,6 +244,22 @@ describe('createTrip', () => {
     expect(audit).toMatchObject({ action: 'trip.created', actorId: staff.id });
     expect(JSON.stringify(audit!.diff)).not.toContain('Ringkasan paket');
     expect(audit!.diff).toMatchObject({ after: { activities: 3 } });
+  });
+
+  it('kategori tersimpan saat membuat dan diganti saat mengubah', async () => {
+    const staff = await actor();
+    const t = await createTrip(db(), {
+      ...input({ categories: ['pasangan', 'honeymoon'] }),
+      type: 'open',
+      actorId: staff.id,
+    });
+    expect(t.categories).toEqual(['pasangan', 'honeymoon']);
+    const after = await updateTrip(db(), {
+      ...input({ slug: t.slug, categories: ['solo'] }),
+      id: t.id,
+      actorId: staff.id,
+    });
+    expect(after.categories).toEqual(['solo']);
   });
 
   it('Private Trip selalu tanpa harga dan kuota walau diberikan', async () => {

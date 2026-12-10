@@ -3,6 +3,7 @@ import Public from '../../layouts/Public.astro';
 import '../../styles/pages/trips-listing.css';
 import { getDb } from '../../server/db';
 import { listOpenTrips } from '../../features/trips/queries';
+import { filterToParams, isFilterActive, parseTripFilter } from '../../features/trips/filters';
 import { publicReviews } from '../../features/reviews';
 import HFNavRD from '../../components/hf/HFNavRD.astro';
 import ListingHero from '../../components/trips/listing/ListingHero.astro';
@@ -23,12 +24,17 @@ function parseLimit(raw: string | null): number {
   return n;
 }
 const limit = parseLimit(Astro.url.searchParams.get('batas'));
-const { items, total } = await listOpenTrips(getDb(), { limit, offset: 0 });
+// Filter dibaca dari parameter URL (panel filter adalah form GET, jadi alamatnya bisa dibagikan).
+const filter = parseTripFilter(Astro.url.searchParams);
+const filtered = isFilterActive(filter);
+const { items, total, facets } = await listOpenTrips(getDb(), { limit, offset: 0, filter });
 const reviews = await publicReviews(getDb(), { openOnly: true, limit: 6 });
 const photos = new Map(items.flatMap((t) => (t.photo ? [[t.id, t.photo] as const] : [])));
 // Kelipatan 12 terbesar yang masih <= 100 adalah 96.
 const nextLimit = limit + STEP <= MAX ? limit + STEP : null;
-const moreHref = items.length < total && nextLimit ? `/trips?batas=${nextLimit}` : null;
+const moreParams = filterToParams(filter);
+if (nextLimit) moreParams.set('batas', String(nextLimit));
+const moreHref = items.length < total && nextLimit ? `/trips?${moreParams}` : null;
 ---
 
 <Public
@@ -38,7 +44,13 @@ const moreHref = items.length < total && nextLimit ? `/trips?batas=${nextLimit}`
   <HFNavRD tone="solid" />
   <main>
     <ListingHero />
-    <ListingResults items={items} total={total} />
+    <ListingResults
+      items={items}
+      total={total}
+      filter={filter}
+      filtered={filtered}
+      facets={facets}
+    />
     <ListingLoadMore shown={items.length} total={total} moreHref={moreHref} />
     <ListingTestimonial reviews={reviews} photos={photos} />
     <ListingTeam />

@@ -1,8 +1,11 @@
 ---
 // Dokumen Legal: tiga dokumen yang disetujui pelanggan saat memesan, dengan versi berlaku, versi terjadwal, dan
 // draf. Membuka halaman ini mencatat versi awal dari teks bawaan bila belum ada (features/legal). Izin `legal.draf`
-// (Admin dan Owner); menerbitkan hanya Owner.
+// (Admin dan Owner); menerbitkan hanya Owner. Tata letak mengikuti frame Doop "Dashboard 19"; berkas dokumen
+// perusahaan (izin usaha, NIB, asuransi) beserta pengingatnya belum ada (Segera, tanpa baris karangan).
 import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-jadwal.css';
+import '../../../styles/pages/dashboard-konten.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Badge from '../../../components/dashboard/Badge.astro';
 import Icon from '../../../components/dashboard/Icon.astro';
@@ -36,75 +39,145 @@ const owner = can(g.staff.role, 'legal.terbit');
         {owner ? ' Anda bisa menerbitkan draf.' : ' Admin menyusun draf; Owner yang menerbitkan.'}
       </p>
     </div>
+    <button
+      class="d-bt"
+      data-tone="primary"
+      type="button"
+      disabled
+      title="Unggah dokumen segera hadir"
+    >
+      <Icon name="plus" size={16} /> Unggah dokumen <span class="d-soon">Segera</span>
+    </button>
   </div>
 
-  <section class="d-pn" aria-labelledby="judul-daftar">
-    <header>
-      <h2 id="judul-daftar">Dokumen</h2>
-      <span class="d-help">Legalitas (profil usaha) tidak berversi dan tidak diubah di sini.</span>
-    </header>
-    <table class="d-tbl r-tbl">
-      <caption class="d-sr">Daftar dokumen legal</caption>
-      <colgroup>
-        <col />
-        <col style="width:220px" />
-        <col style="width:240px" />
-      </colgroup>
-      <thead>
-        <tr>
-          <th scope="col">Dokumen</th>
-          <th scope="col">Versi berlaku</th>
-          <th scope="col">Perubahan</th>
-        </tr>
-      </thead>
-      <tbody>
-        {docs.map((d) => (
-          <tr>
-            <th scope="row">
-              <a class="rowlink" href={`/dashboard/legal/${d.type}`}>
-                {d.title}
-              </a>
-              <span class="who">/legal/{d.slug}</span>
-            </th>
-            <td>
-              {d.current ? (
-                <>
-                  Versi {versionLabel(d.current.version)}
-                  <span class="sub">sejak {legalDate(d.current.effectiveAt!)}</span>
-                </>
-              ) : (
-                'Belum ada'
-              )}
-            </td>
-            <td>
-              {d.upcoming && (
-                <>
-                  <Badge
-                    tone="info"
-                    label={`Versi ${versionLabel(d.upcoming.version)} terjadwal`}
-                  />
-                  <span class="sub">mulai {legalDate(d.upcoming.effectiveAt!)}</span>
-                </>
-              )}
-              {d.draft ? (
-                <>
-                  <Badge tone="warn" label={`Draf versi ${versionLabel(d.draft.version)}`} />
-                  <span class="sub">diubah {stamp(d.draft.updatedAt, true)}</span>
-                </>
-              ) : (
-                !d.upcoming && <span class="r-muted">Tidak ada draf</span>
-              )}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </section>
-  <p class="d-note">
-    <Icon name="alert" size={14} /> Tabel refund di Pembatalan dan Refund adalah teks. Bila mengubah
-    tingkat refund di Pengaturan → Kebijakan Batal, sesuaikan juga teks dokumen ini dan terbitkan
-    versi baru.
-  </p>
+  <div class="d-cols">
+    <div class="d-stack">
+      <section class="d-pn" aria-labelledby="judul-daftar">
+        <header>
+          <h2 id="judul-daftar">Dokumen yang disetujui pelanggan</h2>
+        </header>
+        <table class="d-tbl r-tbl">
+          <caption class="d-sr">Daftar dokumen legal</caption>
+          <colgroup>
+            <col />
+            <col style="width:170px" />
+            <col style="width:200px" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Dokumen</th>
+              <th scope="col">Versi berlaku</th>
+              <th scope="col">Perubahan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {docs.map((d) => (
+              <tr>
+                <th scope="row">
+                  <a class="rowlink" href={`/dashboard/legal/${d.type}`}>
+                    {d.title}
+                  </a>
+                  <span class="who">/legal/{d.slug}</span>
+                </th>
+                <td>
+                  {d.current ? (
+                    <>
+                      Versi {versionLabel(d.current.version)}
+                      <span class="sub">sejak {legalDate(d.current.effectiveAt!)}</span>
+                    </>
+                  ) : (
+                    'Belum ada'
+                  )}
+                </td>
+                <td>
+                  {d.upcoming && (
+                    <>
+                      <Badge
+                        tone="info"
+                        label={`Versi ${versionLabel(d.upcoming.version)} terjadwal`}
+                      />
+                      <span class="sub">mulai {legalDate(d.upcoming.effectiveAt!)}</span>
+                    </>
+                  )}
+                  {d.draft ? (
+                    <>
+                      <Badge tone="warn" label={`Draf versi ${versionLabel(d.draft.version)}`} />
+                      <span class="sub">diubah {stamp(d.draft.updatedAt, true)}</span>
+                    </>
+                  ) : (
+                    !d.upcoming && <span class="r-muted">Tidak ada draf</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p class="d-note">
+          Tabel refund di Pembatalan dan Refund adalah teks. Bila mengubah tingkat refund di
+          Pengaturan → Kebijakan Batal, sesuaikan juga teks dokumen ini dan terbitkan versi baru.
+        </p>
+      </section>
+      <section class="d-pn" aria-labelledby="judul-perusahaan">
+        <header>
+          <h2 id="judul-perusahaan">Dokumen perusahaan</h2>
+          <span class="d-soon">Segera</span>
+        </header>
+        <div class="d-empty">
+          <b>Belum bisa diunggah</b>
+          Izin usaha, NIB, polis asuransi, dan sertifikat akan didaftar di sini, lengkap dengan masa
+          berlaku dan pilihan tampil di situs.
+        </div>
+      </section>
+
+      <section class="d-pn" aria-labelledby="judul-pengingat">
+        <header>
+          <h2 id="judul-pengingat">Pengingat dan riwayat</h2>
+          <span class="d-soon">Segera</span>
+        </header>
+        <div class="d-empty">
+          <b>Belum ada pengingat</b>
+          Pengingat sebelum dokumen berakhir akan dikirim ke Owner.
+        </div>
+      </section>
+    </div>
+
+    <aside class="d-pn" aria-labelledby="judul-edit">
+      <header>
+        <h2 id="judul-edit">Edit dokumen</h2>
+        <span class="d-soon">Segera</span>
+      </header>
+      <fieldset class="j-sec ds-side k-off" disabled>
+        <legend class="d-sr">Isian dokumen perusahaan (segera hadir)</legend>
+        <div class="d-fd">
+          <label for="dk-nama">Nama tampilan</label>
+          <input class="d-in" id="dk-nama" />
+        </div>
+        <div class="d-fd">
+          <label for="dk-jenis">Jenis dokumen</label>
+          <select class="d-in" id="dk-jenis">
+            <option>Izin usaha</option>
+            <option>NIB</option>
+            <option>Asuransi perjalanan</option>
+            <option>Keanggotaan asosiasi</option>
+            <option>Sertifikat penghargaan</option>
+          </select>
+        </div>
+        <div class="d-fd">
+          <label for="dk-nomor">Nomor dokumen</label>
+          <input class="d-in" id="dk-nomor" />
+        </div>
+        <div class="d-fd">
+          <label for="dk-sampai">Berlaku sampai</label>
+          <input class="d-in" id="dk-sampai" type="date" />
+        </div>
+        <div class="d-fd">
+          <label for="dk-file">File PDF</label>
+          <input class="d-in" id="dk-file" type="file" />
+        </div>
+      </fieldset>
+      <p class="d-note">Nomor dan tanggal yang tampil di situs akan mengikuti isian ini.</p>
+    </aside>
+  </div>
 </Dashboard>
 
 <script>

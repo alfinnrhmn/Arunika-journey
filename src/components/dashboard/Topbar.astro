@@ -24,18 +24,24 @@ const { staff, crumb } = Astro.props;
     ))}
   </nav>
   <div class="rt">
-    <a class="d-bt" href="/" target="_blank" rel="noopener">
+    <!-- Pencarian dan notifikasi ada di desain tetapi fiturnya belum dibangun: digambar, tidak aktif. -->
+    <button type="button" class="d-search" disabled title="Pencarian segera hadir">
+      <Icon name="search" size={16} />
+      <span class="tx">Cari reservasi, trip, atau halaman</span>
+      <span class="d-soon">Segera</span>
+    </button>
+    <a class="d-bt d-lg" href="/" target="_blank" rel="noopener">
       <span class="tx">Lihat website</span> <Icon name="external" size={16} />
     </a>
-    <a class="d-bt" data-tone="ghost" href="/dashboard/keamanan/2fa">
-      <Icon name="shield" size={16} /> <span class="tx">Keamanan akun</span>
-    </a>
-    <!-- Keluar lewat POST (dilindungi cek asal): sesi dihapus di server, bukan sekadar cookie dibuang. -->
-    <form method="post" action="/dashboard/keluar">
-      <button type="submit" class="d-bt">
-        <Icon name="logout" size={16} /> <span class="tx">Keluar</span>
-      </button>
-    </form>
+    <button
+      type="button"
+      class="d-bt d-lg d-bell"
+      disabled
+      title="Notifikasi segera hadir"
+      aria-label="Notifikasi (segera hadir)"
+    >
+      <Icon name="bell" size={18} />
+    </button>
     <span class="d-av" aria-hidden="true" title={staff.email}>
       {initials(staff.name)}
     </span>

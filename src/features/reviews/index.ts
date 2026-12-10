@@ -325,7 +325,7 @@ export type HideReason = keyof typeof HIDE_REASONS;
 export const isHideReason = (v: unknown): v is HideReason =>
   typeof v === 'string' && Object.hasOwn(HIDE_REASONS, v);
 
-export const REVIEW_TABS = ['menunggu', 'tampil', 'disembunyikan', 'semua'] as const;
+export const REVIEW_TABS = ['semua', 'menunggu', 'tampil', 'disembunyikan'] as const;
 export type ReviewTab = (typeof REVIEW_TABS)[number];
 export const REVIEW_TAB_LABEL: Record<ReviewTab, string> = {
   menunggu: 'Menunggu',

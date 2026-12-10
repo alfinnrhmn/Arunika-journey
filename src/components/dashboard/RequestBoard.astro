@@ -1,0 +1,121 @@
+---
+import { budgets } from '../../content/private-request';
+import type { latestProposals, RequestRow, RequestTab } from '../../features/quotes';
+import { formatRupiah } from '../../lib/format';
+import Badge from './Badge.astro';
+import Icon from './Icon.astro';
+import { ago, dateWithDay, initials } from './lib';
+
+/**
+ * Papan permintaan Private Trip (frame Doop "Dashboard 3"): empat kolom status. Kartu adalah tautan ke halaman
+ * permintaan lengkap. Kemajuan draf dalam persen ada di desain tetapi tidak dicatat, jadi yang ditampilkan
+ * hanya ada atau tidaknya draf.
+ */
+interface Column {
+  tab: Exclude<RequestTab, 'semua' | 'ditutup'>;
+  label: string;
+  total: number;
+  rows: RequestRow[];
+}
+interface Props {
+  columns: Column[];
+  proposals: Awaited<ReturnType<typeof latestProposals>>;
+  href: (id: string) => string;
+  moreHref: (tab: string) => string;
+  now: Date;
+}
+const { columns, proposals, href, moreHref, now } = Astro.props;
+const party = (r: RequestRow) =>
+  r.children > 0
+    ? `${r.participants} orang (${r.participants - r.children} dewasa, ${r.children} anak)`
+    : `${r.participants} orang`;
+const budgetOf = (r: RequestRow) => budgets.find((b) => b.value === r.budget)?.label;
+const dates = (r: RequestRow) =>
+  r.startDate ? dateWithDay(r.startDate) : 'Tanggal belum ditentukan';
+const DAY = 24 * 60 * 60 * 1000;
+---
+
+<div class="q-board">
+  {columns.map((c) => (
+    <section class="q-col" aria-label={c.label}>
+      <h2>
+        <span>{c.label}</span>
+        <i>{c.total}</i>
+      </h2>
+      {c.rows.length === 0 && <p class="q-none">Belum ada</p>}
+      <ul>
+        {c.rows.map((r) => {
+          const p = proposals.get(r.id);
+          const sent = c.tab === 'terkirim' || c.tab === 'disetujui';
+          return (
+            <li class="q-card">
+              <span class="rq">{r.code}</span>
+              <a class="nm" href={href(r.id)}>
+                {r.contactName}
+              </a>
+              <span class="meta">
+                {r.destination ?? 'Tujuan belum ditentukan'} · {party(r)}
+                <br />
+                {sent && p
+                  ? formatRupiah(p.priceTotal)
+                  : [dates(r), budgetOf(r)].filter(Boolean).join(' · ')}
+              </span>
+              <span class="ft">
+                {c.tab === 'pending_review' && (
+                  <>
+                    <span
+                      class="age"
+                      data-old={now.getTime() - r.createdAt.getTime() > 2 * DAY ? '' : undefined}
+                    >
+                      <Icon name="clock" size={14} /> {ago(r.createdAt, now)}
+                    </span>
+                    <span>{r.assigneeName ?? 'Belum ada PIC'}</span>
+                  </>
+                )}
+                {c.tab === 'menyusun' && (
+                  <>
+                    <span>{p?.status === 'draft' ? 'Draf tersimpan' : 'Belum ada draf'}</span>
+                    {r.assigneeName ? (
+                      <span class="who">
+                        <span class="d-av" aria-hidden="true">
+                          {initials(r.assigneeName)}
+                        </span>
+                        {r.assigneeName}
+                      </span>
+                    ) : (
+                      <span>Belum ada PIC</span>
+                    )}
+                  </>
+                )}
+                {c.tab === 'terkirim' && (
+                  <>
+                    <span class="age">
+                      <Icon name="clock" size={14} /> {ago(r.createdAt, now)}
+                    </span>
+                    <Badge
+                      tone="warn"
+                      label={r.status === 'revision_requested' ? 'Revisi diminta' : 'Menunggu'}
+                    />
+                  </>
+                )}
+                {c.tab === 'disetujui' && (
+                  <>
+                    <span>
+                      {r.status === 'converted' ? 'Sudah jadi booking' : 'Lanjut booking'}
+                    </span>
+                    <Badge tone="ok" label="Disetujui" />
+                  </>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {c.total > c.rows.length && (
+        <a class="ac" href={moreHref(c.tab)}>
+          Lihat semua {c.total}
+        </a>
+      )}
+    </section>
+  ))}
+</div>

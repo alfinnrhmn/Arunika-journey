@@ -3,32 +3,39 @@ import type { PaymentReview } from '../../features/payments';
 import { formatRupiah } from '../../lib/format';
 import Badge from './Badge.astro';
 import Icon from './Icon.astro';
-import {
-  ago,
-  BOOKING_STATUS_LABEL,
-  dateWithDay,
-  formatBytes,
-  KIND_LABEL,
-  PARTICIPANT_LABEL,
-  paymentBadge,
-  stamp,
-} from './lib';
+import ProofDialog from './ProofDialog.astro';
+import { ago, dateWithDay, formatBytes, KIND_LABEL, paymentBadge, stamp } from './lib';
 
 /**
- * Panel tinjau satu pembayaran. Semua angka (total, DP, nominal) dibaca dari server lewat getPaymentReview;
- * tidak ada yang dihitung ulang dari masukan. Aksi hanya berupa form HTML biasa ke endpoint yang sudah menjaga
+ * Panel tinjau satu pembayaran (kolom kanan frame Doop "Dashboard 14"). Semua angka dibaca dari server lewat
+ * getPaymentReview; tidak ada yang dihitung dari masukan. Aksi hanya form HTML biasa ke endpoint yang sudah menjaga
  * izin dan status; tombol hanya tampil bila pembayaran masih menunggu verifikasi (kosmetik, server yang memutuskan).
- * Peringatan di sini informasi untuk admin, bukan pencegah: keputusan tetap di tangan admin dan server.
+ * Peringatan di sini informasi untuk admin, bukan pencegah. Pencatatan nominal pada bukti, catatan internal, "minta
+ * bukti baru", dan pengiriman lewat WhatsApp ada di desain tetapi belum dibangun (bertanda Segera).
  */
 interface Props {
   review: PaymentReview;
   now: Date;
   closeHref: string;
+  /** Halaman daftar asal (path + query), supaya "kembali" dari rincian reservasi tidak kehilangan tab. */
+  back?: string;
+  /** Kode di judul panel menjadi tautan ke halaman detail pembayaran (mati di halaman detail itu sendiri). */
+  linkCode?: boolean;
   /** Alasan penolakan sebelumnya ditolak server (kosong/terlalu pendek): tandai kolom. */
   reasonError?: boolean;
+  /** Panel terbuka otomatis (bukan karena dipilih): disembunyikan di layar sempit. */
+  auto?: boolean;
 }
-const { review, now, closeHref, reasonError = false } = Astro.props;
-const { payment, booking, participants, proof, decidedBy } = review;
+const {
+  review,
+  now,
+  closeHref,
+  back = '/dashboard/pembayaran',
+  linkCode = true,
+  reasonError = false,
+  auto = false,
+} = Astro.props;
+const { payment, booking, proof, decidedBy } = review;
 const badge = paymentBadge(payment.status);
 const awaiting = payment.status === 'needs_verification';
 const proofUrl = `/dashboard/pembayaran/${payment.id}/bukti`;
@@ -62,201 +69,203 @@ const presets = [
     'Bukti transfer tidak terbaca. Mohon kirim ulang dengan gambar yang jelas.',
   ],
   [
-    'Rekening salah',
+    'Rekening tujuan salah',
     'Rekening tujuan pada bukti transfer tidak sesuai dengan rekening Arunika Journey.',
   ],
+  ['Lainnya', ''],
 ] as const;
 ---
 
-<section class="d-pn d-detail" aria-label={`Detail pembayaran ${payment.code}`}>
-  <header>
-    <h2>{payment.code}</h2>
-    <a class="ac" href={closeHref}>
-      Tutup
-    </a>
-  </header>
+<div class="d-stack d-detail" id="rincian" data-auto={auto ? '' : undefined}>
+  <section class="d-pn" aria-label={`Detail pembayaran ${payment.code}`}>
+    <header>
+      <h2>
+        {linkCode ? (
+          <a href={`/dashboard/pembayaran/${payment.id}?balik=${encodeURIComponent(back)}`}>
+            {payment.code}
+          </a>
+        ) : (
+          payment.code
+        )}
+      </h2>
+      <a class="ac" href={closeHref}>
+        Tutup
+      </a>
+    </header>
 
-  <div class="d-sec">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-      <Badge tone={badge.tone} label={badge.label} />
-      <span class="d-help">
-        {KIND_LABEL[payment.kind]} · diunggah {ago(payment.submittedAt, now)}
-      </span>
+    <div class="d-sec">
+      <div class="p-top">
+        <Badge tone={badge.tone} label={badge.label} />
+        <span class="d-help">
+          {KIND_LABEL[payment.kind]} · diunggah {ago(payment.submittedAt, now)}
+        </span>
+      </div>
+      {warnings.map((w) => (
+        <p class="d-warn" role="note">
+          <Icon name="alert" size={16} />
+          <span>{w}</span>
+        </p>
+      ))}
     </div>
-    {warnings.map((w) => (
-      <p class="d-warn" role="note">
-        <Icon name="alert" size={16} />
-        <span>{w}</span>
-      </p>
-    ))}
-  </div>
 
-  <div class="d-sec">
-    <dl>
-      <div class="d-rw">
-        <dt>Pemesan</dt>
-        <dd>{payment.contactName}</dd>
-      </div>
-      <div class="d-rw">
-        <dt>Email</dt>
-        <dd>{booking.contactEmail}</dd>
-      </div>
-      <div class="d-rw">
-        <dt>Telepon</dt>
-        <dd>{booking.contactPhone}</dd>
-      </div>
-      <div class="d-rw">
-        <dt>Trip</dt>
-        <dd>{payment.tripTitle}</dd>
-      </div>
-      <div class="d-rw">
-        <dt>Berangkat</dt>
-        <dd>
-          {payment.departureDate ? dateWithDay(payment.departureDate) : 'Tanggal belum ditentukan'}
-          <small>
-            {payment.seatCount} peserta ({booking.adults} dewasa
-            {booking.children > 0 ? `, ${booking.children} anak` : ''})
-          </small>
-        </dd>
-      </div>
-      <div class="d-rw">
-        <dt>Status booking</dt>
-        <dd>{BOOKING_STATUS_LABEL[payment.bookingStatus]}</dd>
-      </div>
-      {booking.holdExpiresAt && (
+    <div class="d-sec">
+      <dl>
         <div class="d-rw">
-          <dt>Batas hold</dt>
+          <dt>Pemesan</dt>
+          <dd>{payment.contactName}</dd>
+        </div>
+        <div class="d-rw">
+          <dt>Trip</dt>
+          <dd>{payment.tripTitle}</dd>
+        </div>
+        <div class="d-rw">
+          <dt>Berangkat</dt>
           <dd>
-            {stamp(booking.holdExpiresAt, true)} WIB
-            <small>{ago(booking.holdExpiresAt, now)}</small>
+            {payment.departureDate
+              ? dateWithDay(payment.departureDate)
+              : 'Tanggal belum ditentukan'}{' '}
+            · {payment.seatCount} peserta
           </dd>
         </div>
-      )}
-    </dl>
-  </div>
-
-  <div class="d-sec">
-    <h3 class="d-h">Peserta</h3>
-    <ul class="d-people">
-      {participants.map((p) => (
-        <li>
-          <span>
-            {p.fullName}
-            {p.specialNeeds && <small>Kebutuhan khusus: {p.specialNeeds}</small>}
-          </span>
-          <span class="k">{PARTICIPANT_LABEL[p.kind]}</span>
-        </li>
-      ))}
-    </ul>
-  </div>
-
-  <div class="d-sec">
-    <h3 class="d-h">Rincian harga</h3>
-    <div class="d-price">
-      {booking.priceLines.map((l) => (
-        <div>
-          <span>
-            {l.label} × {l.qty}
-          </span>
-          <span>{formatRupiah(l.amount)}</span>
-        </div>
-      ))}
-      <div>
-        <span>Total</span>
-        <b>{formatRupiah(payment.totalAmount)}</b>
-      </div>
-      <div>
-        <span>DP {booking.dpPercent}% </span>
-        <b>{formatRupiah(booking.dpAmount)}</b>
-      </div>
-      <div class="em">
-        <span>Nominal {KIND_LABEL[payment.kind]} pembayaran ini</span>
-        <b>{formatRupiah(payment.amount)}</b>
-      </div>
+      </dl>
     </div>
-    <p class="d-help">
-      Harga sudah termasuk PPN. Nominal pada bukti dicocokkan admin secara manual.
-    </p>
-  </div>
 
-  <div class="d-sec">
-    <h3 class="d-h">Bukti transfer</h3>
-    {proof ? (
-      <>
-        <div class="d-proof">
-          {isImage ? (
-            <img
-              src={proofUrl}
-              alt={`Bukti transfer ${payment.code} dari ${payment.contactName}`}
-              loading="lazy"
-            />
-          ) : (
-            <div class="none">
-              <Icon name="file" size={20} />
-              Pratinjau tidak tersedia untuk berkas PDF.
-            </div>
-          )}
+    <div class="d-sec">
+      <h3 class="d-h">Bukti transfer</h3>
+      {proof && isImage ? (
+        <div class="d-proof p-proof">
+          <img
+            src={proofUrl}
+            alt={`Bukti transfer ${payment.code} dari ${payment.contactName}`}
+            loading="lazy"
+          />
         </div>
+      ) : (
+        <div class="d-proof p-proof">
+          <div class="none">
+            <Icon name={proof ? 'file' : 'image'} size={20} />
+            {proof ? 'Pratinjau tidak tersedia untuk berkas PDF.' : 'Tidak ada berkas bukti.'}
+          </div>
+        </div>
+      )}
+      {proof && (
         <div class="d-file">
           <div>
             <b>{proofLabel}</b>
             Diunggah {stamp(payment.submittedAt, true)} WIB
           </div>
-          <a class="d-bt" href={proofUrl} target="_blank" rel="noopener">
-            <Icon name="eye" size={16} /> Buka
+          <a
+            class="d-bt"
+            href={proofUrl}
+            target="_blank"
+            rel="noopener"
+            data-proof-open={isImage ? 'dlg-bukti' : undefined}
+          >
+            <Icon name="eye" size={16} /> {isImage ? 'Lihat' : 'Buka'}
           </a>
+        </div>
+      )}
+      {proof && isImage && (
+        <ProofDialog
+          id="dlg-bukti"
+          title={`Bukti transfer ${payment.code}`}
+          url={proofUrl}
+          alt={`Bukti transfer ${payment.code} dari ${payment.contactName}`}
+          meta={proofLabel}
+        />
+      )}
+    </div>
+
+    <div class="d-sec">
+      <h3 class="d-h">Cocokkan nominal</h3>
+      <div class="d-price">
+        <div>
+          <span>Nominal yang diharapkan ({KIND_LABEL[payment.kind]})</span>
+          <b>{formatRupiah(payment.amount)}</b>
+        </div>
+        <div>
+          <span>Nominal di bukti</span>
+          <span class="d-soon">Segera</span>
+        </div>
+        <div>
+          <span>Total booking</span>
+          <b>{formatRupiah(payment.totalAmount)}</b>
+        </div>
+      </div>
+      <p class="d-help">
+        Harga sudah termasuk PPN. Nominal pada bukti dicocokkan admin secara manual.
+      </p>
+    </div>
+
+    {awaiting ? (
+      <>
+        <div class="d-sec">
+          <label class="d-h" for="catatan-internal">
+            Catatan internal <span class="d-soon">Segera</span>
+          </label>
+          <input
+            class="d-in p-note"
+            id="catatan-internal"
+            type="text"
+            placeholder="Contoh: dicek dengan mutasi rekening"
+            disabled
+          />
+        </div>
+        <div class="d-btns">
+          <form
+            method="post"
+            action={`/dashboard/pembayaran/${payment.id}/setujui`}
+            data-once
+            data-confirm={`Setujui pembayaran ${payment.code}? Booking akan menjadi Confirmed dan pemesan menerima email konfirmasi.`}
+          >
+            <button class="d-bt" data-tone="primary" data-full type="submit">
+              <Icon name="check" size={16} /> Verifikasi pembayaran
+            </button>
+          </form>
+          <div class="p-two">
+            <a class="d-bt" data-tone="danger" href="#tolak">
+              Tolak bukti
+            </a>
+            <button type="button" class="d-bt" disabled title="Minta bukti baru segera hadir">
+              Minta bukti baru <span class="d-soon">Segera</span>
+            </button>
+          </div>
         </div>
       </>
     ) : (
-      <div class="d-proof">
-        <div class="none">
-          <Icon name="image" size={20} />
-          Tidak ada berkas bukti.
-        </div>
+      <div class="d-sec">
+        <p class="d-help">
+          {payment.decidedAt
+            ? `Diputuskan ${stamp(payment.decidedAt, true)} WIB${decidedBy ? ` oleh ${decidedBy}` : ''}.`
+            : 'Pembayaran ini tidak sedang menunggu verifikasi.'}
+        </p>
       </div>
     )}
-  </div>
-
-  {!awaiting && (
-    <div class="d-sec">
-      <p class="d-help">
-        {payment.decidedAt
-          ? `Diputuskan ${stamp(payment.decidedAt, true)} WIB${decidedBy ? ` oleh ${decidedBy}` : ''}.`
-          : 'Pembayaran ini tidak sedang menunggu verifikasi.'}
-      </p>
-    </div>
-  )}
+  </section>
 
   {awaiting && (
-    <>
-      <div class="d-btns">
-        <form
-          method="post"
-          action={`/dashboard/pembayaran/${payment.id}/setujui`}
-          data-once
-          data-confirm={`Setujui pembayaran ${payment.code}? Booking akan menjadi Confirmed dan pemesan menerima email konfirmasi.`}
-        >
-          <button class="d-bt" data-tone="primary" data-full type="submit">
-            <Icon name="check" size={16} /> Setujui pembayaran
-          </button>
-        </form>
-      </div>
-      <div class="d-sec">
-        <form
-          method="post"
-          action={`/dashboard/pembayaran/${payment.id}/tolak`}
-          data-once
-          style="display:flex;flex-direction:column;gap:10px"
-        >
+    <section class="d-pn" id="tolak" aria-labelledby="judul-tolak">
+      <header>
+        <h2 id="judul-tolak">Tolak bukti</h2>
+        <a class="ac" href="#rincian">
+          Batal
+        </a>
+      </header>
+      <form method="post" action={`/dashboard/pembayaran/${payment.id}/tolak`} data-once>
+        <div class="d-sec" data-presets hidden>
+          <h3 class="d-h">Alasan penolakan</h3>
+          <div class="p-opts">
+            {presets.map(([label, text]) => (
+              <button type="button" data-preset={text} aria-controls="alasan" aria-pressed="false">
+                <i aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div class="d-sec">
           <div class="d-fd">
-            <label for="alasan">Alasan penolakan</label>
-            <div class="d-presets" data-presets hidden>
-              {presets.map(([label, text]) => (
-                <button type="button" data-preset={text} aria-controls="alasan">
-                  {label}
-                </button>
-              ))}
-            </div>
+            <label for="alasan">Pesan ke pemesan</label>
             <textarea
               class="d-ta"
               id="alasan"
@@ -264,21 +273,32 @@ const presets = [
               required
               minlength="3"
               maxlength="500"
-              rows="4"
+              rows="5"
               placeholder="Contoh: nominal pada bukti kurang dari DP."
               aria-describedby="alasan-bantuan"
               aria-invalid={reasonError ? 'true' : undefined}
             />
             <p class="d-help" id="alasan-bantuan">
-              Wajib, 3 sampai 500 karakter. Alasan ini dikirim ke pemesan lewat email. Menolak
-              melepas hold kursi dan pemesan harus memulai pemesanan dari awal.
+              Wajib, 3 sampai 500 karakter. Menolak melepas hold kursi dan pemesan harus memulai
+              pemesanan dari awal.
             </p>
           </div>
+        </div>
+        <div class="d-sec">
+          <h3 class="d-h">Kirim lewat</h3>
+          <label class="d-chk">
+            <input type="checkbox" checked disabled /> Email ke {booking.contactEmail}
+          </label>
+          <label class="d-chk">
+            <input type="checkbox" disabled /> WhatsApp <span class="d-soon">Segera</span>
+          </label>
+        </div>
+        <div class="d-btns">
           <button class="d-bt" data-tone="danger" data-full type="submit">
-            Tolak bukti
+            Kirim penolakan
           </button>
-        </form>
-      </div>
-    </>
+        </div>
+      </form>
+    </section>
   )}
-</section>
+</div>

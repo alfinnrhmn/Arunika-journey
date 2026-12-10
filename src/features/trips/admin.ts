@@ -12,6 +12,7 @@ import {
 import { todayInJakarta } from '../../lib/format';
 import { slugify } from '../destinations/admin';
 import { siteMediaIds } from '../media';
+import { isTripCategory } from './categories';
 
 /**
  * Pengelolaan Paket Trip untuk dashboard (izin `paket.konten`, diperiksa pemanggil). Open Trip (harga per orang,
@@ -79,6 +80,8 @@ export type ItineraryInput = {
 };
 export type TripInput = {
   title: string;
+  /** Kunci kategori audiens (features/trips/categories.ts) untuk filter /trips; boleh kosong. */
+  categories: string[];
   slug: string;
   destinationId: string | null;
   durationDays: number;
@@ -117,6 +120,8 @@ export type TripRaw = {
   hari?: unknown;
   malam?: unknown;
   ringkasan?: unknown;
+  /** Kunci kategori yang dicentang (bisa lebih dari satu). */
+  kategori?: unknown;
   titik?: unknown;
   harga?: unknown;
   kuota?: unknown;
@@ -220,6 +225,9 @@ export function parseTripForm(
     }
   }
 
+  const categories = [...new Set(Array.isArray(raw.kategori) ? raw.kategori : [])];
+  if (!categories.every(isTripCategory)) issues.kategori = 'Pilih kategori dari daftar';
+
   const includes = lines(raw.termasuk, issues, 'termasuk');
   const excludes = lines(raw.tidakTermasuk, issues, 'tidakTermasuk');
 
@@ -282,6 +290,7 @@ export function parseTripForm(
       destinationId,
       durationDays: days!,
       nights: nights!,
+      categories: categories.filter(isTripCategory),
       summary: summary || null,
       meetingPoint: meetingPoint || null,
       basePrice,
@@ -355,6 +364,7 @@ const snapshot = (t: typeof trips.$inferSelect, activities: number) => ({
   nights: t.nights,
   basePrice: t.basePrice,
   defaultCapacity: t.defaultCapacity,
+  categories: t.categories,
   activities,
 });
 
@@ -388,6 +398,7 @@ export async function createTrip(
         destinationId: input.destinationId,
         durationDays: input.durationDays,
         nights: input.nights,
+        categories: input.categories,
         summary: input.summary,
         meetingPoint: input.meetingPoint,
         basePrice: input.type === 'open' ? input.basePrice : null,
@@ -506,6 +517,7 @@ export async function updateTrip(db: Db, input: TripInput & { id: string; actorI
         destinationId: input.destinationId,
         durationDays: input.durationDays,
         nights: input.nights,
+        categories: input.categories,
         summary: input.summary,
         meetingPoint: input.meetingPoint,
         basePrice: isOpen ? input.basePrice : null,

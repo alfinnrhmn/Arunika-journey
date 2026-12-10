@@ -1,15 +1,17 @@
 ---
-// Daftar Request Private Trip (DB-03): tab status, pencarian, paginasi. Semua lewat GET (satu <form method="get"> dan
-// tautan), jadi bekerja tanpa JavaScript. Data dan penyaringan milik features/quotes (masukan rusak diabaikan di
-// sana); halaman hanya meneruskan nilai query string. Izin `request.kelola` dicek di server.
-// Tampilan berupa tabel bertab seperti Reservasi, bukan papan Kanban seperti di frame desain: papan sulit
-// dipaginasi, sedangkan tabel dengan tab status sudah terbukti di halaman Reservasi.
+// Request Private Trip (frame Doop "Dashboard 3"). Tab "Semua" berupa papan empat kolom (paling banyak 20 kartu per
+// kolom); kartu membuka halaman permintaan lengkap (satu-satunya tampilan detail); tab lain berupa tabel berhalaman, termasuk "Ditutup" yang tidak punya kolom.
+// Pencarian lewat GET sehingga bekerja tanpa JavaScript. Data dan penyaringan milik features/quotes (masukan rusak
+// diabaikan di sana). Izin `request.kelola` dicek di server.
 import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-request.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Icon from '../../../components/dashboard/Icon.astro';
+import RequestBoard from '../../../components/dashboard/RequestBoard.astro';
 import RequestTable from '../../../components/dashboard/RequestTable.astro';
 import { requestFlash } from '../../../components/dashboard/lib';
 import {
+  latestProposals,
   listRequests,
   parseRequestTab,
   REQUEST_TABS,
@@ -53,21 +55,46 @@ const anyFilter = !!q || tab !== 'semua';
 const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
 const to = Math.min(page * pageSize, total);
 const here = listUrl({ hal: page });
+// Papan: satu kueri per kolom; hanya dipakai di tab "Semua".
+const COLUMNS = ['pending_review', 'menyusun', 'terkirim', 'disetujui'] as const;
+const board = tab === 'semua';
+const columns = board
+  ? await Promise.all(
+      COLUMNS.map(async (key) => {
+        const col = await listRequests(getDb(), { tab: key, q, pageSize: 20 });
+        return { tab: key, label: REQUEST_TAB_LABEL[key], total: col.total, rows: col.items };
+      }),
+    )
+  : [];
+const proposals = await latestProposals(
+  getDb(),
+  columns.flatMap((c) => c.rows.map((r) => r.id)),
+);
+// Halaman lengkap membawa alamat papan ini agar tombol Kembali dan aksinya pulang ke sini.
+const cardHref = (id: string) => `/dashboard/request/${id}?balik=${encodeURIComponent(here)}`;
+const active = counts.semua - counts.ditutup;
+// "Ditutup" tidak ada di desain; ditampilkan hanya bila ada isinya.
+const tabs = REQUEST_TABS.filter((t) => t !== 'ditutup' || counts.ditutup > 0 || tab === t);
 const subtitle = q
   ? `${counts.semua} permintaan cocok dengan pencarian`
-  : `${counts.semua} permintaan · ${counts.pending_review} menunggu ditinjau`;
+  : `${active} permintaan aktif · ${counts.pending_review} menunggu review`;
 const title = `Request Private Trip${tab !== 'semua' ? ` (${REQUEST_TAB_LABEL[tab]})` : ''}`;
 ---
 
-<Dashboard title={title} crumb={['Request Private Trip']} active="request">
+<Dashboard title={title} crumb={['Operasional', 'Request Private Trip']} active="request">
   <div class="d-ph">
     <div>
       <h1>Request Private Trip</h1>
       <p>{subtitle}</p>
     </div>
-    <a class="d-bt" data-tone="primary" href="/dashboard/request/baru">
-      Catat request manual
-    </a>
+    <div class="d-row">
+      <button type="button" class="d-bt" disabled title="Ekspor permintaan segera hadir">
+        <Icon name="download" size={16} /> Ekspor <span class="d-soon">Segera</span>
+      </button>
+      <a class="d-bt" data-tone="primary" href="/dashboard/request/baru">
+        <Icon name="plus" size={16} /> Catat request manual
+      </a>
+    </div>
   </div>
 
   {flash && (
@@ -80,7 +107,7 @@ const title = `Request Private Trip${tab !== 'semua' ? ` (${REQUEST_TAB_LABEL[ta
   <form class="r-filters" method="get" action="/dashboard/request">
     {tab !== 'semua' && <input type="hidden" name="tab" value={tab} />}
     <nav class="d-chips" aria-label="Status permintaan">
-      {REQUEST_TABS.map((t) => (
+      {tabs.map((t) => (
         <a class="d-ch" href={listUrl({ tab: t })} aria-current={t === tab ? 'page' : undefined}>
           <span>{REQUEST_TAB_LABEL[t]}</span>
           <i>{counts[t]}</i>
@@ -103,9 +130,11 @@ const title = `Request Private Trip${tab !== 'semua' ? ` (${REQUEST_TAB_LABEL[ta
           value={q}
         />
       </div>
-      <button class="d-bt" type="submit">
-        Terapkan
-      </button>
+      <noscript>
+        <button class="d-bt" type="submit">
+          Terapkan
+        </button>
+      </noscript>
       {anyFilter && (
         <a class="d-bt" data-tone="ghost" href="/dashboard/request">
           Hapus filter
@@ -114,65 +143,75 @@ const title = `Request Private Trip${tab !== 'semua' ? ` (${REQUEST_TAB_LABEL[ta
     </div>
   </form>
 
-  <section class="d-pn" aria-labelledby="judul-daftar">
-    <header>
-      <h2 id="judul-daftar">{tab === 'semua' ? 'Semua permintaan' : REQUEST_TAB_LABEL[tab]}</h2>
-      <span class="d-help">
-        {tab === 'pending_review' || tab === 'menyusun'
-          ? 'Urut: paling lama menunggu'
-          : 'Urut: terbaru'}
-      </span>
-    </header>
-    {items.length === 0 ? (
-      <div class="d-empty">
-        <b>{anyFilter ? 'Tidak ada permintaan yang cocok' : 'Belum ada permintaan'}</b>
-        {anyFilter ? (
-          <>
-            Coba ubah kata kunci atau tab.{' '}
-            <a class="ac" href="/dashboard/request">
-              Hapus filter
-            </a>
-          </>
-        ) : (
-          'Permintaan dari form Request a Quote akan muncul di sini.'
-        )}
-      </div>
-    ) : (
-      <>
-        <RequestTable rows={items} back={here} now={now} />
-        <div class="r-pager">
-          <span>
-            Menampilkan {from}-{to} dari {total}
-          </span>
-          {lastPage > 1 && (
-            <nav class="btns" aria-label="Halaman">
-              {page > 1 ? (
-                <a class="d-bt" href={listUrl({ hal: page - 1 })} rel="prev">
-                  Sebelumnya
-                </a>
-              ) : (
-                <span class="d-bt" aria-disabled="true">
-                  Sebelumnya
-                </span>
-              )}
-              <span class="d-bt" data-tone="ghost" aria-current="page">
-                Halaman {page} dari {lastPage}
-              </span>
-              {page < lastPage ? (
-                <a class="d-bt" href={listUrl({ hal: page + 1 })} rel="next">
-                  Berikutnya
-                </a>
-              ) : (
-                <span class="d-bt" aria-disabled="true">
-                  Berikutnya
-                </span>
-              )}
-            </nav>
+  {board ? (
+    <RequestBoard
+      columns={columns}
+      proposals={proposals}
+      href={cardHref}
+      moreHref={(t) => listUrl({ tab: t })}
+      now={now}
+    />
+  ) : (
+    <section class="d-pn" aria-labelledby="judul-daftar">
+      <header>
+        <h2 id="judul-daftar">{REQUEST_TAB_LABEL[tab]}</h2>
+        <span class="d-help">
+          {tab === 'pending_review' || tab === 'menyusun'
+            ? 'Urut: paling lama menunggu'
+            : 'Urut: terbaru'}
+        </span>
+      </header>
+      {items.length === 0 ? (
+        <div class="d-empty">
+          <b>{anyFilter ? 'Tidak ada permintaan yang cocok' : 'Belum ada permintaan'}</b>
+          {anyFilter ? (
+            <>
+              Coba ubah kata kunci atau tab.{' '}
+              <a class="ac" href="/dashboard/request">
+                Hapus filter
+              </a>
+            </>
+          ) : (
+            'Permintaan dari form Request a Quote akan muncul di sini.'
           )}
         </div>
-      </>
-    )}
-  </section>
+      ) : (
+        <>
+          <RequestTable rows={items} back={here} now={now} />
+          <div class="r-pager">
+            <span>
+              Menampilkan {from}-{to} dari {total}
+            </span>
+            {lastPage > 1 && (
+              <nav class="btns" aria-label="Halaman">
+                {page > 1 ? (
+                  <a class="d-bt" href={listUrl({ hal: page - 1 })} rel="prev">
+                    Sebelumnya
+                  </a>
+                ) : (
+                  <span class="d-bt" aria-disabled="true">
+                    Sebelumnya
+                  </span>
+                )}
+                <span class="d-bt" data-tone="ghost" aria-current="page">
+                  Halaman {page} dari {lastPage}
+                </span>
+                {page < lastPage ? (
+                  <a class="d-bt" href={listUrl({ hal: page + 1 })} rel="next">
+                    Berikutnya
+                  </a>
+                ) : (
+                  <span class="d-bt" aria-disabled="true">
+                    Berikutnya
+                  </span>
+                )}
+              </nav>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  )}
 </Dashboard>
 
 <script>

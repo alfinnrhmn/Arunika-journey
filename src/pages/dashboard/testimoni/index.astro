@@ -1,7 +1,10 @@
 ---
 // Ulasan pelanggan: antrean pemeriksaan (tab Menunggu, Tampil, Disembunyikan, Semua), pencarian, paginasi. Ulasan
-// datang dari tautan email setelah perjalanan selesai (features/reviews). Izin `konten.kelola` dicek di server.
+// datang dari tautan email setelah perjalanan selesai (features/reviews). Tampilkan bisa langsung dari baris;
+// menyembunyikan butuh alasan, jadi lewat halaman detail. Menambah testimoni manual dan ekspor belum ada (Segera).
+// Izin `konten.kelola` dicek di server.
 import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-konten.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Badge from '../../../components/dashboard/Badge.astro';
 import Icon from '../../../components/dashboard/Icon.astro';
@@ -31,6 +34,8 @@ const { items, total, page, pageSize, counts } = await listReviews(getDb(), {
   page: Number.isFinite(pageRaw) ? pageRaw : 1,
 });
 const lastPage = Math.max(1, Math.ceil(total / pageSize));
+// Contoh tampilan publik memakai ulasan terbaru yang sedang tampil.
+const sample = (await listReviews(getDb(), { tab: 'tampil', pageSize: 1 })).items[0];
 
 function listUrl(over: { tab?: string; hal?: number } = {}) {
   const p = new URLSearchParams();
@@ -57,6 +62,15 @@ const to = Math.min(page * pageSize, total);
         ulasan tampil di situs setelah Anda menampilkannya.
       </p>
     </div>
+    <button
+      class="d-bt"
+      data-tone="primary"
+      type="button"
+      disabled
+      title="Tambah manual segera hadir"
+    >
+      <Icon name="plus" size={16} /> Tambah testimoni <span class="d-soon">Segera</span>
+    </button>
   </div>
 
   {flash && (
@@ -92,9 +106,11 @@ const to = Math.min(page * pageSize, total);
           value={q}
         />
       </div>
-      <button class="d-bt" type="submit">
-        Terapkan
-      </button>
+      <noscript>
+        <button class="d-bt" type="submit">
+          Terapkan
+        </button>
+      </noscript>
       {anyFilter && (
         <a class="d-bt" data-tone="ghost" href={listUrl()}>
           Hapus pencarian
@@ -105,8 +121,10 @@ const to = Math.min(page * pageSize, total);
 
   <section class="d-pn" aria-labelledby="judul-daftar">
     <header>
-      <h2 id="judul-daftar">{REVIEW_TAB_LABEL[tab]}</h2>
-      <span class="d-help">Urut: terbaru</span>
+      <h2 id="judul-daftar">Daftar testimoni</h2>
+      <span class="d-help">
+        Ekspor daftar <span class="d-soon">Segera</span>
+      </span>
     </header>
     {items.length === 0 ? (
       <div class="d-empty">
@@ -117,42 +135,54 @@ const to = Math.min(page * pageSize, total);
       </div>
     ) : (
       <>
-        <table class="d-tbl r-tbl">
+        <table class="d-tbl k-testi">
           <caption class="d-sr">Daftar ulasan</caption>
-          <colgroup>
-            <col />
-            <col style="width:110px" />
-            <col style="width:200px" />
-            <col style="width:150px" />
-          </colgroup>
           <thead>
             <tr>
-              <th scope="col">Ulasan</th>
-              <th scope="col">Bintang</th>
+              <th scope="col">Nama</th>
               <th scope="col">Paket</th>
+              <th scope="col">Rating</th>
+              <th scope="col">Kutipan</th>
+              <th scope="col">Terkait booking</th>
               <th scope="col">Status</th>
+              <th scope="col">Aksi</th>
             </tr>
           </thead>
           <tbody>
             {items.map((r) => (
               <tr>
                 <th scope="row">
-                  <a class="rowlink" href={`/dashboard/testimoni/${r.id}`}>
+                  <a class="pick" href={`/dashboard/testimoni/${r.id}`}>
                     {r.authorName}
                   </a>
-                  <span class="who">{excerpt(r.body)}</span>
+                  <span class="sub">Dikirim {stamp(r.createdAt)}</span>
                 </th>
-                <td>
-                  <span aria-hidden="true">{'★'.repeat(r.rating)}</span>
-                  <span class="d-sr">{r.rating} dari 5 bintang</span>
+                <td>{r.tripTitle ?? 'Private Trip'}</td>
+                <td class="k-rate">
+                  <span aria-hidden="true">★</span> {r.rating},0
+                  <span class="d-sr">dari 5 bintang</span>
                 </td>
-                <td>
-                  {r.tripTitle ?? 'Private Trip'}
-                  {r.bookingCode && <span class="sub">{r.bookingCode}</span>}
-                </td>
+                <td class="k-quote">{excerpt(r.body)}</td>
+                <td>{r.bookingCode ?? 'Tanpa booking'}</td>
                 <td>
                   <Badge tone={TONE[r.status]} label={REVIEW_STATUS_LABEL[r.status]} />
-                  <span class="sub">{stamp(r.createdAt, true)}</span>
+                </td>
+                <td>
+                  <div class="k-row-acts">
+                    {r.status !== 'verified' && (
+                      <form method="post" action={`/dashboard/testimoni/${r.id}`} data-once>
+                        <input type="hidden" name="aksi" value="tampil" />
+                        <button class="d-bt" type="submit">
+                          <Icon name="check" size={16} /> Tampilkan
+                        </button>
+                      </form>
+                    )}
+                    {r.status !== 'hidden' && (
+                      <a class="d-bt" data-tone="ghost" href={`/dashboard/testimoni/${r.id}`}>
+                        Sembunyikan
+                      </a>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -190,6 +220,43 @@ const to = Math.min(page * pageSize, total);
         </div>
       </>
     )}
+    <p class="d-note">
+      Ulasan tampil di situs hanya setelah ditampilkan tim. Pelanggan mengirimnya sendiri lewat
+      tautan email setelah perjalanan selesai.
+    </p>
+  </section>
+
+  <section class="d-pn" aria-labelledby="judul-pratinjau">
+    <header>
+      <h2 id="judul-pratinjau">Pratinjau tampil di situs</h2>
+    </header>
+    <div class="k-preview">
+      {sample ? (
+        <figure>
+          <span class="d-bg" data-tone="ok">
+            Terverifikasi
+          </span>
+          <p class="stars" aria-label={`${sample.rating} dari 5 bintang`}>
+            {'★'.repeat(sample.rating)}
+          </p>
+          <blockquote>{excerpt(sample.body)}</blockquote>
+          <figcaption>
+            <b>{sample.authorName}</b>
+            <span>{sample.tripTitle ?? 'Private Trip'}</span>
+          </figcaption>
+        </figure>
+      ) : (
+        <div class="d-empty">Belum ada ulasan yang tampil di situs.</div>
+      )}
+      <dl>
+        <dt>Syarat tampil</dt>
+        <dd>Hanya ulasan yang sudah ditampilkan tim yang muncul di situs.</dd>
+        <dt>Sumber verifikasi</dt>
+        <dd>Setiap ulasan berasal dari tautan pribadi pemesan yang perjalanannya selesai.</dd>
+        <dt>Isi tidak diubah</dt>
+        <dd>Staf hanya menampilkan atau menyembunyikan, tidak menyunting teks.</dd>
+      </dl>
+    </div>
   </section>
 </Dashboard>
 

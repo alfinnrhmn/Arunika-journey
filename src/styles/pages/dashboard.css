@@ -10,7 +10,8 @@
   color: var(--color-dash-text);
   font-family: var(--font-dash);
   font-size: 14px;
-  line-height: 1.4;
+  /* Seperti desain: teks tanpa tinggi baris sendiri memakai bawaan peramban. */
+  line-height: normal;
 }
 .d-body :where(h1, h2, h3) {
   font-family: var(--font-dash);
@@ -107,7 +108,7 @@
   width: 240px;
   flex: 0 0 240px;
   height: 100vh;
-  overflow-y: auto;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   padding: 20px 12px 12px;
@@ -134,8 +135,12 @@
   background: var(--color-dash-hover);
   color: var(--color-dash-muted);
 }
+/* Daftar menu yang menggulir, supaya menu akun di kaki sidebar selalu terlihat. */
 .d-nav {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 .d-nav ul {
   display: flex;
@@ -153,7 +158,7 @@
 .d-ni {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   height: 36px;
   padding: 0 10px;
   border-radius: 8px;
@@ -199,41 +204,85 @@ a.d-ni:hover {
 .d-ni[aria-disabled='true'] {
   cursor: default;
   opacity: 0.62;
-  padding-right: 0;
 }
 .d-ni .soon {
   flex: 0 0 auto;
-  margin-left: -7px;
   font-size: 9px;
   font-weight: 600;
   text-transform: uppercase;
-  padding: 1px 2px;
+  padding: 1px 5px;
   border-radius: 4px;
   background: var(--color-dash-hover);
   color: var(--color-dash-muted);
 }
+/* Menu akun di kaki sidebar; isinya terbuka ke atas. */
 .d-user {
+  position: relative;
+  margin-top: 16px;
+  border-top: 1px solid var(--color-dash-border);
+}
+.d-user summary {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 12px 10px 4px;
-  margin-top: 16px;
-  border-top: 1px solid var(--color-dash-border);
+  border-radius: 8px;
+  color: var(--color-dash-muted);
+  cursor: pointer;
+  list-style: none;
+}
+.d-user summary::-webkit-details-marker {
+  display: none;
+}
+.d-user[open] summary > .d-ic {
+  transform: rotate(180deg);
 }
 .d-user .ui {
   flex: 1;
   min-width: 0;
 }
-.d-user .un {
-  font-size: 14px;
-  font-weight: 600;
+.d-user .un,
+.d-user .ur {
+  display: block;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.d-user .un {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-dash-text);
+}
 .d-user .ur {
   font-size: 12px;
-  color: var(--color-dash-muted);
+}
+.d-um {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--color-dash-border);
+  border-radius: 10px;
+  background: var(--color-dash-surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.1);
+}
+.d-um form {
+  margin: 0;
+}
+.d-um button.d-ni {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.d-um button.d-ni:hover {
+  background: var(--color-dash-hover);
+  color: var(--color-dash-text);
 }
 .d-av {
   width: 32px;
@@ -276,8 +325,51 @@ a.d-ni:hover {
   align-items: center;
   gap: 12px;
 }
-.d-tb form {
-  margin: 0;
+.d-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 340px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--color-dash-border);
+  border-radius: 8px;
+  background: var(--color-dash-bg);
+  font-size: 13px;
+  color: var(--color-dash-muted);
+  text-align: left;
+  cursor: default;
+}
+.d-search .tx {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.d-bt.d-lg {
+  height: 36px;
+}
+.d-bell {
+  width: 36px;
+  padding: 0;
+}
+.d-bell:disabled {
+  cursor: default;
+}
+/* Penanda elemen desain yang fiturnya belum dibangun. */
+.d-soon {
+  display: inline-block;
+  vertical-align: middle;
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border: 1px solid var(--color-dash-border-strong);
+  border-radius: 5px;
+  background: var(--color-dash-surface);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--color-dash-muted);
 }
 
 /* ---- Tombol dan lencana ---- */
@@ -532,12 +624,12 @@ a.ac:hover {
   font-size: 12px;
   font-weight: 500;
   color: var(--color-dash-muted);
-  padding: 10px 12px;
+  padding: 10px 16px;
   background: var(--color-dash-bg);
   border-bottom: 1px solid var(--color-dash-border);
 }
 .d-tbl td {
-  padding: 12px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--color-dash-border);
   font-size: 14px;
   vertical-align: middle;
@@ -557,8 +649,7 @@ a.ac:hover {
 }
 /* Sel pertama tiap baris adalah <th scope="row"> (penanda baris untuk pembaca layar) tetapi tampil seperti sel biasa. */
 .d-tbl tbody th {
-  padding: 12px;
-  padding-left: 20px;
+  padding: 12px 16px 12px 20px;
   border-bottom: 1px solid var(--color-dash-border);
   background: transparent;
   color: var(--color-dash-text);
@@ -579,10 +670,12 @@ a.ac:hover {
   color: var(--color-dash-text);
   margin-top: 2px;
 }
+/* Semua kolom rata kiri (angka dan rupiah juga), seperti tabel "Keberangkatan terdekat": tepi kolom lurus. */
 .d-tbl .num {
-  text-align: right;
+  text-align: left;
   font-variant-numeric: tabular-nums;
 }
+/* Lebar kolom ditetapkan per tabel (persen) di berkas gaya halamannya; wadah panel menahan isi yang terlalu lebar. */
 .d-tbl tr.sel > * {
   background: var(--color-dash-hover);
 }
@@ -592,7 +685,7 @@ a.ac:hover {
 /* Kode booking menjadi tautan pemilih baris; area klik diperluas ke seluruh sel pertama. */
 .d-tbl .pick {
   white-space: nowrap;
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: 0.01em;
 }
 .d-tbl .pick:hover {
@@ -651,6 +744,10 @@ a.d-ch:hover {
   grid-template-columns: minmax(0, 1fr) 380px;
   gap: 20px;
   align-items: start;
+}
+/* Dua kartu sebaris dibuat setinggi sama. */
+.d-cols[data-eq] {
+  align-items: stretch;
 }
 .d-cols[data-solo] {
   grid-template-columns: minmax(0, 1fr);
@@ -779,6 +876,79 @@ a.d-ch:hover {
   color: var(--color-dash-muted);
   text-align: center;
 }
+/* Jendela pop-up (<dialog>): bukti pembayaran. */
+.d-modal {
+  /* Preflight Tailwind meniadakan margin bawaan <dialog>, jadi pemusatan modal harus ditulis ulang. */
+  margin: auto;
+  width: min(92vw, 720px);
+  max-height: 90vh;
+  padding: 0;
+  border: 1px solid var(--color-dash-border);
+  border-radius: 12px;
+  background: var(--color-dash-surface);
+  color: var(--color-dash-text);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.25);
+  overflow: hidden;
+}
+.d-modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+.d-modal::backdrop {
+  background: rgb(20 18 16 / 0.55);
+}
+.d-modal > header,
+.d-modal > footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+}
+.d-modal > header {
+  border-bottom: 1px solid var(--color-dash-border);
+}
+.d-modal > footer {
+  border-top: 1px solid var(--color-dash-border);
+  font-size: 13px;
+  color: var(--color-dash-muted);
+}
+.d-modal h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.d-modal-x {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-dash-muted);
+  cursor: pointer;
+}
+.d-modal-x:hover {
+  background: var(--color-dash-hover);
+  color: var(--color-dash-text);
+}
+.d-modal-body {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  overflow: auto;
+  background: var(--color-dash-hover);
+}
+.d-modal-body img {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+}
 .d-file {
   display: flex;
   justify-content: space-between;
@@ -827,6 +997,8 @@ a.d-ch:hover {
 .d-fd label {
   font-size: 13px;
   font-weight: 600;
+  /* Tinggi baris tetap: label yang memuat lencana "Segera" tidak lebih tinggi dari label di sebelahnya. */
+  line-height: 20px;
 }
 .d-ta {
   width: 100%;
@@ -1003,6 +1175,62 @@ a.d-ch:hover {
 .d-in[aria-invalid='true'] {
   border-color: var(--color-status-full);
 }
+/* Dropdown: panah sendiri (bukan panah bawaan peramban) supaya posisinya sama di semua halaman dan berbalik ke atas
+   selama daftar pilihan terbuka (:open). */
+select.d-in,
+select.r-in {
+  appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231d1d1b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+select.d-in:open,
+select.r-in:open {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231d1d1b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 15l6-6 6 6'/%3E%3C/svg%3E");
+}
+
+/* Kolom tanggal dd/mm/yyyy (src/scripts/dashboard-tanggal.ts): kolom teks + tombol kalender; kolom asli
+   (type=date) tersembunyi tetapi tetap jadi jangkar pemilih kalender. */
+.d-date {
+  position: relative;
+  display: block;
+}
+.d-date .d-in {
+  padding-right: 40px;
+}
+.d-date-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-dash-muted);
+  cursor: pointer;
+}
+.d-date-btn:hover:not(:disabled) {
+  color: var(--color-dash-text);
+}
+.d-date-src {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
 .d-codein {
   max-width: 240px;
   text-align: center;
@@ -1132,6 +1360,9 @@ a.d-ch:hover {
     white-space: nowrap;
     text-overflow: ellipsis;
   }
+  .d-search {
+    display: none;
+  }
   .d-content {
     padding: 16px 16px 32px;
   }
@@ -1174,5 +1405,124 @@ a.d-ch:hover {
   }
   .d-scan {
     flex-direction: column;
+  }
+  /* Nominal rupiah panjang tidak muat di kartu dua kolom dengan ukuran desktop. */
+  .d-st .v {
+    font-size: 20px;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Sakelar (form POST dengan satu tombol role=switch). */
+.d-sw {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+.d-sw button {
+  position: relative;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-dash-border-strong);
+  cursor: pointer;
+}
+.d-sw button[aria-checked='true'] {
+  background: var(--color-status-ok);
+}
+.d-sw button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.d-sw i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-dash-surface);
+}
+.d-sw button[aria-checked='true'] i {
+  left: 18px;
+}
+
+/* Dialog (atribut popover: bekerja tanpa JavaScript, Esc dan klik di luar menutup). */
+.d-modal {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 24px;
+  overflow-y: auto;
+  border: 1px solid var(--color-dash-border);
+  border-radius: 14px;
+  background: var(--color-dash-surface);
+  color: var(--color-dash-text);
+}
+.d-modal::backdrop {
+  background: rgb(20 18 16 / 0.45);
+}
+.d-modal h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+.d-modal form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+.d-modal .d-fd {
+  margin: 0;
+}
+.d-modal-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.d-ph .d-row {
+  flex-wrap: wrap;
+}
+
+/* Tab bergaris bawah. */
+.d-utabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  border-bottom: 1px solid var(--color-dash-border);
+}
+.d-utabs > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 10px;
+  font-size: 14px;
+  color: var(--color-dash-muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.d-utabs > [aria-current] {
+  color: var(--color-dash-text);
+  font-weight: 600;
+  border-bottom-color: var(--color-dash-text);
+}
+.d-utabs i {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--color-dash-bg);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+}
+
+/* Tombol kepala halaman tidak dilipat oleh keterangan yang panjang. */
+@media (min-width: 1024px) {
+  .d-ph > .d-row {
+    flex-shrink: 0;
   }
 }

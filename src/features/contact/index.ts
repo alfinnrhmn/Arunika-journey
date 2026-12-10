@@ -161,7 +161,8 @@ export async function submitContactMessage(
 // ------------------------------------------------------------------------------------------------
 // Kotak masuk dashboard
 
-export const INBOX_TABS = ['baru', 'dibalas', 'semua'] as const;
+/** "Semua" selalu tab pertama di dashboard; tab bawaan (tanpa `?tab=`) tetap `baru`, lihat parseInboxTab. */
+export const INBOX_TABS = ['semua', 'baru', 'dibalas'] as const;
 export type InboxTab = (typeof INBOX_TABS)[number];
 export const INBOX_TAB_LABEL: Record<InboxTab, string> = {
   baru: 'Belum dibalas',
@@ -194,6 +195,7 @@ export interface InboxRow {
   id: string;
   name: string;
   email: string;
+  phone: string | null;
   topic: string;
   bookingCode: string | null;
   excerpt: string;
@@ -223,6 +225,7 @@ export async function listMessages(
       id: contactMessages.id,
       name: contactMessages.name,
       email: contactMessages.email,
+      phone: contactMessages.phone,
       topic: contactMessages.topic,
       bookingCode: contactMessages.bookingCode,
       excerpt: sql<string>`left(${contactMessages.message}, 140)`,

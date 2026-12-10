@@ -23,7 +23,7 @@ export function guard(
     return {
       response: new Response(null, {
         status: 303,
-        headers: { Location: '/dashboard/tidak-ada-akses' },
+        headers: { Location: `/dashboard/tidak-ada-akses?izin=${ability}` },
       }),
     };
   }

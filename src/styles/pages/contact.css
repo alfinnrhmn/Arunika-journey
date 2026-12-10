@@ -177,18 +177,6 @@
   color: var(--color-ink);
   text-decoration: underline;
 }
-.ct-panel .ct-form {
-  margin-top: 32px;
-}
-/* Honeypot: tidak terlihat manusia; bot yang mengisinya diabaikan. */
-.ct-hp {
-  position: absolute;
-  left: -10000px;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
-
 /* ---------- Langsung ke tujuan ---------- */
 .ct-routes {
   margin: 112px 41px 0;
@@ -282,149 +270,70 @@
   }
 }
 
-/* ---------- Formulir ---------- */
-.ct-form {
-  display: block;
-}
-.ct-form fieldset {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.ct-q {
-  display: block;
-  font-family: var(--font-serif);
-  font-weight: 300;
-  font-size: 19px;
+/* ---------- Pesan lewat WhatsApp ---------- */
+.ct-wa-intro {
+  margin-top: 20px;
+  max-width: 520px;
+  font-size: 16px;
   line-height: 26px;
   color: var(--color-ink-2);
 }
-.ct-opt {
-  margin-left: 6px;
-  font-family: var(--font-ui);
-  font-size: 14px;
-}
-.ct-chips {
-  margin-top: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.ct-chip {
-  position: relative;
-  display: inline-flex;
-}
-.ct-chip input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-  margin: 0;
-}
-.ct-chip span {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 18px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
-  font-size: 15px;
-  color: var(--color-ink-2);
-}
-.ct-chip input:checked + span {
-  background: var(--color-ink);
-  border-color: var(--color-ink);
-  color: var(--color-paper);
-}
-.ct-chip input:focus-visible + span {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 2px;
-}
-.ct-grid {
+.ct-wa {
   margin-top: 28px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
-.ct-field + .ct-field,
-.ct-grid + .ct-field {
-  margin-top: 24px;
-}
-.ct-grid .ct-field {
-  margin-top: 0;
-}
-.ct-in {
-  display: block;
-  width: 100%;
-  height: 52px;
-  margin-top: 4px;
-  border: 0;
-  border-bottom: 1px solid var(--color-ink-2);
-  border-radius: 0;
-  background: transparent;
-  font-family: var(--font-ui);
-  font-size: 16px;
-  color: var(--color-ink);
-}
-.ct-in:focus {
-  outline: none;
-  border-bottom: 2px solid var(--color-ink);
-}
-.ct-in:focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 2px;
-}
-.ct-in[aria-invalid='true'] {
-  border-bottom-color: var(--color-status-full);
-}
-.ct-ta {
-  height: 116px;
-  padding-top: 12px;
-  resize: none;
-  line-height: 24px;
-}
-.ct-err {
-  margin-top: 6px;
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--color-status-full);
-}
-.ct-foot {
-  margin-top: 32px;
+.ct-wa-link {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 20px;
+  padding: 18px 22px;
+  border: 1px solid var(--color-line);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  text-decoration: none;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
 }
-.ct-fine {
-  max-width: 300px;
-  font-size: 13px;
-  line-height: 20px;
+.ct-wa-link:hover {
+  border-color: var(--color-ink);
 }
-.ct-submit {
+.ct-wa-link:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+.ct-wa-t b {
+  display: block;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 300;
+  line-height: 28px;
+}
+.ct-wa-t small {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--color-ink-2);
+}
+.ct-wa-go {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 22px;
-  height: 56px;
-  padding: 0 6px 0 26px;
-  border: 1px solid var(--color-ink);
-  border-radius: var(--radius-pill);
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-family: var(--font-ui);
+  gap: 10px;
   font-size: 15px;
   font-weight: 500;
-  cursor: pointer;
 }
-.ct-submit .ic {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  border: 1px solid currentColor;
+.ct-wa-fine {
+  margin-top: 24px;
+  max-width: 520px;
+}
+.ct-fine {
+  font-size: 13px;
+  line-height: 20px;
 }
 
 /* ============================== Tablet (< 1280) ============================== */
@@ -582,16 +491,10 @@
     font-size: 21px;
     line-height: 27px;
   }
-  .ct-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
-  }
-  .ct-foot {
+  .ct-wa-link {
     flex-direction: column;
     align-items: flex-start;
-    gap: 16px;
-  }
-  .ct-fine {
-    max-width: none;
+    gap: 10px;
+    padding: 16px 18px;
   }
 }

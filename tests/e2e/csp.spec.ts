@@ -36,11 +36,13 @@ test('seluruh menu dashboard bebas pelanggaran', async ({ staff }) => {
   const paths = [
     ...new Set([
       ...links.filter((h) => !h.includes('?') && !h.includes('keluar')),
+      '/dashboard/refund',
       '/dashboard/keamanan/2fa',
       '/dashboard/paket/baru',
       '/dashboard/journal/baru',
       '/dashboard/dokumentasi/baru',
       '/dashboard/halaman/help-faq',
+      '/dashboard/audit',
     ]),
   ];
   expect(paths.length).toBeGreaterThan(15);

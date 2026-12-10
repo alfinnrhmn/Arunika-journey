@@ -1,13 +1,14 @@
 ---
 // Daftar Jadwal dan Kuota (frame Doop "Dashboard 10"): kartu ringkasan, tab status, filter paket dan waktu, tabel
 // dikelompokkan per bulan dengan bilah kursi terisi. Semua lewat GET (tautan dan satu <form method="get">), jadi
-// bekerja tanpa JavaScript. Data dan penyaringan milik features/schedules/admin.ts. Tampilan Kalender, Ekspor, dan
-// sakelar "Terima booking" di baris belum ada: tutup/buka dilakukan di halaman detail. Izin `jadwal.kelola`.
+// bekerja tanpa JavaScript. Data dan penyaringan milik features/schedules/admin.ts. Sakelar "Terima booking" memakai
+// aksi halaman detail. Tampilan Kalender dan Ekspor belum ada (bertanda Segera). Izin `jadwal.kelola`.
 import '../../../styles/pages/dashboard-reservasi.css';
 import '../../../styles/pages/dashboard-jadwal.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Badge from '../../../components/dashboard/Badge.astro';
 import Icon from '../../../components/dashboard/Icon.astro';
+import ScheduleToggle from '../../../components/dashboard/ScheduleToggle.astro';
 import { dateWithDay, scheduleFlash } from '../../../components/dashboard/lib';
 import {
   listSchedulableTrips,
@@ -17,8 +18,9 @@ import {
   SCHEDULE_TABS,
   SCHEDULE_TAB_LABEL,
 } from '../../../features/schedules/admin';
+import { listTrips } from '../../../features/trips/admin';
 import { FEW_SEATS_THRESHOLD, seatLabel, seatsLeft } from '../../../features/schedules/seats';
-import { formatDuration, formatRupiah } from '../../../lib/format';
+import { formatDuration, formatRupiah, todayInJakarta } from '../../../lib/format';
 import { guard } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
 
@@ -60,6 +62,13 @@ function listUrl(over: { tab?: string; hal?: number } = {}) {
   return `/dashboard/jadwal${s ? `?${s}` : ''}`;
 }
 const here = listUrl({ hal: page });
+// Paket Open Trip tanpa jadwal terbuka mendatang (tampilan "Belum ada jadwal" di desain).
+const unscheduled = (await listTrips(db, { tab: 'open' })).items.filter(
+  (t) => t.activeSchedules === 0,
+);
+const today = todayInJakarta();
+// "Ditutup" tidak ada di desain; ditampilkan hanya bila ada isinya.
+const tabs = SCHEDULE_TABS.filter((t) => t !== 'ditutup' || counts.ditutup > 0 || tab === t);
 const anyFilter = !!tripId || tab !== 'semua' || waktu === 'lewat';
 
 // Pengelompokan per bulan (tabel sudah terurut menurut tanggal).
@@ -112,9 +121,14 @@ const statusText = (r: (typeof items)[number]) =>
         {counts.hampir_penuh} hampir penuh
       </p>
     </div>
-    <a class="d-bt" data-tone="primary" href="/dashboard/jadwal/baru">
-      Tambah jadwal
-    </a>
+    <div class="d-row">
+      <button type="button" class="d-bt" disabled title="Ekspor jadwal segera hadir">
+        <Icon name="download" size={16} /> Ekspor <span class="d-soon">Segera</span>
+      </button>
+      <a class="d-bt" data-tone="primary" href="/dashboard/jadwal/baru">
+        <Icon name="plus" size={16} /> Tambah jadwal
+      </a>
+    </div>
   </div>
 
   {flash && (
@@ -149,10 +163,10 @@ const statusText = (r: (typeof items)[number]) =>
     </div>
   </div>
 
-  <form class="j-filters" method="get" action="/dashboard/jadwal">
+  <form class="j-filters" method="get" action="/dashboard/jadwal" data-autosubmit>
     {tab !== 'semua' && <input type="hidden" name="tab" value={tab} />}
     <nav class="d-chips" aria-label="Status jadwal">
-      {SCHEDULE_TABS.map((t) => (
+      {tabs.map((t) => (
         <a class="d-ch" href={listUrl({ tab: t })} aria-current={t === tab ? 'page' : undefined}>
           <span>{SCHEDULE_TAB_LABEL[t]}</span>
           <i>{counts[t]}</i>
@@ -160,6 +174,12 @@ const statusText = (r: (typeof items)[number]) =>
       ))}
     </nav>
     <div class="fl">
+      <div class="j-view">
+        <span aria-current="true">Daftar</span>
+        <button type="button" disabled title="Tampilan kalender segera hadir">
+          Kalender <span class="d-soon">Segera</span>
+        </button>
+      </div>
       <label class="d-sr" for="paket">
         Paket
       </label>
@@ -182,9 +202,11 @@ const statusText = (r: (typeof items)[number]) =>
           Sudah berangkat
         </option>
       </select>
-      <button class="d-bt" type="submit">
-        Terapkan
-      </button>
+      <noscript>
+        <button class="d-bt" type="submit">
+          Terapkan
+        </button>
+      </noscript>
       {anyFilter && (
         <a class="d-bt" data-tone="ghost" href="/dashboard/jadwal">
           Hapus filter
@@ -220,7 +242,7 @@ const statusText = (r: (typeof items)[number]) =>
       </div>
     ) : (
       <>
-        <table class="d-tbl">
+        <table class="d-tbl j-tbl">
           <caption class="d-sr">Daftar jadwal keberangkatan Open Trip menurut tanggal</caption>
           <thead>
             <tr>
@@ -231,6 +253,7 @@ const statusText = (r: (typeof items)[number]) =>
                 Harga per orang
               </th>
               <th scope="col">Status</th>
+              <th scope="col">Terima booking</th>
               <th scope="col">
                 <span class="d-sr">Ubah</span>
               </th>
@@ -239,7 +262,7 @@ const statusText = (r: (typeof items)[number]) =>
           {groups.map((grp) => (
             <tbody>
               <tr class="j-month">
-                <th scope="colgroup" colspan="6">
+                <th scope="colgroup" colspan="7">
                   {grp.month}
                 </th>
               </tr>
@@ -270,11 +293,20 @@ const statusText = (r: (typeof items)[number]) =>
                     <Badge tone={badgeTone(r)} label={statusText(r)} />
                   </td>
                   <td>
+                    <ScheduleToggle
+                      id={r.id}
+                      status={r.status}
+                      label={`${r.tripTitle}, ${dateWithDay(r.departureDate)}`}
+                      back={here}
+                      past={r.departureDate < today}
+                    />
+                  </td>
+                  <td>
                     <a
                       class="ac"
                       href={`/dashboard/jadwal/${r.id}?balik=${encodeURIComponent(here)}`}
                     >
-                      Ubah
+                      Edit
                     </a>
                   </td>
                 </tr>
@@ -316,4 +348,33 @@ const statusText = (r: (typeof items)[number]) =>
       hanya ditutup atau dibatalkan. Private Trip tidak memakai jadwal.
     </p>
   </section>
+
+  {unscheduled.length > 0 && (
+    <section class="d-pn" aria-labelledby="judul-tanpa">
+      <header>
+        <h2 id="judul-tanpa">Paket yang belum punya jadwal</h2>
+        <span class="d-help">{unscheduled.length} paket Open Trip</span>
+      </header>
+      <ul class="j-tanpa">
+        {unscheduled.map((t) => (
+          <li>
+            <span>
+              <b>{t.title}</b>
+              <small>
+                Open Trip · {formatDuration(t.durationDays, t.nights)}
+                {t.basePrice != null ? `, ${formatRupiah(t.basePrice)} per orang` : ''}
+              </small>
+            </span>
+            <a class="d-bt" href={`/dashboard/jadwal/baru?paket=${t.id}`}>
+              <Icon name="plus" size={16} /> Tambah jadwal
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
 </Dashboard>
+
+<script>
+  import '../../../scripts/dashboard';
+</script>

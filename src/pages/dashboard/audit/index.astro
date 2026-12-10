@@ -10,6 +10,7 @@ import '../../../styles/pages/dashboard-audit.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Badge from '../../../components/dashboard/Badge.astro';
 import Icon from '../../../components/dashboard/Icon.astro';
+import SettingsTabs from '../../../components/dashboard/SettingsTabs.astro';
 import { ROLE_LABEL, initials, stamp } from '../../../components/dashboard/lib';
 import {
   actionLabel,
@@ -67,7 +68,7 @@ const diff = selected ? auditDiffLines(selected.before, selected.after) : [];
 const selWhen = selected ? when(selected.at) : null;
 ---
 
-<Dashboard title="Log audit" crumb={['Sistem', 'Log audit']} active="audit">
+<Dashboard title="Log audit" crumb={['Sistem', 'Pengaturan', 'Log audit']} active="pengaturan">
   <div class="d-ph">
     <div>
       <h1>Log audit</h1>
@@ -82,11 +83,13 @@ const selWhen = selected ? when(selected.at) : null;
     </a>
   </div>
 
+  <SettingsTabs current="audit" />
+
   <div class="a-banner" role="note">
     <Icon name="eye" size={18} />
     <span>
-      <b>Hanya Owner yang dapat melihat halaman ini.</b> Admin Operasional tidak melihat menu Log
-      audit. Anda masuk sebagai {g.staff.name} ({ROLE_LABEL[g.staff.role]}).
+      <b>Hanya Owner yang dapat melihat halaman ini.</b> Admin Operasional tidak melihat menu
+      Pengaturan. Anda masuk sebagai {g.staff.name} ({ROLE_LABEL[g.staff.role]}).
     </span>
   </div>
 
@@ -199,6 +202,7 @@ const selWhen = selected ? when(selected.at) : null;
                           </span>
                           <div>
                             <b>{r.actorName}</b>
+                            {r.actorRole && <span class="sub">{ROLE_LABEL[r.actorRole]}</span>}
                           </div>
                         </div>
                       ) : (

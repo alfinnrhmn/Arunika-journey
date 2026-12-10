@@ -12,6 +12,8 @@ export interface TripFormValues {
   hari: string;
   malam: string;
   ringkasan: string;
+  /** Kunci kategori yang dicentang. */
+  kategori: string[];
   titik: string;
   harga: string;
   kuota: string;
@@ -65,6 +67,9 @@ export function readTripForm(form: FormData | null): TripFormValues {
     hari: text(form, 'hari', 4),
     malam: text(form, 'malam', 4),
     ringkasan: text(form, 'ringkasan'),
+    kategori: (form?.getAll('kategori') ?? [])
+      .slice(0, 20)
+      .map((v) => (typeof v === 'string' ? v.slice(0, 40) : '')),
     titik: text(form, 'titik'),
     harga: text(form, 'harga', 24),
     kuota: text(form, 'kuota', 8),
@@ -93,6 +98,7 @@ export const BLANK_TRIP_FORM: TripFormValues = {
   hari: '2',
   malam: '1',
   ringkasan: '',
+  kategori: [],
   titik: '',
   harga: '',
   kuota: '16',
@@ -114,6 +120,7 @@ export function tripToFormValues(
     hari: String(trip.durationDays),
     malam: String(trip.nights),
     ringkasan: trip.summary ?? '',
+    kategori: [...trip.categories],
     titik: trip.meetingPoint ?? '',
     harga: trip.basePrice != null ? String(trip.basePrice) : '',
     kuota: trip.defaultCapacity != null ? String(trip.defaultCapacity) : '',

@@ -2,10 +2,12 @@
 // Sunting satu bagian halaman (FAQ). Teks bertanda sederhana (features/pages/faq.ts), divalidasi dan diterbitkan di
 // server sebagai versi baru; "Kembali ke bawaan" membuat situs memakai isi di kode lagi (riwayat tetap). GET
 // ?versi=N atau ?muat=bawaan hanya mengisi editor, tidak mengubah apa pun sampai diterbitkan.
-// POST `aksi` = terbitkan | bawaan. Izin `konten.kelola` dicek di server.
+// POST `aksi` = terbitkan | bawaan. Izin `konten.kelola` dicek di server. Tata letak mengikuti frame Doop
+// "Dashboard 06" (aksi di kepala, panel Terbitkan dan Riwayat versi di kanan); draf FAQ belum ada (Segera).
 import '../../../styles/pages/dashboard-reservasi.css';
 import '../../../styles/pages/dashboard-jadwal.css';
 import '../../../styles/pages/dashboard-journal.css';
+import '../../../styles/pages/dashboard-konten.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Badge from '../../../components/dashboard/Badge.astro';
 import Icon from '../../../components/dashboard/Icon.astro';
@@ -118,10 +120,16 @@ const flash = errors.length
         baru.
       </p>
     </div>
-    <div class="btns">
+    <div class="d-row">
       <a class="d-bt" data-tone="ghost" href={d.spec.path} target="_blank" rel="noopener">
-        Lihat di situs
+        <Icon name="eye" size={16} /> Lihat di situs
       </a>
+      <button class="d-bt" type="button" disabled title="Draf FAQ segera hadir">
+        Simpan draf <span class="d-soon">Segera</span>
+      </button>
+      <button class="d-bt" data-tone="primary" type="submit" form="faq-form">
+        <Icon name="arrow" size={16} /> Terbitkan
+      </button>
     </div>
   </div>
 
@@ -144,122 +152,117 @@ const flash = errors.length
     </div>
   )}
 
-  <form class="j-form" method="post" action={self} data-once>
-    <input type="hidden" name="aksi" value="terbitkan" />
-    <section class="d-pn" aria-labelledby="h-isi">
-      <header>
-        <h2 id="h-isi">Isi</h2>
-      </header>
-      <div class="j-sec">
-        <div class="d-fd two">
-          <label for="isi">Teks FAQ</label>
-          <textarea
-            class="d-ta jr-body"
-            id="isi"
-            name="isi"
-            rows="28"
-            spellcheck="true"
-            aria-invalid={errors.length ? 'true' : undefined}
-            aria-describedby="isi-bantuan"
-          >{text}</textarea>
-          {errors.length > 0 && (
-            <ul class="j-err" role="alert">
-              {errors.slice(0, 12).map((er) => (
-                <li>
-                  Baris {er.line}: {er.message}
-                </li>
-              ))}
-              {errors.length > 12 && <li>Dan {errors.length - 12} masalah lain.</li>}
-            </ul>
+  <div class="d-cols">
+    <form id="faq-form" method="post" action={self} data-once>
+      <input type="hidden" name="aksi" value="terbitkan" />
+      <section class="d-pn" aria-labelledby="h-isi">
+        <header>
+          <h2 id="h-isi">Isi</h2>
+        </header>
+        <div class="j-sec">
+          <div class="d-fd wide">
+            <label for="isi">Teks FAQ</label>
+            <textarea
+              class="d-ta jr-body"
+              id="isi"
+              name="isi"
+              rows="28"
+              spellcheck="true"
+              aria-invalid={errors.length ? 'true' : undefined}
+              aria-describedby="isi-bantuan"
+            >{text}</textarea>
+            {errors.length > 0 && (
+              <ul class="j-err" role="alert">
+                {errors.slice(0, 12).map((er) => (
+                  <li>
+                    Baris {er.line}: {er.message}
+                  </li>
+                ))}
+                {errors.length > 12 && <li>Dan {errors.length - 12} masalah lain.</li>}
+              </ul>
+            )}
+          </div>
+          <div class="jr-help wide" id="isi-bantuan">
+            <b>Cara menulis</b>
+            <p>{d.spec.help}</p>
+            <p>
+              Baris kosong di antara butir tidak wajib. Jawaban beberapa baris digabung menjadi satu
+              paragraf.
+            </p>
+          </div>
+        </div>
+      </section>
+    </form>
+
+    <div class="d-stack">
+      <section class="d-pn" aria-labelledby="h-terbit">
+        <header>
+          <h2 id="h-terbit">Terbitkan</h2>
+        </header>
+        <div class="j-sec ds-side">
+          <dl>
+            <div class="d-rw">
+              <dt>Status</dt>
+              <dd>{d.custom ? 'Terbit dari dashboard' : 'Isi bawaan'}</dd>
+            </div>
+            <div class="d-rw">
+              <dt>Terakhir diterbitkan</dt>
+              <dd>{d.history[0] ? stamp(d.history[0].createdAt, true) : 'Belum pernah'}</dd>
+            </div>
+            <div class="d-rw">
+              <dt>Oleh</dt>
+              <dd>{d.history[0]?.by ?? '-'}</dd>
+            </div>
+          </dl>
+          <a class="d-bt" href={`${self}?muat=bawaan`}>
+            Isi editor dengan teks bawaan
+          </a>
+          {d.custom && (
+            <form
+              method="post"
+              action={self}
+              data-once
+              data-confirm="Situs akan memakai isi bawaan lagi. Riwayat versi tetap tersimpan. Lanjutkan?"
+            >
+              <input type="hidden" name="aksi" value="bawaan" />
+              <button class="d-bt" data-tone="danger" type="submit">
+                Kembali ke bawaan
+              </button>
+            </form>
           )}
         </div>
-        <div class="jr-help" id="isi-bantuan">
-          <b>Cara menulis</b>
-          <p>{d.spec.help}</p>
-          <p>
-            Baris kosong di antara butir tidak wajib. Jawaban beberapa baris digabung menjadi satu
-            paragraf.
-          </p>
-        </div>
-      </div>
-    </section>
-    <div class="j-acts">
-      <button class="d-bt" data-tone="primary" type="submit">
-        Terbitkan
-      </button>
-      <a class="d-bt" data-tone="ghost" href={`${self}?muat=bawaan`}>
-        Isi editor dengan teks bawaan
-      </a>
-    </div>
-  </form>
+        <p class="d-note">Menerbitkan langsung mengubah situs dan membuat versi baru.</p>
+      </section>
 
-  {d.custom && (
-    <section class="d-pn" aria-labelledby="h-bawaan">
-      <header>
-        <h2 id="h-bawaan">Kembali ke bawaan</h2>
-      </header>
-      <form
-        class="j-sec"
-        method="post"
-        action={self}
-        data-once
-        data-confirm="Situs akan memakai isi bawaan lagi. Riwayat versi tetap tersimpan. Lanjutkan?"
-      >
-        <input type="hidden" name="aksi" value="bawaan" />
-        <p class="d-help">
-          Situs memakai isi di kode lagi. Isi terbitan dan riwayatnya tidak dihapus; Anda bisa
-          memuat dan menerbitkannya kembali.
-        </p>
-        <button class="d-bt" data-tone="danger" type="submit">
-          Kembali ke bawaan
-        </button>
-      </form>
-    </section>
-  )}
-
-  <section class="d-pn" aria-labelledby="h-riwayat">
-    <header>
-      <h2 id="h-riwayat">Riwayat versi</h2>
-    </header>
-    {d.history.length === 0 ? (
-      <div class="d-empty">
-        <b>Belum pernah diterbitkan</b>
-        Situs memakai isi bawaan.
-      </div>
-    ) : (
-      <table class="d-tbl">
-        <caption class="d-sr">Riwayat versi</caption>
-        <thead>
-          <tr>
-            <th scope="col">Versi</th>
-            <th scope="col">Diterbitkan</th>
-            <th scope="col">Oleh</th>
-            <th scope="col" class="num">
-              Pertanyaan
-            </th>
-            <th scope="col">
-              <span class="d-sr">Aksi</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {d.history.map((h) => (
-            <tr>
-              <th scope="row">{h.version}</th>
-              <td>{stamp(h.createdAt, true)}</td>
-              <td>{h.by ?? '-'}</td>
-              <td class="num">{h.items}</td>
-              <td>
+      <section class="d-pn" aria-labelledby="h-riwayat">
+        <header>
+          <h2 id="h-riwayat">Riwayat versi</h2>
+        </header>
+        {d.history.length === 0 ? (
+          <div class="d-empty">
+            <b>Belum pernah diterbitkan</b>
+            Situs memakai isi bawaan.
+          </div>
+        ) : (
+          <ul class="k-versions">
+            {d.history.map((h) => (
+              <li>
+                <span>
+                  <b>Versi {h.version}</b>
+                  <small>
+                    {h.by ?? '-'} · {stamp(h.createdAt, true)} · {h.items} pertanyaan
+                  </small>
+                </span>
                 <a class="ac" href={`${self}?versi=${h.version}`}>
                   Muat ke editor
                 </a>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    )}
-  </section>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  </div>
 </Dashboard>
 
 <script>
