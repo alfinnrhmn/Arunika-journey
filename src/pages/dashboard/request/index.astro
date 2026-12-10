@@ -1,6 +1,6 @@
 ---
 // Request Private Trip (frame Doop "Dashboard 3"). Tab "Semua" berupa papan empat kolom (paling banyak 20 kartu per
-// kolom) dengan pratinjau di bawahnya; tab lain berupa tabel berhalaman, termasuk "Ditutup" yang tidak punya kolom.
+// kolom); kartu membuka halaman permintaan lengkap (satu-satunya tampilan detail); tab lain berupa tabel berhalaman, termasuk "Ditutup" yang tidak punya kolom.
 // Pencarian lewat GET sehingga bekerja tanpa JavaScript. Data dan penyaringan milik features/quotes (masukan rusak
 // diabaikan di sana). Izin `request.kelola` dicek di server.
 import '../../../styles/pages/dashboard-reservasi.css';
@@ -8,11 +8,9 @@ import '../../../styles/pages/dashboard-request.css';
 import Dashboard from '../../../layouts/Dashboard.astro';
 import Icon from '../../../components/dashboard/Icon.astro';
 import RequestBoard from '../../../components/dashboard/RequestBoard.astro';
-import RequestPreview from '../../../components/dashboard/RequestPreview.astro';
 import RequestTable from '../../../components/dashboard/RequestTable.astro';
 import { requestFlash } from '../../../components/dashboard/lib';
 import {
-  getRequestDetail,
   latestProposals,
   listRequests,
   parseRequestTab,
@@ -20,7 +18,7 @@ import {
   REQUEST_TAB_LABEL,
 } from '../../../features/quotes';
 import { maybeHousekeep } from '../../../features/booking';
-import { guard, isUuid } from '../../../server/auth/guard';
+import { guard } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
 
 const g = guard(Astro.locals, 'request.kelola');
@@ -68,18 +66,12 @@ const columns = board
       }),
     )
   : [];
-const cards = columns.flatMap((c) => c.rows);
 const proposals = await latestProposals(
   getDb(),
-  cards.map((r) => r.id),
+  columns.flatMap((c) => c.rows.map((r) => r.id)),
 );
-const pickRaw = params.get('pilih') ?? '';
-const pickId = isUuid(pickRaw) ? pickRaw : cards[0]?.id;
-const picked = board && pickId ? await getRequestDetail(getDb(), pickId) : null;
-const pickedProposal = picked
-  ? (await latestProposals(getDb(), [picked.request.id])).get(picked.request.id)
-  : undefined;
-const cardHref = (id: string) => `${here}${here.includes('?') ? '&' : '?'}pilih=${id}#pratinjau`;
+// Halaman lengkap membawa alamat papan ini agar tombol Kembali dan aksinya pulang ke sini.
+const cardHref = (id: string) => `/dashboard/request/${id}?balik=${encodeURIComponent(here)}`;
 const active = counts.semua - counts.ditutup;
 // "Ditutup" tidak ada di desain; ditampilkan hanya bila ada isinya.
 const tabs = REQUEST_TABS.filter((t) => t !== 'ditutup' || counts.ditutup > 0 || tab === t);
@@ -152,21 +144,13 @@ const title = `Request Private Trip${tab !== 'semua' ? ` (${REQUEST_TAB_LABEL[ta
   </form>
 
   {board ? (
-    <>
-      <RequestBoard
-        columns={columns}
-        proposals={proposals}
-        selectedId={picked?.request.id}
-        href={cardHref}
-        moreHref={(t) => listUrl({ tab: t })}
-        now={now}
-      />
-      {picked && (
-        <div id="pratinjau">
-          <RequestPreview detail={picked} proposal={pickedProposal} back={here} />
-        </div>
-      )}
-    </>
+    <RequestBoard
+      columns={columns}
+      proposals={proposals}
+      href={cardHref}
+      moreHref={(t) => listUrl({ tab: t })}
+      now={now}
+    />
   ) : (
     <section class="d-pn" aria-labelledby="judul-daftar">
       <header>

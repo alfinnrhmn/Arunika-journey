@@ -144,29 +144,33 @@ export async function oldestPendingRequest(db: Executor) {
   return row ?? null;
 }
 
-/** Nomor minggu ISO dari tanggal kalender YYYY-MM-DD. */
-export function isoWeek(day: string): number {
-  const d = new Date(`${day}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 3 - ((d.getUTCDay() + 6) % 7)); // Kamis pada minggu yang sama
-  const jan1 = Date.UTC(d.getUTCFullYear(), 0, 1);
-  return Math.floor((d.getTime() - jan1) / (7 * 86_400_000)) + 1;
-}
+/** Panjang satu "minggu" pada grafik Ringkasan: W1 = tanggal 1-7, W2 = 8-14, dan seterusnya (W5 = 29 sampai akhir bulan). */
+const WEEK_DAYS = 7;
 
-/** Reservasi per minggu (Senin sampai Minggu, WIB), urut lama ke baru; minggu tanpa reservasi bernilai 0. */
-export async function weeklyReservations(db: Executor, weeks = 8, now: Date = new Date()) {
-  const today = new Date(`${todayInJakarta(now)}T00:00:00Z`);
-  const monday = today.getTime() - ((today.getUTCDay() + 6) % 7) * 86_400_000;
-  const starts = Array.from({ length: weeks }, (_, i) =>
-    new Date(monday - (weeks - 1 - i) * 7 * 86_400_000).toISOString().slice(0, 10),
-  );
-  const bucket = sql<string>`to_char(date_trunc('week', ${bookings.createdAt} at time zone 'Asia/Jakarta'), 'YYYY-MM-DD')`;
+/**
+ * Reservasi per minggu dalam bulan kalender berjalan (tanggal WIB), diberi label W1, W2, ... Minggu yang belum
+ * datang atau tanpa reservasi bernilai 0; `current` menandai minggu yang memuat hari ini.
+ */
+export async function weeklyReservations(db: Executor, now: Date = new Date()) {
+  const today = todayInJakarta(now);
+  const month = today.slice(0, 7);
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const weeks = Math.ceil(daysInMonth / WEEK_DAYS);
+  const currentWeek = Math.floor((Number(today.slice(8, 10)) - 1) / WEEK_DAYS) + 1;
+
+  const local = sql`${bookings.createdAt} at time zone 'Asia/Jakarta'`;
+  const week = sql<number>`((extract(day from ${local})::int - 1) / ${WEEK_DAYS}) + 1`;
   const rows = await db
-    .select({ minggu: bucket, n: count() })
+    .select({ minggu: week, n: count() })
     .from(bookings)
-    .where(and(inArray(bookings.status, [...RESERVED]), sql`${bucket} >= ${starts[0]}`))
+    .where(
+      and(inArray(bookings.status, [...RESERVED]), sql`to_char(${local}, 'YYYY-MM') = ${month}`),
+    )
     .groupBy(sql`1`);
-  return starts.map((start) => ({
-    label: `W${isoWeek(start)}`,
-    n: Number(rows.find((r) => r.minggu === start)?.n ?? 0),
+  return Array.from({ length: weeks }, (_, i) => ({
+    label: `W${i + 1}`,
+    n: Number(rows.find((r) => Number(r.minggu) === i + 1)?.n ?? 0),
+    current: i + 1 === currentWeek,
   }));
 }

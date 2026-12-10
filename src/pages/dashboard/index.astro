@@ -1,7 +1,7 @@
 ---
 // Ringkasan (frame Doop "Dashboard 1"): empat angka utama, daftar yang perlu tindakan, keberangkatan terdekat,
 // reservasi per minggu, dan aktivitas terbaru. Setiap bagian hanya dimuat bila perannya boleh membuka halaman
-// tujuannya (aktivitas = Log Audit, hanya Owner). Corong booking dan "checkout ditinggalkan" belum punya data:
+// tujuannya (aktivitas = Log Audit, hanya Owner). Funnel booking dan "checkout ditinggalkan" belum punya data:
 // kunjungan tidak dilacak, jadi digambar kosong bertanda Segera. Izin `ringkasan.lihat` dicek di server.
 import '../../styles/pages/dashboard-ringkasan.css';
 import Dashboard from '../../layouts/Dashboard.astro';
@@ -39,7 +39,7 @@ const now = new Date();
 const awaiting = allow('pembayaran.verifikasi') ? await countAwaitingVerification(db) : 0;
 const oldestPayment = awaiting > 0 ? (await listPayments(db, 'verifikasi', 1))[0] : undefined;
 const monthly = allow('reservasi.kelola') ? await monthlyReservations(db, now) : null;
-const weekly = allow('reservasi.kelola') ? await weeklyReservations(db, 8, now) : null;
+const weekly = allow('reservasi.kelola') ? await weeklyReservations(db, now) : null;
 const work = allow('request.kelola') ? await requestWorkload(db) : null;
 const activeRequests = work ? await countActiveRequests(db) : 0;
 const oldestRequest = work && work.baru > 0 ? await oldestPendingRequest(db) : null;
@@ -155,7 +155,7 @@ add(reviews, {
 add(messages, {
   icon: 'clock',
   title: `${messages} pesan belum dibalas`,
-  sub: 'Dari formulir Kontak di situs.',
+  sub: 'Pesan lama dari formulir Kontak (formulir sudah dinonaktifkan).',
   href: '/dashboard/kotak-masuk',
   button: 'Balas',
 });
@@ -188,7 +188,7 @@ const justEnabled2fa = Astro.url.searchParams.get('2fa') === 'aktif';
 <Dashboard title="Ringkasan" crumb={['Ringkasan']} active="ringkasan" awaiting={awaiting}>
   <div class="d-ph">
     <div>
-      <h1>Ringkasan</h1>
+      <h1>Dashboard</h1>
       <p>{today}</p>
     </div>
     <div class="rk-head">
@@ -302,9 +302,7 @@ const justEnabled2fa = Astro.url.searchParams.get('2fa') === 'aktif';
                 <tr>
                   <th scope="col">Trip</th>
                   <th scope="col">Berangkat</th>
-                  <th scope="col" class="num">
-                    Kuota
-                  </th>
+                  <th scope="col">Kuota</th>
                   <th scope="col">Status</th>
                 </tr>
               </thead>
@@ -356,11 +354,11 @@ const justEnabled2fa = Astro.url.searchParams.get('2fa') === 'aktif';
         <section class="d-pn" aria-labelledby="rk-minggu">
           <header>
             <h2 id="rk-minggu">Reservasi per minggu</h2>
-            <span class="ac">8 minggu</span>
+            <span class="ac">Bulan ini</span>
           </header>
           <ul class="rk-chart">
-            {weekly.map((w, i) => (
-              <li class:list={['rk-bar', { on: i === weekly.length - 1 }]}>
+            {weekly.map((w) => (
+              <li class:list={['rk-bar', { on: w.current }]}>
                 <span>{w.n}</span>
                 <i
                   style={`height:${Math.max(2, Math.round((w.n / peak) * 116))}px`}
@@ -373,9 +371,9 @@ const justEnabled2fa = Astro.url.searchParams.get('2fa') === 'aktif';
         </section>
       )}
 
-      <section class="d-pn" aria-labelledby="rk-corong">
+      <section class="d-pn" aria-labelledby="rk-funnel">
         <header>
-          <h2 id="rk-corong">Corong booking, 30 hari</h2>
+          <h2 id="rk-funnel">Funnel booking, 30 hari</h2>
           <span class="d-soon">Segera</span>
         </header>
         <ul class="rk-funnel">
@@ -390,7 +388,7 @@ const justEnabled2fa = Astro.url.searchParams.get('2fa') === 'aktif';
           ))}
         </ul>
         <p class="rk-ins">
-          Corong terisi setelah pelacakan kunjungan dan langkah checkout dipasang.
+          Funnel terisi setelah pelacakan kunjungan dan langkah checkout dipasang.
         </p>
       </section>
 
