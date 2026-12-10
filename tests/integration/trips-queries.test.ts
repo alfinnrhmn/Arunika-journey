@@ -10,6 +10,7 @@ import {
   tripMedia,
 } from '../../src/server/db/schema';
 import { getTripDetail, listOpenTrips } from '../../src/features/trips/queries';
+import { emptyFilter } from '../../src/features/trips/filters';
 import { makeSchedule, makeTrip } from './factories';
 
 afterAll(async () => {
@@ -24,6 +25,99 @@ async function publishedTrip(prefix: string, over: Parameters<typeof makeTrip>[0
   return makeTrip({ slug: `${prefix}-${uid()}`, status: 'published', ...over });
 }
 const mine = (prefix: string, slugs: string[]) => slugs.filter((s) => s.startsWith(prefix));
+
+describe('listOpenTrips dengan filter', () => {
+  it('menyaring kategori, lokasi, durasi, harga, lencana; antar kelompok DAN; total mengikuti hasil', async () => {
+    const p = `flt-${uid()}`;
+    const [d] = await getDb()
+      .insert(destinations)
+      .values({ slug: `${p}-d`, name: `Tujuan ${p}`, region: `Wilayah ${p}`, status: 'published' })
+      .returning();
+    const a = await publishedTrip(p, {
+      title: 'A',
+      categories: ['keluarga'],
+      destinationId: d!.id,
+      durationDays: 3,
+      nights: 2,
+      basePrice: 2_500_000,
+      badge: 'Terlaris',
+    });
+    const b = await publishedTrip(p, {
+      title: 'B',
+      categories: ['solo', 'keluarga'],
+      basePrice: 900_000,
+    });
+    const c = await publishedTrip(p, { title: 'C', categories: [] });
+    for (const t of [a, b, c])
+      await makeSchedule(t.id, { departureDate: '2026-12-12', returnDate: '2026-12-13' });
+
+    const run = async (f: Partial<ReturnType<typeof emptyFilter>>) => {
+      const r = await listOpenTrips(getDb(), {
+        limit: 1000,
+        today: TODAY,
+        filter: { ...emptyFilter(), ...f },
+      });
+      return {
+        slugs: mine(
+          p,
+          r.items.map((i) => i.slug),
+        ).sort(),
+        total: r.total,
+        facets: r.facets,
+      };
+    };
+    const all = [a.slug, b.slug, c.slug].sort();
+    expect((await run({})).slugs).toEqual(all);
+    expect((await run({ kategori: ['keluarga'] })).slugs).toEqual([a.slug, b.slug].sort());
+    expect((await run({ kategori: ['solo'] })).slugs).toEqual([b.slug]);
+    expect((await run({ lokasi: [`Wilayah ${p}`] })).slugs).toEqual([a.slug]);
+    expect((await run({ durasi: ['3'] })).slugs).toEqual([a.slug]);
+    expect((await run({ harga: ['lt1'] })).slugs).toEqual([b.slug]);
+    expect((await run({ harga: ['2-3'], pilihan: ['Terlaris'] })).slugs).toEqual([a.slug]);
+    expect((await run({ kategori: ['keluarga'], harga: ['lt1'] })).slugs).toEqual([b.slug]);
+    expect((await run({ kategori: ['premium'] })).slugs).toEqual([]);
+
+    const filtered = await run({ kategori: ['solo'] });
+    const unfiltered = await run({});
+    expect(filtered.total).toBeLessThan(unfiltered.total);
+    // Pilihan panel dihitung dari semua trip terbit, bukan dari hasil yang sudah disaring.
+    expect(filtered.facets.regions).toContain(`Wilayah ${p}`);
+    expect(filtered.facets.badges).toContain('Terlaris');
+    expect(filtered.facets.months).toContain('2026-12');
+  });
+
+  it('bulan dan kuota memilih jadwal yang sama; kartu menampilkan jadwal yang cocok', async () => {
+    const p = `flm-${uid()}`;
+    const t = await publishedTrip(p);
+    const dec = await makeSchedule(t.id, {
+      departureDate: '2026-12-12',
+      returnDate: '2026-12-13',
+      capacity: 6,
+      seatsTaken: 4,
+    });
+    const jan = await makeSchedule(t.id, {
+      departureDate: '2027-01-09',
+      returnDate: '2027-01-10',
+      capacity: 6,
+      seatsTaken: 6,
+      status: 'full',
+    });
+    const run = async (f: Partial<ReturnType<typeof emptyFilter>>) => {
+      const r = await listOpenTrips(getDb(), {
+        limit: 1000,
+        today: TODAY,
+        filter: { ...emptyFilter(), ...f },
+      });
+      return r.items.filter((i) => i.slug === t.slug);
+    };
+    expect((await run({ bulan: ['2027-01'] }))[0]?.next?.id).toBe(jan.id);
+    expect((await run({ bulan: ['2026-12'] }))[0]?.next?.id).toBe(dec.id);
+    expect(await run({ bulan: ['2027-01'], kuota: ['tersedia'] })).toHaveLength(0);
+    expect((await run({ kuota: ['hampir'] }))[0]?.next?.id).toBe(dec.id);
+    expect((await run({}))[0]?.next?.id).toBe(dec.id);
+    expect(await run({ bulan: ['2026-11'] })).toHaveLength(0);
+  });
+});
 
 describe('listOpenTrips', () => {
   it('hanya menampilkan Open Trip yang terbit dan belum dihapus', async () => {

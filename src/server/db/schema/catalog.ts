@@ -80,6 +80,11 @@ export const trips = pgTable(
     difficulty: text('difficulty'),
     /** Lencana opsional di kartu, mis. "Terlaris". Diatur dari CMS; kosong = tanpa lencana. */
     badge: text('badge'),
+    /** Kategori audiens untuk filter /trips (kunci dari features/trips/categories.ts); kosong = tanpa kategori. */
+    categories: text('categories')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     summary: text('summary'),
     description: text('description'),
     defaultCapacity: integer('default_capacity'),

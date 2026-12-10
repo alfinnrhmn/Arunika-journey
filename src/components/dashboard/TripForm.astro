@@ -6,6 +6,7 @@
 // kegiatan serta nama dan foto penginapan dari Pustaka Media (pratinjau diperbarui dengan JavaScript bila ada).
 // Kategori dan biaya tambahan dari frame belum ada (digambar bertanda Segera). Mode tambah tidak punya bagian
 // Status: tombol "Simpan draf" dan "Terbitkan" di kepala halaman mengirim nilai `status`.
+import { TRIP_CATEGORIES } from '../../features/trips/categories';
 import { LIMITS } from '../../features/trips/admin';
 import type { TripFormValues } from '../../features/trips/form';
 import type { MediaChoice } from '../../features/media';
@@ -204,16 +205,29 @@ const rows = [
         {e('malam') && <span class="j-err">{e('malam')}</span>}
       </div>
       <div class="d-fd wide">
-        <span class="d-lb">
-          Kategori <span class="d-soon">Segera</span>
+        <span class="d-lb" id="kategori-lb">
+          Kategori
         </span>
-        <div class="t-cats">
-          {['Pasangan', 'Keluarga', 'Solo', 'Alam dan satwa', 'Premium'].map((c) => (
-            <button type="button" disabled>
-              {c}
-            </button>
+        <div class="t-cats" role="group" aria-labelledby="kategori-lb">
+          {TRIP_CATEGORIES.map((c) => (
+            <label>
+              <input
+                type="checkbox"
+                name="kategori"
+                value={c.key}
+                checked={values.kategori.includes(c.key)}
+              />
+              <span>{c.label}</span>
+            </label>
           ))}
         </div>
+        {e('kategori') ? (
+          <span class="j-err">{e('kategori')}</span>
+        ) : (
+          <span class="d-help">
+            Dipakai filter Kategori di halaman Open Trip. Boleh lebih dari satu atau dikosongkan.
+          </span>
+        )}
       </div>
       <div class="d-fd wide">
         <label for="ringkasan">Ringkasan singkat</label>
