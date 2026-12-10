@@ -345,33 +345,69 @@ export const contactChannels = {
   ],
 } as const;
 
-/** Panel formulir Kontak: judul, dan teks setelah pesan terkirim atau gagal. */
+/**
+ * Panel pesan di halaman Kontak. Formulir pesan dinonaktifkan: pelanggan yang ingin mengirim pesan diarahkan ke
+ * WhatsApp dengan pesan yang sudah disiapkan per topik (templat di `contactForm.templates`).
+ */
 export const contactPanel = {
   eyebrow: 'Kirim pesan',
-  titleA: 'Tulis',
-  titleI: 'kepada kami',
-  sentTitle: 'Pesan Anda sudah terkirim.',
-  sentText: `Terima kasih. Kami membalas ke email Anda dalam ${BUSINESS.responseTime}. Salinan tanda terima juga kami kirim ke email tersebut.`,
-  sendAnother: 'Kirim pesan lain',
-  invalid: 'Ada isian yang perlu diperbaiki. Periksa kolom bertanda merah.',
-  tooMany:
-    'Terlalu banyak pesan dalam waktu singkat. Coba lagi nanti, atau hubungi kami lewat WhatsApp.',
-  failed: 'Pesan belum bisa dikirim. Coba lagi sebentar, atau hubungi kami lewat WhatsApp.',
+  titleA: 'Tulis lewat',
+  titleI: 'WhatsApp',
+  intro:
+    'Pilih topiknya, lalu WhatsApp terbuka dengan pesan yang sudah kami siapkan. Tinggal lengkapi isiannya dan kirim.',
+  open: 'Buka WhatsApp',
+  note: `Kami membalas dalam ${BUSINESS.responseTime} (${BUSINESS.serviceHours}). Nomor Anda hanya dipakai untuk menjawab pesan ini.`,
+  /** Nomor WhatsApp belum diisi di profil usaha: arahkan ke email, bukan tautan palsu. */
+  noNumber: 'Nomor WhatsApp belum tersedia. Silakan kirim email ke halo@arunikajourney.id.',
 } as const;
 
+/** Pesan pembuka + baris isian kosong ("Nama: ", ...) yang dilengkapi pelanggan sebelum mengirim. */
+const waTemplate = (opening: string, fields: string[]) =>
+  [`Halo Arunika Journey, ${opening}`, '', ...['Nama', ...fields].map((k) => `${k}: `)].join('\n');
+
+/** Topik pesan dan templat WhatsApp-nya. */
 export const contactForm = {
-  topicLabel: 'Soal apa?',
   topics: ['Open Trip', 'Private Trip', 'Pembayaran', 'Booking saya', 'Lainnya'],
-  name: { label: 'Nama', placeholder: 'Nama lengkap' },
-  email: { label: 'Email', placeholder: 'nama@email.com' },
-  whatsapp: { label: 'WhatsApp', hint: '(opsional)', placeholder: '+62 ...' },
-  code: { label: 'Kode booking', hint: '(opsional)', placeholder: 'ARJ-2611-0187' },
-  message: {
-    label: 'Pesan Anda',
-    placeholder: 'Ceritakan pertanyaan atau rencana perjalanan Anda',
+  templates: {
+    'Open Trip': {
+      hint: 'Jadwal, kuota, harga, dan fasilitas Open Trip',
+      text: waTemplate('saya ingin bertanya tentang Open Trip.', [
+        'Trip yang diminati',
+        'Tanggal berangkat',
+        'Jumlah peserta',
+        'Pertanyaan',
+      ]),
+    },
+    'Private Trip': {
+      hint: 'Perjalanan khusus sesuai tanggal dan anggaran Anda',
+      text: waTemplate('saya ingin merencanakan Private Trip.', [
+        'Tujuan',
+        'Perkiraan tanggal',
+        'Jumlah peserta (dewasa/anak)',
+        'Anggaran per orang',
+        'Kebutuhan khusus',
+      ]),
+    },
+    Pembayaran: {
+      hint: 'DP, pelunasan, bukti transfer, dan refund',
+      text: waTemplate('saya ingin bertanya tentang pembayaran.', [
+        'Kode booking',
+        'Pertanyaan atau kendala',
+      ]),
+    },
+    'Booking saya': {
+      hint: 'Status, jadwal, atau perubahan pada booking Anda',
+      text: waTemplate('saya ingin bertanya tentang booking saya.', [
+        'Kode booking',
+        'Email saat memesan',
+        'Yang ingin ditanyakan',
+      ]),
+    },
+    Lainnya: {
+      hint: 'Pertanyaan lain yang belum masuk topik di atas',
+      text: waTemplate('saya ingin bertanya.', ['Pertanyaan']),
+    },
   },
-  note: `Kami membalas dalam ${BUSINESS.responseTime}. Data Anda hanya dipakai untuk menjawab pesan ini.`,
-  submit: 'Kirim pesan',
 } as const;
 
 export const contactRoutes = {
