@@ -1,7 +1,7 @@
 import { toWibInput, type PostForEdit } from '../../features/journal/admin';
 import type { PostFormValues } from './PostForm.astro';
 
-/** Isian kosong untuk cerita baru. */
+/** Isian kosong untuk post baru. */
 export const blankPostValues = (): PostFormValues => ({
   judul: '',
   miring: '',
@@ -51,7 +51,7 @@ export function postValuesFromForm(form: FormData | null): PostFormValues {
   };
 }
 
-/** Isian dari cerita tersimpan. */
+/** Isian dari post tersimpan. */
 export function postValuesFromPost(p: PostForEdit): PostFormValues {
   return {
     judul: p.title,
@@ -75,23 +75,23 @@ export function postValuesFromPost(p: PostForEdit): PostFormValues {
 }
 
 const RESULTS: Record<string, { tone: 'ok' | 'bad'; text: string }> = {
-  dibuat: { tone: 'ok', text: 'Cerita tersimpan sebagai draf.' },
+  dibuat: { tone: 'ok', text: 'Post tersimpan sebagai draf.' },
   disimpan: { tone: 'ok', text: 'Perubahan tersimpan.' },
-  terbit: { tone: 'ok', text: 'Cerita terbit dan tampil di halaman Jurnal.' },
-  dijadwalkan: { tone: 'ok', text: 'Cerita dijadwalkan. Cerita tampil otomatis pada waktunya.' },
-  draf: { tone: 'ok', text: 'Cerita ditarik ke draf dan tidak lagi tampil di situs.' },
-  arsip: { tone: 'ok', text: 'Cerita diarsipkan dan tidak lagi tampil di situs.' },
-  dihapus: { tone: 'ok', text: 'Cerita dihapus.' },
+  terbit: { tone: 'ok', text: 'Post terbit dan tampil di halaman Journal.' },
+  dijadwalkan: { tone: 'ok', text: 'Post dijadwalkan. Post tampil otomatis pada waktunya.' },
+  draf: { tone: 'ok', text: 'Post ditarik ke draf dan tidak lagi tampil di situs.' },
+  arsip: { tone: 'ok', text: 'Post diarsipkan dan tidak lagi tampil di situs.' },
+  dihapus: { tone: 'ok', text: 'Post dihapus.' },
 };
 const ERRORS: Record<string, { tone: 'ok' | 'bad'; text: string }> = {
-  'tidak-ditemukan': { tone: 'bad', text: 'Cerita tidak ditemukan. Mungkin sudah dihapus.' },
+  'tidak-ditemukan': { tone: 'bad', text: 'Post tidak ditemukan. Mungkin sudah dihapus.' },
   status: {
     tone: 'bad',
-    text: 'Status cerita sudah berubah. Halaman ini menampilkan keadaan terbaru.',
+    text: 'Status post sudah berubah. Halaman ini menampilkan keadaan terbaru.',
   },
   aksi: { tone: 'bad', text: 'Aksi tidak dikenal. Tidak ada yang diubah.' },
 };
-/** Kilas balik halaman Jurnal dari kunci tetap di URL. */
+/** Kilas balik halaman Post dari kunci tetap di URL. */
 export function postFlash(result: string | null, error: string | null) {
   if (error && Object.hasOwn(ERRORS, error)) return ERRORS[error]!;
   if (result && Object.hasOwn(RESULTS, result)) return RESULTS[result]!;

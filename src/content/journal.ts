@@ -30,6 +30,7 @@ export type Block =
     }
   | { type: 'paragraph'; text: string }
   | { type: 'quote'; text: string }
+  | { type: 'list'; items: string[] }
   /** `foto` = kunci penyimpanan (`foto/...` atau `media/...`). */
   | { type: 'image'; foto: string; alt: string; caption?: string }
   | { type: 'gallery'; images: { foto: string; alt: string }[] }
