@@ -170,7 +170,9 @@
   padding: 0 56px;
 }
 .jit {
+  display: block;
   padding: 6px 0;
+  text-decoration: none;
   cursor: pointer;
   opacity: 0.5;
   color: var(--color-ink-2);
@@ -844,16 +846,27 @@
   font-size: 14px;
   font-weight: 500;
 }
-.hp42 {
-  padding: 10px 28px;
-  border-radius: var(--radius-pill);
-  background: var(--color-dawn);
-  color: var(--color-paper);
-}
-.hp43 {
+/* Dua tab pilihan ide (Jenis trip / Bulan): tombol sungguhan, yang terpilih berwarna dawn. */
+.jtab {
   padding: 10px 28px;
   border-radius: var(--radius-pill);
   color: var(--color-ink-2);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 0.3s,
+    color 0.3s;
+}
+.jtab:hover {
+  color: var(--color-ink);
+}
+.jtab[aria-selected='true'] {
+  background: var(--color-dawn);
+  color: var(--color-paper);
+}
+.jtab:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
 }
 .hp44 {
   position: relative;
@@ -875,10 +888,20 @@
   letter-spacing: -0.01em;
 }
 .hp46 {
+  display: inline-block;
+  text-decoration: none;
+  transition: color 0.3s;
   font-size: 13px;
   color: var(--color-ink-2);
   border-bottom: 1px solid var(--color-ink-2);
   padding-bottom: 3px;
+}
+.hp46:hover {
+  color: var(--color-ink);
+}
+.hp46:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 4px;
 }
 .hp47 {
   position: relative;
@@ -897,6 +920,21 @@
   max-width: 1440px;
   height: 100%;
   margin-inline: auto;
+}
+a.vimg {
+  display: block;
+  cursor: pointer;
+}
+a.vimg:focus-visible {
+  outline: 2px solid var(--color-paper);
+  outline-offset: 4px;
+}
+.hp52 {
+  /* Teks berjalan di atas foto tidak boleh menutupi klik pada foto. */
+  pointer-events: none;
+}
+#penginapan {
+  scroll-margin-top: 96px;
 }
 .vimg {
   position: absolute;
@@ -2162,8 +2200,7 @@
     margin-top: 32px;
     font-size: 16px;
   }
-  .hp42,
-  .hp43 {
+  .jtab {
     padding: 11px 20px;
     font-size: 16px;
   }
