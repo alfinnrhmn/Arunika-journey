@@ -1,15 +1,22 @@
-// Kolom tanggal di dashboard selalu tampil dd/mm/yyyy. Peramban menampilkan <input type="date"> mengikuti bahasa
-// sistemnya (mis. mm/dd/yyyy) dan itu tidak bisa diubah dari HTML, jadi tiap kolom dibungkus:
-// - kolom teks bertopeng dd/mm/yyyy yang terlihat (tanpa `name`, tidak ikut terkirim),
+// Kolom tanggal selalu tampil dd/mm/yyyy (dashboard dan formulir publik). Peramban menampilkan <input type="date">
+// mengikuti bahasa sistemnya (mis. mm/dd/yyyy) dan itu tidak bisa diubah dari HTML, jadi tiap kolom dibungkus.
+// Jenis yang ditangani: date (dd/mm/yyyy), datetime-local (dd/mm/yyyy hh:mm, jam 24), month (mm/yyyy).
+// - kolom teks bertopeng yang terlihat (tanpa `name`, tidak ikut terkirim),
 // - kolom asli tetap ada, tersembunyi, dengan `id`, `name`, dan nilai ISO (yyyy-mm-dd) yang dikirim ke server dan
 //   dibaca skrip lain (mis. pratinjau jadwal). Setiap perubahan dikabarkan lewat event `input` dan `change`,
 // - tombol kalender membuka pemilih tanggal bawaan peramban dari kolom asli.
 // Tanpa JavaScript kolom asli tetap berfungsi seperti biasa.
 
-import { displayToIso, isoToDisplay, maskDisplay } from '../lib/date-input';
+import { DATE_FIELDS, type DateFieldKind } from '../lib/date-input';
+import { onPage } from './on-page';
+
+const KINDS = Object.keys(DATE_FIELDS) as DateFieldKind[];
 
 function enhance(source: HTMLInputElement) {
   if (source.dataset.tanggal === 'siap' || source.disabled) return;
+  const kind = source.type as DateFieldKind;
+  const field = DATE_FIELDS[kind];
+  if (!field) return;
   source.dataset.tanggal = 'siap';
 
   const wrap = document.createElement('span');
@@ -18,13 +25,13 @@ function enhance(source: HTMLInputElement) {
   text.type = 'text';
   text.className = source.className;
   text.id = `${source.id}-tampil`;
-  text.placeholder = 'dd/mm/yyyy';
+  text.placeholder = field.placeholder;
   text.inputMode = 'numeric';
-  text.maxLength = 10;
+  text.maxLength = field.maxLength;
   text.autocomplete = 'off';
   text.required = source.required;
   text.readOnly = source.readOnly;
-  text.value = isoToDisplay(source.value);
+  text.value = field.toDisplay(source.value);
   const invalid = source.getAttribute('aria-invalid');
   if (invalid) text.setAttribute('aria-invalid', invalid);
   const describedBy = source.getAttribute('aria-describedby');
@@ -33,7 +40,10 @@ function enhance(source: HTMLInputElement) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'd-date-btn';
-  button.setAttribute('aria-label', 'Pilih tanggal dari kalender');
+  button.setAttribute(
+    'aria-label',
+    kind === 'month' ? 'Pilih bulan dari kalender' : 'Pilih tanggal dari kalender',
+  );
   button.innerHTML =
     '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
   button.disabled = source.readOnly;
@@ -61,19 +71,19 @@ function enhance(source: HTMLInputElement) {
   };
 
   text.addEventListener('input', () => {
-    text.value = maskDisplay(text.value);
+    text.value = field.mask(text.value);
     if (text.value === '') {
       text.setCustomValidity('');
       publish('');
       return;
     }
-    const iso = displayToIso(text.value);
+    const iso = field.toIso(text.value);
     if (!iso) {
-      text.setCustomValidity('Tulis tanggal yang benar dengan format dd/mm/yyyy.');
+      text.setCustomValidity(`Tulis dengan format ${field.example}.`);
       publish('');
     } else if (outOfRange(iso)) {
       text.setCustomValidity(
-        `Tanggal harus antara ${isoToDisplay(source.min) || 'awal'} dan ${isoToDisplay(source.max) || 'akhir'}.`,
+        `Harus antara ${field.toDisplay(source.min) || 'awal'} dan ${field.toDisplay(source.max) || 'akhir'}.`,
       );
       publish('');
     } else {
@@ -85,10 +95,25 @@ function enhance(source: HTMLInputElement) {
   // Pemilih kalender bawaan: tanggal yang dipilih mengisi kolom teks.
   source.addEventListener('change', (event) => {
     if (event.isTrusted === false && document.activeElement === text) return;
-    text.value = isoToDisplay(source.value);
+    text.value = field.toDisplay(source.value);
     text.setCustomValidity('');
   });
+  // Pindah fokus (mis. dari pesan galat formulir) ke kolom yang terlihat, bukan kolom asli yang tersembunyi.
+  let picking = false;
+  source.addEventListener('focus', () => {
+    if (!picking) text.focus();
+  });
+  // Formulir yang menandai galat pada kolom asli (aria-invalid, aria-describedby) ikut tampil di kolom yang terlihat.
+  new MutationObserver(() => {
+    for (const attr of ['aria-invalid', 'aria-describedby']) {
+      const v = source.getAttribute(attr);
+      if (v === null) text.removeAttribute(attr);
+      else text.setAttribute(attr, v);
+    }
+  }).observe(source, { attributes: true, attributeFilter: ['aria-invalid', 'aria-describedby'] });
   button.addEventListener('click', () => {
+    picking = true;
+    setTimeout(() => (picking = false), 500);
     try {
       source.showPicker();
     } catch {
@@ -97,5 +122,7 @@ function enhance(source: HTMLInputElement) {
   });
 }
 
-for (const input of document.querySelectorAll<HTMLInputElement>('input[type="date"]'))
-  enhance(input);
+onPage(() => {
+  const selector = KINDS.map((k) => `input[type="${k}"]`).join(',');
+  for (const input of document.querySelectorAll<HTMLInputElement>(selector)) enhance(input);
+});

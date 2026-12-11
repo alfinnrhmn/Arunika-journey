@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, inArray, isNull, or, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { writeAudit } from '../../server/audit';
 import type { getDb } from '../../server/db';
 import type { Executor } from '../../server/db/codes';
@@ -86,6 +86,9 @@ export interface RequestRow {
   createdAt: Date;
   assignedTo: string | null;
   assigneeName: string | null;
+  /** Tahap booking terbaru dari permintaan yang sudah jadi booking (null selain itu): status dan keadaan pelunasan. */
+  bookingStatus: string | null;
+  bookingBalance: string | null;
 }
 
 export interface RequestList {
@@ -141,6 +144,13 @@ export async function listRequests(
       createdAt: quoteRequests.createdAt,
       assignedTo: quoteRequests.assignedTo,
       assigneeName: users.name,
+      // Nama tabel ditulis eksplisit pada subquery (Drizzle bisa membuang awalan tabel dari kolom).
+      bookingStatus: sql<
+        string | null
+      >`(select b.status::text from bookings b join proposals p on p.id = b.proposal_id where p.quote_request_id = "quote_requests"."id" order by b.created_at desc limit 1)`,
+      bookingBalance: sql<
+        string | null
+      >`(select b.balance_status::text from bookings b join proposals p on p.id = b.proposal_id where p.quote_request_id = "quote_requests"."id" order by b.created_at desc limit 1)`,
     })
     .from(quoteRequests)
     .leftJoin(users, eq(users.id, quoteRequests.assignedTo))

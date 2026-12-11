@@ -8,9 +8,19 @@ import HFBadge from '../../hf/HFBadge.astro';
 import HFArrowButton from '../../hf/HFArrowButton.astro';
 import DetailRow from '../../booking/status/DetailRow.astro';
 import TrackStep from '../../booking/status/TrackStep.astro';
+import TextStep from '../../booking/status/TextStep.astro';
+import { formatRupiah } from '../../../lib/format';
 import { whatsappHref } from '../../trips/detail/words';
 import type { RequestLookupView } from '../../../content/private-proposal';
-import { dateText, durationText, lookupTrack, peopleText, REQUEST_BADGE } from './lib';
+import {
+  dateText,
+  dateTimeText,
+  durationText,
+  lookupTrack,
+  paymentRowText,
+  peopleText,
+  REQUEST_BADGE,
+} from './lib';
 
 interface Props {
   view: RequestLookupView;
@@ -29,6 +39,13 @@ const action: { label: string; dark: boolean } | null =
       : { label: 'Lihat proposal', dark: false }
     : null;
 const showPayment = request.status !== 'declined' && request.status !== 'converted';
+// Sudah jadi booking: tunjukkan cara membayar DP dan jalan ke halaman pembayaran (bertoken), supaya pelanggan
+// yang mengecek status tahu langkah berikutnya tanpa menunggu atau mencari email.
+const booking = request.status === 'converted' ? (view.booking ?? null) : null;
+const awaitingDp = booking?.status === 'pending_payment' && booking.dp !== 'paid';
+const canOpenPay =
+  !view.sample && !!proposalHref && (awaitingDp || booking?.status === 'confirmed');
+const deadline = booking?.holdExpiresAt ? dateTimeText(booking.holdExpiresAt) : null;
 ---
 
 <section class="pp-rs" aria-labelledby="pp-rs-judul">
@@ -60,7 +77,43 @@ const showPayment = request.status !== 'declined' && request.status !== 'convert
         )}
         {hasProposal && <DetailRow label="Berlaku hingga" value={dateText(proposal.validUntil)} />}
         {showPayment && <DetailRow label="Pembayaran" value="Belum ada pembayaran" />}
+        {booking && <DetailRow label="Kode booking" value={booking.code} />}
+        {booking && <DetailRow label="Pembayaran" value={paymentRowText(booking)} />}
+        {booking && awaitingDp && deadline && <DetailRow label="Batas bayar DP" value={deadline} />}
       </div>
+      {booking && awaitingDp && (
+        <div class="pp-rs-pay" role="region" aria-labelledby="pp-rs-bayar">
+          <h3 id="pp-rs-bayar">Cara membayar DP</h3>
+          <div class="pp-steps">
+            <TextStep
+              num="01"
+              title="Buka halaman pembayaran"
+              desc="Tombol di bawah membuka halaman pesanan Anda. Di sana tertera rekening tujuan transfer dan batas waktunya."
+            />
+            <TextStep
+              num="02"
+              title={`Transfer DP ${formatRupiah(booking.dpAmount)}`}
+              desc={`Transfer tepat sesuai nominal DP${deadline ? ` sebelum ${deadline}` : ''}. Sisa pembayaran dilunasi kemudian sesuai ketentuan proposal.`}
+            />
+            <TextStep
+              num="03"
+              title="Unggah bukti transfer"
+              desc="Simpan bukti transfer (tangkapan layar, foto, atau PDF), lalu unggah di halaman pembayaran. Tim kami memeriksanya dan mengabari lewat email."
+            />
+          </div>
+        </div>
+      )}
+      {canOpenPay && (
+        <form
+          class="pp-rs-go"
+          method="post"
+          action={`/private-trip/proposal/${request.code}/bayar`}
+        >
+          <button class="pp-btn" type="submit">
+            <span>{awaitingDp ? 'Buka halaman pembayaran DP' : 'Buka halaman pesanan'}</span>
+          </button>
+        </form>
+      )}
       {action && (
         <div class="pp-rs-go">
           <HFArrowButton

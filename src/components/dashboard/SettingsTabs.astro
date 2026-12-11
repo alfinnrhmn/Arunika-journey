@@ -2,7 +2,7 @@
 // Tab kelompok Pengaturan (frame Doop "Dashboard 22" dan "Dashboard 30"). Log Audit menjadi salah satu tabnya;
 // kelompok yang belum ada digambar nonaktif. Izin tetap dicek di tiap halaman.
 interface Props {
-  current: 'booking' | 'pembayaran' | 'pembatalan' | 'audit';
+  current: 'booking' | 'pembayaran' | 'pembatalan' | 'pajak' | 'audit';
 }
 const { current } = Astro.props;
 const TABS = [
@@ -12,6 +12,7 @@ const TABS = [
   { label: 'Notifikasi' },
   { label: 'Template email' },
   { key: 'pembatalan', label: 'Kebijakan', href: '/dashboard/pengaturan?tab=pembatalan' },
+  { key: 'pajak', label: 'Pajak', href: '/dashboard/pengaturan?tab=pajak' },
   { key: 'audit', label: 'Log audit', href: '/dashboard/audit' },
 ];
 ---

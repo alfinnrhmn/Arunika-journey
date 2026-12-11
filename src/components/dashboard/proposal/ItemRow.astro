@@ -1,0 +1,73 @@
+---
+// Satu baris kegiatan pada hari itinerary. Indeks hanya awalan: skrip penyusun (proposal-baris.ts) menomori ulang
+// semua name/id/for setiap baris ditambah atau dihapus. Tombol Hapus hanya tampil bila JavaScript aktif; tanpa
+// JavaScript, mengosongkan semua kolom lalu menyimpan sudah membuang barisnya (baris kosong tidak disimpan).
+import Icon from '../Icon.astro';
+
+interface Props {
+  day: number;
+  index: number;
+  time?: string;
+  title?: string;
+  detail?: string;
+  /** Pesan galat baris ini (jam atau kegiatan); null bila baris sah. */
+  error?: string | null;
+  badTime?: boolean;
+  badTitle?: boolean;
+}
+const {
+  day,
+  index,
+  time = '',
+  title = '',
+  detail = '',
+  error = null,
+  badTime,
+  badTitle,
+} = Astro.props;
+const id = (f: string) => `h-${day}-k-${index}-${f}`;
+const name = (f: string) => `hari[${day}][kegiatan][${index}][${f}]`;
+---
+
+<div class="p-item" data-row="item" data-bad={error ? 'true' : undefined}>
+  <label class="d-sr" for={id('jam')}>
+    Jam kegiatan {index + 1}
+  </label>
+  <input
+    class="d-in"
+    id={id('jam')}
+    name={name('jam')}
+    inputmode="numeric"
+    placeholder="08.30"
+    maxlength="5"
+    value={time}
+    aria-invalid={badTime ? 'true' : undefined}
+  />
+  <label class="d-sr" for={id('judul')}>
+    Kegiatan {index + 1}
+  </label>
+  <input
+    class="d-in"
+    id={id('judul')}
+    name={name('judul')}
+    maxlength="120"
+    value={title}
+    aria-invalid={badTitle ? 'true' : undefined}
+  />
+  <label class="d-sr" for={id('detail')}>
+    Keterangan kegiatan {index + 1}
+  </label>
+  <input class="d-in" id={id('detail')} name={name('detail')} maxlength="300" value={detail} />
+  <button
+    class="d-bt p-del"
+    data-tone="ghost"
+    type="button"
+    data-remove="item"
+    data-js-only
+    hidden
+    aria-label={`Hapus kegiatan ${index + 1}`}
+  >
+    <Icon name="trash" size={15} />
+  </button>
+  {error && <p class="p-err p-item-err">{error}</p>}
+</div>

@@ -16,6 +16,7 @@ import {
   getPaymentReview,
   listPayments,
   paymentStats,
+  revenueStats,
   type QueueTab,
 } from '../../../features/payments';
 import { getReservation } from '../../../features/reservations/queries';
@@ -30,18 +31,27 @@ const params = Astro.url.searchParams;
 const TABS = ['verifikasi', 'terverifikasi', 'ditolak', 'semua'] as const;
 // `riwayat` adalah alamat lama (tautan di email atau penanda halaman).
 const tabRaw = params.get('tab') === 'riwayat' ? 'semua' : params.get('tab');
-const tab = TABS.find((t) => t === tabRaw) ?? 'verifikasi';
+// Menu Pembayaran dibuka di tab Semua. Hasil aksi di antrean (`hasil`, `galat`, `pilih` dari endpoint setujui/tolak)
+// tanpa tab tetap kembali ke antrean verifikasi, supaya staf langsung melihat bukti berikutnya.
+const fromQueue = params.has('hasil') || params.has('galat') || params.has('pilih');
+const tab = TABS.find((t) => t === tabRaw) ?? (fromQueue ? 'verifikasi' : 'semua');
 const flash = paymentFlash(params.get('hasil'), params.get('galat'));
 const reasonError = params.get('galat') === 'alasan';
 
 const db = getDb();
 const now = new Date();
 const today = todayInJakarta(now);
-const [awaiting, queue, stats] = await Promise.all([
+const [awaiting, queue, stats, revenue] = await Promise.all([
   countAwaitingVerification(db),
   listPayments(db, 'verifikasi'),
   paymentStats(db, now),
+  revenueStats(db, now),
 ]);
+const monthName = now.toLocaleDateString('id-ID', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'Asia/Jakarta',
+});
 const rows = tab === 'verifikasi' ? queue : await listPayments(db, tab as QueueTab);
 const processed =
   tab === 'verifikasi'
@@ -118,6 +128,32 @@ const titles = {
       <span class="l">Ditolak atau bermasalah</span>
       <span class="v">{stats.ditolak + stats.perluPerhatian}</span>
       <span class="n">{stats.perluPerhatian} booking perlu perhatian</span>
+    </div>
+  </div>
+
+  <div class="d-stats" aria-label="Pendapatan">
+    <div class="d-st" data-tone="good">
+      <span class="l">Total uang masuk</span>
+      <span class="v">{formatRupiah(revenue.bersih)}</span>
+      <span class="n">
+        DP {formatRupiah(revenue.masukDp)} · Pelunasan {formatRupiah(revenue.masukPelunasan)}
+        {revenue.refund > 0 && ` · Refund -${formatRupiah(revenue.refund)}`}
+      </span>
+    </div>
+    <div class="d-st" data-tone="neutral">
+      <span class="l">Uang masuk bulan ini</span>
+      <span class="v">{formatRupiah(revenue.bersihBulanIni)}</span>
+      <span class="n">{monthName}</span>
+    </div>
+    <div class="d-st" data-tone="good">
+      <span class="l">Reservasi lunas</span>
+      <span class="v">{revenue.bookingLunas}</span>
+      <span class="n">Pelunasan masuk {formatRupiah(revenue.masukPelunasan)}</span>
+    </div>
+    <div class="d-st" data-tone={revenue.bookingBelumLunas > 0 ? 'warn' : 'good'}>
+      <span class="l">Sisa pelunasan belum masuk</span>
+      <span class="v">{formatRupiah(revenue.belumMasuk)}</span>
+      <span class="n">{revenue.bookingBelumLunas} reservasi belum lunas</span>
     </div>
   </div>
 

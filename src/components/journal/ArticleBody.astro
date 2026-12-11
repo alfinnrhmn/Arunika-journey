@@ -1,7 +1,9 @@
 ---
-// Badan artikel dari blok data (lead, subjudul, paragraf, kutipan, gambar, dua gambar, tabel). Semua teks
+// Badan artikel dari blok data (lead, subjudul, paragraf, daftar, kutipan, gambar, dua gambar, tabel). Semua teks
 // di-escape oleh Astro; tidak ada HTML mentah. Subjudul memakai id s1, s2, ... untuk "Di cerita ini".
 import type { Story } from '../../content/journal';
+import { parseRich } from '../../features/journal/inline';
+import Rich from './Rich.astro';
 import { jfoto } from './photo-dims';
 
 interface Props {
@@ -15,7 +17,11 @@ let h = 0;
   {story.body.map((b) => {
     switch (b.type) {
       case 'lead':
-        return <p class="jn-lead jn-rv">{b.text}</p>;
+        return (
+          <p class="jn-lead jn-rv">
+            <Rich nodes={parseRich(b.text)} />
+          </p>
+        );
       case 'heading': {
         h += 1;
         return (
@@ -28,9 +34,27 @@ let h = 0;
         );
       }
       case 'paragraph':
-        return <p class="jn-rv">{b.text}</p>;
+        return (
+          <p class="jn-rv">
+            <Rich nodes={parseRich(b.text)} />
+          </p>
+        );
       case 'quote':
-        return <blockquote class="jn-quote jn-rv">{b.text}</blockquote>;
+        return (
+          <blockquote class="jn-quote jn-rv">
+            <Rich nodes={parseRich(b.text)} />
+          </blockquote>
+        );
+      case 'list':
+        return (
+          <ul class="jn-list jn-rv">
+            {b.items.map((t) => (
+              <li>
+                <Rich nodes={parseRich(t)} />
+              </li>
+            ))}
+          </ul>
+        );
       case 'image':
         return (
           <figure class="jn-fig jn-rv">

@@ -1,5 +1,5 @@
 ---
-// Ubah cerita Jurnal. POST `aksi`: simpan | terbitkan | jadwalkan (dari form utama) atau draf | arsip | hapus (tombol
+// Ubah post (dulu cerita Journal). POST `aksi`: simpan | terbitkan | jadwalkan (dari form utama) atau draf | arsip | hapus (tombol
 // status). Semua diputuskan di server (features/journal/admin.ts). Galat isian: form tampil lagi (422); aksi status:
 // 303 kembali ke halaman ini dengan kunci tetap. Izin `konten.kelola`.
 import '../../../styles/pages/dashboard-reservasi.css';
@@ -99,8 +99,8 @@ const TONE = { terbit: 'ok', terjadwal: 'info', draf: 'warn', arsip: 'neutral' }
 ---
 
 <Dashboard
-  title={post ? `Ubah: ${post.title}` : 'Cerita tidak ditemukan'}
-  crumb={['Konten', 'Journal', post ? post.title : 'Tidak ditemukan']}
+  title={post ? `Ubah: ${post.title}` : 'Post tidak ditemukan'}
+  crumb={['Konten', 'Post', post ? post.title : 'Tidak ditemukan']}
   active="journal"
 >
   {flash && (
@@ -119,8 +119,8 @@ const TONE = { terbit: 'ok', terjadwal: 'info', draf: 'warn', arsip: 'neutral' }
   {!post || !values || !options || !view ? (
     <section class="d-pn">
       <div class="d-empty">
-        <b>Cerita tidak ditemukan</b>
-        Tautannya mungkin salah, atau cerita ini sudah dihapus.{' '}
+        <b>Post tidak ditemukan</b>
+        Tautannya mungkin salah, atau post ini sudah dihapus.{' '}
         <a class="ac" href="/dashboard/journal">
           Kembali ke daftar
         </a>
@@ -170,7 +170,7 @@ const TONE = { terbit: 'ok', terjadwal: 'info', draf: 'warn', arsip: 'neutral' }
             class="d-bt"
             data-tone={view === 'terbit' ? 'primary' : undefined}
             type="submit"
-            form="cerita-form"
+            form="post-form"
             name="aksi"
             value="simpan"
           >
@@ -181,7 +181,7 @@ const TONE = { terbit: 'ok', terjadwal: 'info', draf: 'warn', arsip: 'neutral' }
               class="d-bt"
               data-tone="primary"
               type="submit"
-              form="cerita-form"
+              form="post-form"
               name="aksi"
               value="terbitkan"
             >
@@ -195,7 +195,7 @@ const TONE = { terbit: 'ok', terjadwal: 'info', draf: 'warn', arsip: 'neutral' }
 
       <section class="d-pn jr-status" aria-labelledby="h-status">
         <header>
-          <h2 id="h-status">Status cerita</h2>
+          <h2 id="h-status">Status post</h2>
         </header>
         <div class="r-acts">
           {view !== 'draf' && (
@@ -211,7 +211,7 @@ const TONE = { terbit: 'ok', terjadwal: 'info', draf: 'warn', arsip: 'neutral' }
               method="post"
               action={self}
               data-once
-              data-confirm="Arsipkan cerita ini? Cerita tidak lagi tampil di situs, tetapi tetap tersimpan."
+              data-confirm="Arsipkan post ini? Post tidak lagi tampil di situs, tetapi tetap tersimpan."
             >
               <input type="hidden" name="aksi" value="arsip" />
               <button class="d-bt" type="submit">
@@ -223,11 +223,11 @@ const TONE = { terbit: 'ok', terjadwal: 'info', draf: 'warn', arsip: 'neutral' }
             method="post"
             action={self}
             data-once
-            data-confirm="Hapus cerita ini? Cerita hilang dari daftar dan tidak bisa dikembalikan dari dashboard."
+            data-confirm="Hapus post ini? Post hilang dari daftar dan tidak bisa dikembalikan dari dashboard."
           >
             <input type="hidden" name="aksi" value="hapus" />
             <button class="d-bt" data-tone="danger" type="submit">
-              Hapus cerita
+              Hapus post
             </button>
           </form>
         </div>

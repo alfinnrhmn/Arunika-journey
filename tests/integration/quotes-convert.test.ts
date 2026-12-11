@@ -20,6 +20,7 @@ import {
   convertToBooking,
   findBookingForRequest,
   findProposalByAccess,
+  findRequestForLookup,
   isQuoteError,
   issueBookingAccessForRequest,
   jakartaToday,
@@ -375,8 +376,44 @@ describe('convertToBooking', () => {
     expect(await findBookingForRequest(db(), x.id)).toMatchObject({
       code: res.code,
       status: 'pending_payment',
+      // Tagihan DP sudah ada sejak booking dibuat (belum ada bukti), jadi staf bisa langsung menautkannya.
+      dpPayment: { status: 'pending' },
     });
     expect(await findBookingForRequest(db(), 'bukan-uuid')).toBeNull();
+  });
+});
+
+describe('Cek Status permintaan (RQ) setelah jadi booking', () => {
+  it('memuat booking dan keadaan DP supaya pelanggan tahu langkah berikutnya, tanpa data pribadi', async () => {
+    const x = await approved({ start: later(65) });
+    const lookup = () => findRequestForLookup(db(), { code: x.code, email: x.email });
+    // Sebelum booking dibuat: belum ada.
+    expect((await lookup())!.booking ?? null).toBeNull();
+
+    const res = await convertToBooking(db(), { requestId: x.id, actorId: x.staff.id });
+    const waiting = (await lookup())!;
+    expect(waiting.request.status).toBe('converted');
+    expect(waiting.booking).toMatchObject({
+      code: res.code,
+      status: 'pending_payment',
+      dpAmount: res.dpAmount,
+      totalAmount: 14_500_000,
+      dp: 'none',
+    });
+    expect(waiting.booking!.holdExpiresAt!.getTime()).toBe(res.holdExpiresAt.getTime());
+    expect(JSON.stringify(waiting)).not.toContain(x.email);
+
+    await submitProof(db(), memoryStorage(), {
+      code: res.code,
+      token: res.token,
+      data: PNG,
+      mime: 'image/png',
+    });
+    expect((await lookup())!.booking!.dp).toBe('verifying');
+
+    const [pay] = await paymentsOf(res.bookingId);
+    await approvePayment(db(), { paymentId: pay!.id, actorId: x.staff.id });
+    expect((await lookup())!.booking).toMatchObject({ status: 'confirmed', dp: 'paid' });
   });
 });
 

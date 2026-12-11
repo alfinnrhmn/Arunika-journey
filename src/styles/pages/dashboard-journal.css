@@ -73,3 +73,799 @@
     grid-column: 1 / -1;
   }
 }
+
+/* ---- Form post (desain "Dashboard 9: CMS Post, Tambah Post Baru") ---- */
+@media (min-width: 1024px) {
+  .d-cols.pf {
+    grid-template-columns: minmax(0, 1fr) 338px;
+  }
+}
+.pf[data-full] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pf[data-full] > .d-stack:last-child {
+  display: none;
+}
+.pf-wide {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-dawn-deep);
+}
+.pf-wide:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pf-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px 28px 20px;
+}
+.pf-title {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-dash-text);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 36px;
+  letter-spacing: -0.015em;
+  display: block;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+  font-family: inherit;
+}
+.pf-title::placeholder,
+.pf-sum textarea::placeholder,
+.pf-body textarea::placeholder {
+  color: var(--color-dash-muted);
+  opacity: 0.7;
+}
+.pf-title:focus-visible,
+.pf-slug input:focus-visible {
+  outline: 2px solid var(--color-dash-border-strong);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.pf-title[aria-invalid='true'] {
+  outline: 2px solid var(--color-status-full);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.pf-slug {
+  display: flex;
+  align-items: baseline;
+  gap: 0;
+  font-size: 13px;
+  color: var(--color-dash-muted);
+}
+.pf-slug label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.pf-slug input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-dash-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+.pf-em {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pf-em label,
+.pf-sum label {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.pf-sum {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-dash-border-strong);
+  border-radius: 8px;
+  background: var(--color-dash-surface);
+}
+.pf-sum textarea {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-dash-text);
+  font-size: 14px;
+  line-height: 22px;
+  resize: vertical;
+}
+.pf-sum textarea:focus-visible,
+.pf-body textarea:focus-visible {
+  outline: 0;
+}
+.pf-sum:focus-within {
+  border-color: var(--color-dash-text);
+}
+.pf-img {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
+  align-items: end;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-dash-border);
+  background: var(--color-dash-bg);
+}
+.pf-img[hidden] {
+  display: none;
+}
+.pf-img > .d-bt {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.pf-body textarea {
+  display: block;
+  width: 100%;
+  min-height: 460px;
+  padding: 24px 28px;
+  border: 0;
+  background: var(--color-dash-surface);
+  color: var(--color-dash-text);
+  font-size: 15px;
+  line-height: 26px;
+  resize: vertical;
+}
+.pf-body textarea[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 2px var(--color-status-full);
+}
+.pf-body .j-err {
+  padding: 0 28px 12px;
+}
+.pf-help {
+  margin: 0 20px 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-dash-border);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--color-dash-muted);
+}
+.pf-help summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--color-dash-text);
+}
+.pf-help dl {
+  margin: 8px 0;
+}
+.pf-help dt {
+  margin-top: 8px;
+}
+.pf-help dd {
+  margin: 2px 0 0;
+}
+.pf-help code {
+  font-size: 12px;
+  word-break: break-all;
+}
+.pf-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 14px 28px;
+  border-top: 1px solid var(--color-dash-border);
+  font-size: 12px;
+  color: var(--color-dash-muted);
+}
+.pf-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--color-dash-muted);
+}
+.pf-cap {
+  margin: 0 0 4px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-dash-muted);
+}
+.pf .j-cek {
+  padding: 0;
+}
+.pf-cover {
+  position: relative;
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--color-dash-hover);
+}
+.pf-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pf-cover img[hidden],
+.pf-cover-empty[hidden] {
+  display: none;
+}
+.pf-cover-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  color: var(--color-dash-muted);
+}
+.pf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0;
+}
+.pf-chips label {
+  cursor: pointer;
+}
+.pf-chips input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.pf-chips span {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--color-dash-border);
+  border-radius: 8px;
+  background: var(--color-dash-hover);
+  font-size: 13px;
+}
+.pf-chips label:has(input:checked) span {
+  border-color: var(--color-dash-text);
+  background: var(--color-dash-surface);
+  box-shadow: 0 0 0 1px var(--color-dash-text);
+}
+.pf-chips label:has(input:focus-visible) span {
+  outline: 2px solid var(--color-dash-text);
+  outline-offset: 2px;
+}
+ul.pf-trips {
+  max-height: 336px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pf-trips label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-dash-border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.pf-trips label:has(input:checked) {
+  border-color: var(--color-dash-text);
+  box-shadow: 0 0 0 1px var(--color-dash-text);
+}
+.pf-trips b {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pf-trips small {
+  display: block;
+  font-size: 12px;
+  color: var(--color-dash-muted);
+}
+.pf-serp {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-dash-border);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--color-dash-muted);
+  overflow-wrap: anywhere;
+}
+.pf-serp .u {
+  color: var(--color-status-ok);
+}
+.pf-serp b {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--color-dawn-deep);
+}
+
+@media (max-width: 1023px) {
+  .pf-head,
+  .pf-foot {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .pf-body textarea {
+    padding: 20px;
+  }
+  .pf-img {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Bilah alat dan editor isi (desain "Dashboard 9": .ed-tools, .ed-b, .ed-sel, .ed-body, .ed-trip). */
+.ed-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--color-dash-border);
+  border-bottom: 1px solid var(--color-dash-border);
+  background: var(--color-dash-bg);
+}
+.ed-b {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-dash-muted);
+  white-space: nowrap;
+}
+.ed-b:hover:not(:disabled),
+.ed-b.on,
+.ed-b[aria-expanded='true'] {
+  background: var(--color-dash-hover);
+  color: var(--color-dash-text);
+}
+.ed-b:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.ed-sel {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border: 1px solid var(--color-dash-border-strong);
+  border-radius: 6px;
+  background: var(--color-dash-surface);
+  color: var(--color-dash-text);
+}
+.ed-sel select {
+  appearance: none;
+  height: 100%;
+  width: 100%;
+  min-width: 96px;
+  padding: 0 30px 0 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.ed-sel > svg,
+.ed-sel > span {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: flex;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.ed-s {
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: var(--color-dash-border-strong);
+}
+.pf-body textarea[hidden],
+.ed-body[hidden],
+.pf-help[hidden],
+.ed-trips[hidden] {
+  display: none;
+}
+.ed-body {
+  min-height: 420px;
+  padding: 24px 28px 8px;
+  color: var(--color-dash-text);
+  outline: 0;
+}
+/* Teks petunjuk menempel di blok pertama (bukan di wadah), jadi sejajar dengan kursor untuk semua jenis blok. */
+.ed-body[data-empty] > :is(p, h3, blockquote):first-child,
+.ed-body[data-empty] > :is(ul, ol):first-child > li:first-child {
+  position: relative;
+}
+.ed-body[data-empty] > :is(p, h3, blockquote):first-child::before,
+.ed-body[data-empty] > :is(ul, ol):first-child > li:first-child::before {
+  content: 'Mulai menulis di sini…';
+  position: absolute;
+  white-space: nowrap;
+  font-style: normal;
+  font-weight: 400;
+  color: var(--color-dash-muted);
+  opacity: 0.7;
+  pointer-events: none;
+}
+.ed-body[data-empty] > blockquote:first-child::before {
+  font-style: italic;
+}
+.ed-body > :first-child {
+  margin-top: 0;
+}
+.ed-body h3 {
+  margin: 6px 0 10px;
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.ed-body p {
+  margin: 0 0 16px;
+  font-size: 16px;
+  line-height: 28px;
+}
+.ed-body p.ed-lead {
+  font-family: var(--font-serif, Georgia, serif);
+  font-style: italic;
+  font-size: 20px;
+  line-height: 30px;
+}
+.ed-body ul {
+  margin: 0 0 16px;
+  padding-left: 20px;
+  list-style: disc;
+}
+.ed-body li {
+  margin-bottom: 4px;
+  font-size: 16px;
+  line-height: 28px;
+}
+.ed-body blockquote {
+  margin: 4px 0 18px;
+  padding: 14px 18px;
+  border-left: 3px solid var(--color-dawn);
+  border-radius: 0 8px 8px 0;
+  background: var(--color-dash-bg);
+  font-size: 16px;
+  line-height: 26px;
+  font-style: italic;
+}
+.ed-body a {
+  color: var(--color-dawn-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ed-img,
+.ed-gal {
+  position: relative;
+  margin: 8px 0 18px;
+  user-select: none;
+}
+.ed-ph {
+  height: 260px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--color-dash-hover);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ed-ph img,
+.ed-duo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ed-duo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  height: 200px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.ed-cap {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px dashed var(--color-dash-border-strong);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--color-dash-muted);
+  user-select: text;
+  outline: 0;
+}
+.ed-cap:empty::before {
+  content: attr(data-ph);
+}
+.ed-cap:focus {
+  border-color: var(--color-dash-text);
+  color: var(--color-dash-text);
+}
+.ed-x {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgb(29 29 27 / 0.7);
+  color: #fff;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ed-tbl {
+  width: 100%;
+  margin: 4px 0 18px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.ed-tbl th,
+.ed-tbl td {
+  padding: 8px 10px;
+  border: 1px solid var(--color-dash-border-strong);
+  text-align: left;
+}
+.ed-tbl th {
+  background: var(--color-dash-bg);
+  font-weight: 600;
+}
+.ed-trips {
+  padding: 0 28px 20px;
+}
+.ed-lab {
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-dash-muted);
+}
+.ed-trip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 8px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--color-dash-border-strong);
+  border-radius: 10px;
+  background: var(--color-dash-bg);
+}
+.ed-trip .ti {
+  flex: 0 0 56px;
+  height: 56px;
+  border-radius: 8px;
+  background: var(--color-dash-hover);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-dash-muted);
+}
+.ed-trip .tx2 {
+  flex: 1;
+  min-width: 0;
+}
+.ed-trip b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+.ed-trip span.s {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--color-dash-muted);
+}
+.pf-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  grid-column: 1 / -1;
+}
+.pf-link {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pf-trip-menu {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+.pf-pick {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-dash-border);
+  border-radius: 10px;
+  background: var(--color-dash-surface);
+  text-align: left;
+  cursor: pointer;
+}
+.pf-pick:hover,
+.pf-pick[aria-pressed='true'] {
+  border-color: var(--color-dash-text);
+}
+.pf-pick b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.pf-pick small,
+.pf-pick .st {
+  font-size: 12px;
+  color: var(--color-dash-muted);
+}
+.pf-trip-menu .j-err,
+.pf-trip-menu .d-help {
+  grid-column: 1 / -1;
+}
+@media (max-width: 1023px) {
+  .ed-body {
+    padding: 20px;
+  }
+  .ed-trips {
+    padding: 0 20px 20px;
+  }
+  .ed-trip {
+    flex-wrap: wrap;
+  }
+  .pf-trip-menu {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Gambar sampul dan gambar di isi: kursor di atas pratinjau memunculkan "Pilih foto" dan "Upload foto". */
+.pf-cover-act,
+.ed-swap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: rgb(29 29 27 / 0.55);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.ed-swap {
+  bottom: auto;
+  height: 260px;
+  border-radius: 10px;
+}
+.pf-cover:hover .pf-cover-empty,
+.pf-cover:focus-within .pf-cover-empty {
+  opacity: 0;
+}
+.pf-cover:hover .pf-cover-act,
+.pf-cover:focus-within .pf-cover-act,
+.ed-img:hover .ed-swap,
+.ed-img:focus-within .ed-swap {
+  opacity: 1;
+}
+@media (hover: none) {
+  .pf-cover-act,
+  .ed-swap {
+    opacity: 1;
+    background: rgb(29 29 27 / 0.3);
+  }
+}
+.ed-swap button {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--color-dash-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ed-swap button:hover {
+  background: var(--color-dash-hover);
+}
+
+/* Jendela pilih foto. */
+.d-modal.pf-picker {
+  width: min(94vw, 820px);
+  height: min(86vh, 700px);
+}
+.pf-picker-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 14px 20px 0;
+}
+/* Tombol unggah setinggi kolom teks alternatif (44px, sama dengan .d-in). */
+.pf-picker-bar .d-bt {
+  height: 44px;
+  padding: 0 16px;
+}
+.pf-picker-bar .d-fd {
+  flex: 1;
+  min-width: 0;
+}
+.pf-picker-msg {
+  min-height: 22px;
+  margin: 6px 20px 0;
+  font-size: 13px;
+  color: var(--color-dash-muted);
+}
+.pf-picker-msg[data-tone='ok'] {
+  color: var(--color-ok, #2f7a4b);
+}
+.pf-picker-msg[data-tone='bad'] {
+  color: var(--color-bad, #b3402f);
+}
+.pf-picker-body {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 20px 16px;
+  overflow-y: auto;
+}
+.pf-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+}
+.pf-photo {
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: var(--color-dash-hover);
+  cursor: pointer;
+}
+.pf-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pf-photo:hover {
+  border-color: var(--color-dash-border-strong);
+}
+.pf-photo[aria-pressed='true'] {
+  border-color: var(--color-dash-text);
+}
+.pf-picker[aria-busy='true'] {
+  cursor: progress;
+}
+@media (max-width: 640px) {
+  .pf-picker-bar {
+    flex-wrap: wrap;
+  }
+}
+
+/* Area tulis: tanpa cincin fokus hitam (kursor yang berkedip sudah cukup); keterangan foto memakai border sendiri. */
+.d-body .ed-body:focus,
+.d-body .ed-body:focus-visible,
+.d-body .ed-cap:focus,
+.d-body .ed-cap:focus-visible,
+.d-body .ed-tbl [contenteditable]:focus-visible {
+  outline: 0;
+}

@@ -1,0 +1,1 @@
+ALTER TABLE "expenses" ADD COLUMN "includes_ppn" boolean DEFAULT false NOT NULL;
