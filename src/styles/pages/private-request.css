@@ -1607,3 +1607,42 @@ html.pr-js .pr-cnt .cv::-webkit-inner-spin-button {
   opacity: 0.7;
   cursor: progress;
 }
+
+/* Kolom tanggal dd/mm/yyyy (src/scripts/tanggal-input.ts): kolom teks + tombol kalender; kolom asli (type=date)
+   tersembunyi tetapi tetap jadi jangkar pemilih kalender. */
+.d-date {
+  position: relative;
+  display: block;
+}
+.d-date > .pr-in {
+  padding-right: 44px;
+}
+.d-date-btn {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink-2);
+  cursor: pointer;
+}
+.d-date-btn:hover:not(:disabled) {
+  color: var(--color-ink);
+}
+.d-date-src {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}

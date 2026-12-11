@@ -1,8 +1,9 @@
 // Panel kanan Tambah jadwal: pratinjau tanggal, ringkasan, dan daftar periksa. Hanya tampilan; tanggal yang benar-benar
 // dibuat dan semua validasinya diputuskan server (features/schedules/admin.ts). Isian ditulis lewat textContent.
 import { formatDateShort, formatRupiah } from '../lib/format';
+import { onPage } from './on-page';
 
-const form = document.querySelector<HTMLFormElement>('#jadwal-baru');
+let form: HTMLFormElement | null = null;
 const MAX = 53;
 const WEEKDAY = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
@@ -104,6 +105,9 @@ function render() {
   }
 }
 
-form?.addEventListener('input', render);
-form?.addEventListener('change', render);
-render();
+onPage(() => {
+  form = document.querySelector<HTMLFormElement>('#jadwal-baru');
+  form?.addEventListener('input', render);
+  form?.addEventListener('change', render);
+  render();
+});

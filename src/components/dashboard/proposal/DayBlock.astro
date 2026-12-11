@@ -1,0 +1,80 @@
+---
+// Satu hari itinerary (rincian <details>) berisi judul hari dan baris kegiatan. Dipakai untuk hari yang ada dan
+// sebagai <template> hari baru (skrip menomori ulang). Lihat ItemRow.astro untuk aturan indeks dan tombol Hapus.
+import Icon from '../Icon.astro';
+import ItemRow from './ItemRow.astro';
+
+interface Item {
+  time: string;
+  title: string;
+  detail: string;
+}
+interface Props {
+  index: number;
+  title: string;
+  items: Item[];
+  open: boolean;
+  /** Teks pengganti saat judul hari kosong ("Belum diisi", "Hari baru (opsional)", ...). */
+  placeholder: string;
+  maxItems: number;
+  /** Galat bertingkat dari validasi, kunci "itinerary.<i>.title", "itinerary.<i>.items.<j>.time", ... */
+  issues: Record<string, string>;
+}
+const { index, title, items, open, placeholder, maxItems, issues } = Astro.props;
+const at = (suffix: string) => issues[`itinerary.${index}${suffix}`];
+const bad = Object.keys(issues).some((k) => k.startsWith(`itinerary.${index}.`));
+---
+
+<details class="p-day" open={open || bad} data-row="day" data-bad={bad ? 'true' : undefined}>
+  <summary>
+    <span class="n">Hari {index + 1}</span>
+    <span class="t" data-placeholder={placeholder}>
+      {title || placeholder}
+    </span>
+    {bad && <span class="p-flag">Perlu dilengkapi</span>}
+  </summary>
+  <div class="p-day-b">
+    <div class="d-fd">
+      <label for={`hari-${index}-judul`}>Judul hari</label>
+      <input
+        class="d-in"
+        id={`hari-${index}-judul`}
+        name={`hari[${index}][judul]`}
+        maxlength="120"
+        value={title}
+        aria-invalid={at('.title') ? 'true' : undefined}
+        data-day-title
+      />
+      {at('.title') && <p class="p-err">{at('.title')}</p>}
+      {at('.items') && <p class="p-err">{at('.items')}</p>}
+    </div>
+    <div class="p-items" data-rows="item" data-max={maxItems}>
+      <div class="p-items-h" aria-hidden="true">
+        <span>Jam</span>
+        <span>Kegiatan</span>
+        <span>Keterangan</span>
+        <span></span>
+      </div>
+      {items.map((it, j) => (
+        <ItemRow
+          day={index}
+          index={j}
+          time={it.time}
+          title={it.title}
+          detail={it.detail}
+          error={at(`.items.${j}.time`) ?? at(`.items.${j}.title`) ?? null}
+          badTime={!!at(`.items.${j}.time`)}
+          badTitle={!!at(`.items.${j}.title`)}
+        />
+      ))}
+    </div>
+    <div class="p-row-acts">
+      <button class="d-bt" type="button" data-add="item" data-js-only hidden>
+        <Icon name="plus" size={14} /> Tambah kegiatan
+      </button>
+      <button class="d-bt" data-tone="danger" type="button" data-remove="day" data-js-only hidden>
+        <Icon name="trash" size={14} /> Hapus hari ini
+      </button>
+    </div>
+  </div>
+</details>

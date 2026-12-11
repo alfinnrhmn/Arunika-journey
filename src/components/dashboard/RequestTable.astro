@@ -1,7 +1,7 @@
 ---
 import { REQUEST_STATUS_LABEL, type RequestRow } from '../../features/quotes/admin';
 import Badge from './Badge.astro';
-import { ago, dateWithDay, requestTone } from './lib';
+import { ago, dateWithDay, requestStage, requestTone } from './lib';
 
 /**
  * Tabel daftar permintaan Private Trip. Setiap baris adalah tautan ke halaman detail (kode permintaan menjadi
@@ -52,7 +52,7 @@ const party = (r: RequestRow) =>
         <td class={r.assigneeName ? undefined : 'r-muted'}>{r.assigneeName ?? 'Belum ada PIC'}</td>
         <td>
           <Badge tone={requestTone(r.status)} label={REQUEST_STATUS_LABEL[r.status]} />
-          <span class="sub">{ago(r.createdAt, now)}</span>
+          <span class="sub">{requestStage(r)?.label ?? ago(r.createdAt, now)}</span>
         </td>
       </tr>
     ))}

@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { getDb } from '../../server/db';
-import { proposals, quoteRequests } from '../../server/db/schema';
-import type { RequestLookupView } from '../../content/private-proposal';
+import { bookings, payments, proposals, quoteRequests } from '../../server/db/schema';
+import type { LookupBooking, RequestLookupView } from '../../content/private-proposal';
 import { isRequestCode } from './http';
 
 type Db = ReturnType<typeof getDb>;
@@ -58,6 +58,8 @@ export async function findRequestForLookup(
     .orderBy(desc(proposals.version))
     .limit(1);
 
+  const booking = req.status === 'converted' ? await lookupBooking(db, req.id) : null;
+
   const place = req.destination?.trim();
   return {
     request: {
@@ -71,6 +73,7 @@ export async function findRequestForLookup(
       createdAt: req.createdAt,
     },
     proposal: proposal ?? null,
+    booking,
     headline: {
       lead: place
         ? `${place.length > 60 ? `${place.slice(0, 57)}...` : place} untuk`
@@ -78,5 +81,49 @@ export async function findRequestForLookup(
       em: 'Anda',
     },
     sample: false,
+  };
+}
+
+/**
+ * Booking terbaru dari proposal sebuah permintaan beserta keadaan DP-nya, untuk menunjukkan kepada pelanggan
+ * apa yang harus dilakukan berikutnya. Tanpa kontak, token, atau rekening.
+ */
+async function lookupBooking(db: Db, requestId: string): Promise<LookupBooking | null> {
+  const [b] = await db
+    .select({
+      id: bookings.id,
+      code: bookings.code,
+      status: bookings.status,
+      totalAmount: bookings.totalAmount,
+      dpAmount: bookings.dpAmount,
+      holdExpiresAt: bookings.holdExpiresAt,
+    })
+    .from(bookings)
+    .innerJoin(proposals, eq(proposals.id, bookings.proposalId))
+    .where(eq(proposals.quoteRequestId, requestId))
+    .orderBy(desc(bookings.createdAt))
+    .limit(1);
+  if (!b) return null;
+  const [dp] = await db
+    .select({ status: payments.status })
+    .from(payments)
+    .where(and(eq(payments.bookingId, b.id), eq(payments.kind, 'dp')))
+    .orderBy(desc(payments.createdAt))
+    .limit(1);
+  const state = dp?.status;
+  const paid = state === 'paid' || state === 'refunded' || state === 'partially_refunded';
+  return {
+    code: b.code,
+    status: b.status,
+    totalAmount: b.totalAmount,
+    dpAmount: b.dpAmount,
+    holdExpiresAt: b.holdExpiresAt,
+    dp: paid
+      ? 'paid'
+      : state === 'needs_verification'
+        ? 'verifying'
+        : state === 'rejected'
+          ? 'rejected'
+          : 'none',
   };
 }

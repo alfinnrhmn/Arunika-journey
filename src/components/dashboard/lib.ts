@@ -229,6 +229,30 @@ export function cancelFlash(result: string | null, error: string | null): Flash 
   return null;
 }
 
+/**
+ * Tahap permintaan yang sudah jadi booking, dari status booking terbarunya: menunggu DP, Confirmed (menunggu
+ * pelunasan atau lunas), atau perjalanan selesai. Null bila permintaan belum jadi booking.
+ */
+export function requestStage(r: {
+  status: string;
+  bookingStatus?: string | null;
+  bookingBalance?: string | null;
+}): { label: string; tone: BookingTone } | null {
+  if (r.status !== 'converted') return null;
+  switch (r.bookingStatus) {
+    case 'pending_payment':
+      return { label: 'Menunggu DP', tone: 'warn' };
+    case 'confirmed':
+      return r.bookingBalance === 'paid'
+        ? { label: 'Confirmed · lunas', tone: 'ok' }
+        : { label: 'Confirmed · menunggu pelunasan', tone: 'ok' };
+    case 'completed':
+      return { label: 'Perjalanan selesai', tone: 'info' };
+    default:
+      return { label: 'Sudah jadi booking', tone: 'neutral' };
+  }
+}
+
 // ---- Reservasi ----
 
 type BookingTone = 'ok' | 'warn' | 'bad' | 'info' | 'neutral';
@@ -237,8 +261,10 @@ type BookingTone = 'ok' | 'warn' | 'bad' | 'info' | 'neutral';
 export function bookingTone(status: string): BookingTone {
   switch (status) {
     case 'confirmed':
-    case 'completed':
       return 'ok';
+    // Perjalanan sudah selesai: tidak ada lagi yang perlu ditindak, jadi bukan hijau "sedang berjalan" seperti Confirmed.
+    case 'completed':
+      return 'info';
     case 'pending_payment':
       return 'warn';
     case 'needs_attention':
@@ -359,8 +385,10 @@ export function safeBack(
 ): string {
   if (!value) return base;
   if (value.includes('..') || value.includes('//') || value.includes('\\')) return base;
-  // Daftar Pembayaran juga boleh menjadi asal dari halaman detail satu pembayaran (`/dashboard/pembayaran/<uuid>`).
-  const sub = base === '/dashboard/pembayaran' ? '(\\/[0-9a-f-]{36})?' : '';
+  // Daftar Pembayaran dan Request juga boleh menjadi asal dari halaman detailnya (`/dashboard/pembayaran/<uuid>`,
+  // `/dashboard/request/<uuid>`).
+  const sub =
+    base === '/dashboard/pembayaran' || base === '/dashboard/request' ? '(\\/[0-9a-f-]{36})?' : '';
   const re = new RegExp(`^${base.replace(/\//g, '\\/')}${sub}(\\?[A-Za-z0-9\\-._~%&=+/]*)?$`);
   return re.test(value) ? value : base;
 }

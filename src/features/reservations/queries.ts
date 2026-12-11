@@ -36,6 +36,7 @@ export const RESERVATION_TABS = [
   'pending_payment',
   'perlu_perhatian',
   'confirmed',
+  'selesai',
   'dibatalkan',
 ] as const;
 export type ReservationTab = (typeof RESERVATION_TABS)[number];
@@ -45,13 +46,16 @@ export const RESERVATION_TAB_LABEL: Record<ReservationTab, string> = {
   pending_payment: 'Pending Payment',
   perlu_perhatian: 'Perlu perhatian',
   confirmed: 'Confirmed',
+  selesai: 'Selesai',
   dibatalkan: 'Dibatalkan',
 };
 
 const TAB_STATUSES: Record<Exclude<ReservationTab, 'semua'>, BookingStatus[]> = {
   pending_payment: ['pending_payment'],
   perlu_perhatian: ['needs_attention'],
-  confirmed: ['confirmed', 'completed'],
+  confirmed: ['confirmed'],
+  // Perjalanan sudah berakhir dan tidak ada sisa tagihan (diselesaikan otomatis oleh penyapu pelunasan).
+  selesai: ['completed'],
   // Kedaluwarsa dan refund ikut di sini: dari sisi operasional semuanya booking yang tidak jadi berangkat.
   dibatalkan: ['cancelled', 'expired', 'refunded'],
 };
@@ -203,6 +207,7 @@ export async function listReservations(
     pending_payment: n(TAB_STATUSES.pending_payment),
     perlu_perhatian: n(TAB_STATUSES.perlu_perhatian),
     confirmed: n(TAB_STATUSES.confirmed),
+    selesai: n(TAB_STATUSES.selesai),
     dibatalkan: n(TAB_STATUSES.dibatalkan),
   };
 

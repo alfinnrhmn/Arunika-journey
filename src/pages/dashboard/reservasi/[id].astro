@@ -59,7 +59,9 @@ const origin = backRaw?.startsWith('/dashboard/pembayaran')
   ? ({ base: '/dashboard/pembayaran', label: 'Pembayaran' } as const)
   : backRaw?.startsWith('/dashboard/refund')
     ? ({ base: '/dashboard/refund', label: 'Pelunasan dan Refund' } as const)
-    : ({ base: '/dashboard/reservasi', label: 'Reservasi' } as const);
+    : backRaw?.startsWith('/dashboard/request')
+      ? ({ base: '/dashboard/request', label: 'Request Private Trip' } as const)
+      : ({ base: '/dashboard/reservasi', label: 'Reservasi' } as const);
 const back = safeBack(backRaw, origin.base);
 const backLabel = origin.label;
 const now = new Date();
@@ -158,6 +160,9 @@ if (detail && b) {
           <div class="r-head">
             <h1>{b.code}</h1>
             <Badge tone={bookingTone(b.status)} label={BOOKING_STATUS_LABEL[b.status]} />
+            {b.balanceStatus === 'paid' && ['confirmed', 'completed'].includes(b.status) && (
+              <Badge tone="ok" label="Lunas" />
+            )}
           </div>
           <p class="r-sub">
             {b.contactName} · {b.seatCount} peserta · {tripTitle}

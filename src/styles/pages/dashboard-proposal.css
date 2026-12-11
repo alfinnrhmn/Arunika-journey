@@ -101,7 +101,55 @@
 .p-items-h,
 .p-item {
   display: grid;
-  grid-template-columns: 84px 1fr 1.3fr;
+  grid-template-columns: 84px 1fr 1.3fr 36px;
+  gap: 8px;
+}
+/* Tombol hapus baris dan baris tombol tambah. Tombolnya hanya tampil bila JavaScript aktif (data-js-only). */
+.p-del {
+  width: 36px;
+  height: 44px;
+  padding: 0;
+}
+.p-row-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.p-row-acts:empty {
+  display: none;
+}
+.p-pad-x {
+  padding: 12px 20px 16px;
+}
+.p-pad-x:has(> [hidden]:only-child) {
+  display: none;
+}
+/* Tanda merah untuk bagian yang masih kurang: hari, tabel rincian harga, dan baris yang salah. */
+.p-flag {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-status-full-soft);
+  color: var(--color-status-full);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.p-day[data-bad] {
+  box-shadow: inset 3px 0 0 var(--color-status-full);
+}
+.p-days[data-bad] {
+  box-shadow: inset 0 0 0 1px var(--color-status-full);
+}
+.p-lines[data-bad] {
+  padding: 12px;
+  border: 1px solid var(--color-status-full);
+  border-radius: 10px;
+  background: var(--color-status-full-soft);
+}
+.p-lines-rows {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
 .p-items-h {
@@ -149,7 +197,7 @@
 }
 .p-line {
   display: grid;
-  grid-template-columns: 1fr 200px;
+  grid-template-columns: 1fr 200px 36px;
   gap: 8px;
 }
 .p-money {
@@ -171,7 +219,7 @@
   width: 100%;
 }
 .p-ready {
-  padding: 14px 20px 0;
+  padding: 16px 20px 18px;
 }
 .p-ok {
   display: flex;
@@ -187,9 +235,12 @@
   font-size: 13px;
   font-weight: 600;
 }
-.p-miss {
+/* ul/ol.* (bukan .kelas saja): dasar dashboard memberi ".d-body :where(ul, ol) { padding: 0 }" yang sama kuat dan datang
+   belakangan, jadi tanpa nama elemen jarak kiri daftar hilang. */
+ul.p-miss {
   margin: 0;
   padding-left: 18px;
+  list-style: disc;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -197,10 +248,17 @@
   line-height: 18px;
   color: var(--color-status-full);
 }
-.p-versions {
+ol.p-versions {
   list-style: none;
   margin: 0;
   padding: 4px 20px 12px;
+}
+.p-miss a {
+  color: inherit;
+}
+.p-miss a:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .p-versions li {
   display: grid;
@@ -226,12 +284,16 @@
     display: none;
   }
   .p-item {
-    grid-template-columns: 76px 1fr;
+    grid-template-columns: 76px 1fr 36px;
   }
   .p-item > input:nth-of-type(3) {
-    grid-column: 1 / -1;
+    grid-column: 1 / 3;
+  }
+  .p-item > .p-del {
+    grid-column: 3;
+    grid-row: 1;
   }
   .p-line {
-    grid-template-columns: 1fr 140px;
+    grid-template-columns: 1fr 140px 36px;
   }
 }
