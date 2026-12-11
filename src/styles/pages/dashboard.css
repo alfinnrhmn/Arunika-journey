@@ -338,7 +338,14 @@ a.d-ni:hover {
   font-size: 13px;
   color: var(--color-dash-muted);
   text-align: left;
-  cursor: default;
+  cursor: pointer;
+}
+.d-search:hover {
+  border-color: var(--color-dash-border-strong);
+  color: var(--color-dash-text);
+}
+.d-search .kb {
+  flex: none;
 }
 .d-search .tx {
   flex: 1;
@@ -1360,7 +1367,15 @@ select.r-in:open {
     white-space: nowrap;
     text-overflow: ellipsis;
   }
+  /* Layar kecil: tombol cari tinggal ikon. */
   .d-search {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+    flex: none;
+  }
+  .d-search .tx,
+  .d-search .kb {
     display: none;
   }
   .d-content {
@@ -1567,5 +1582,102 @@ select.r-in:open {
 /* Edge/IE menaruh ikon mata sendiri di kolom sandi; cukup satu. */
 .d-pw > input::-ms-reveal,
 .d-pw > input::-ms-clear {
+  display: none;
+}
+
+/* Kotak cari (src/scripts/dashboard-cari.ts). */
+.kb {
+  display: inline-block;
+  min-width: 20px;
+  padding: 1px 6px;
+  border: 1px solid var(--color-dash-border-strong);
+  border-radius: 5px;
+  background: var(--color-dash-surface);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+  color: var(--color-dash-muted);
+}
+.d-modal.d-cari {
+  width: min(94vw, 640px);
+  max-height: min(80vh, 620px);
+  margin-top: 10vh;
+}
+.d-cari-in {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-dash-border);
+  color: var(--color-dash-muted);
+}
+.d-cari-in input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--color-dash-text);
+  font-size: 15px;
+}
+.d-cari-in input:focus-visible {
+  outline: 0;
+}
+.d-cari-st {
+  min-height: 20px;
+  margin: 8px 20px 0;
+  font-size: 12px;
+  color: var(--color-dash-muted);
+}
+.d-cari-hasil {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 8px 12px;
+  overflow-y: auto;
+}
+.d-cari-hasil .gh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-dash-muted);
+}
+.d-cari-hasil .gh .ac {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+  font-size: 12px;
+}
+.d-cari-hasil a.it {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--color-dash-text);
+  text-decoration: none;
+}
+.d-cari-hasil a.it b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.d-cari-hasil a.it small {
+  font-size: 12px;
+  color: var(--color-dash-muted);
+}
+.d-cari-hasil a.it.on {
+  background: var(--color-dash-hover);
+}
+@media (max-width: 640px) {
+  .d-modal.d-cari {
+    margin-top: 4vh;
+  }
+}
+.d-cari-in input[type='search']::-webkit-search-cancel-button {
   display: none;
 }
