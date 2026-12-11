@@ -12,6 +12,7 @@ import {
   listOutstandingBalances,
   listPayments,
   paymentStats,
+  revenueStats,
 } from '../../src/features/payments';
 import { localStorage } from '../../src/server/storage';
 import { createStaffUser } from '../../src/server/auth/users';
@@ -165,6 +166,23 @@ describe('antrean verifikasi (domain)', () => {
       departureDate: '2030-06-10',
       tripTitle: a.trip.title,
     });
+  });
+
+  it('total pendapatan hanya menghitung uang yang sudah terverifikasi (DP, pelunasan), bukan nilai booking', async () => {
+    const before = await revenueStats(db());
+    const a = await awaiting();
+    // Bukti sudah masuk tetapi belum diputuskan: belum jadi pendapatan.
+    expect((await revenueStats(db())).bersih).toBe(before.bersih);
+
+    await approve(ctx(a.paymentId, await makeStaff()));
+    const afterDp = await revenueStats(db());
+    expect(afterDp.bersih).toBe(before.bersih + 750_000);
+    expect(afterDp.bersihBulanIni).toBe(before.bersihBulanIni + 750_000);
+    expect(afterDp.masukDp).toBe(before.masukDp + 750_000);
+    expect(afterDp.masukPelunasan).toBe(before.masukPelunasan);
+    // Sisa 1.750.000 tercatat sebagai belum masuk, bukan pendapatan.
+    expect(afterDp.belumMasuk).toBe(before.belumMasuk + 1_750_000);
+    expect(afterDp.bookingBelumLunas).toBe(before.bookingBelumLunas + 1);
   });
 
   it('pembayaran yang belum ada buktinya tidak masuk antrean', async () => {

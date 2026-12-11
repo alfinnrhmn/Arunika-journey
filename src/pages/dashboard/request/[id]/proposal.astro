@@ -11,6 +11,10 @@ import '../../../../styles/pages/dashboard-proposal.css';
 import Dashboard from '../../../../layouts/Dashboard.astro';
 import Badge from '../../../../components/dashboard/Badge.astro';
 import Icon from '../../../../components/dashboard/Icon.astro';
+import DayBlock from '../../../../components/dashboard/proposal/DayBlock.astro';
+import LineRow from '../../../../components/dashboard/proposal/LineRow.astro';
+import StayBlock from '../../../../components/dashboard/proposal/StayBlock.astro';
+import ItemRow from '../../../../components/dashboard/proposal/ItemRow.astro';
 import { dateWithDay, requestTone, stamp } from '../../../../components/dashboard/lib';
 import {
   currentDpPercent,
@@ -47,7 +51,7 @@ const r = detail?.request;
 const canCompose = !!r && (r.status === 'in_progress' || r.status === 'revision_requested');
 const detailUrl = r ? `/dashboard/request/${r.id}` : '/dashboard/request';
 
-let issues: Record<string, string> = {};
+let postIssues: Record<string, string> = {};
 let submitted: ProposalFormValues | null = null;
 let notice: { tone: 'ok' | 'warn' | 'bad'; text: string } | null = null;
 
@@ -72,7 +76,7 @@ if (detail && r && canCompose && Astro.request.method === 'POST') {
   } catch (e) {
     if (!isQuoteError(e)) throw e;
     if (e.code === 'invalid_proposal') {
-      issues = e.detail.issues as Record<string, string>;
+      postIssues = e.detail.issues as Record<string, string>;
       submitted = toFormValues(raw);
       Astro.response.status = 422;
       notice = {
@@ -99,9 +103,13 @@ const values: ProposalFormValues | null =
   submitted ?? (base ? toFormValues(base.input) : r ? toFormValues(defaultProposalInput(r)) : null);
 
 // Daftar "yang masih kurang": dari galat POST bila ada, kalau tidak dari draf tersimpan (null = belum ada draf).
+// Daftar yang sama juga menandai merah kolom dan barisnya, jadi tanda merah tetap ada setelah halaman dibuka lagi.
 const missing: Record<string, string> | null =
-  Object.keys(issues).length > 0 ? issues : draft ? sendIssues(draft.input) : null;
-const missingList = missing ? Object.entries(missing).map(([k, v]) => describeIssue(k, v)) : [];
+  Object.keys(postIssues).length > 0 ? postIssues : draft ? sendIssues(draft.input) : null;
+const issues: Record<string, string> = missing ?? {};
+const missingList = missing
+  ? Object.entries(missing).map(([k, v]) => ({ text: describeIssue(k, v), key: k }))
+  : [];
 
 const revisionNote =
   r && (r.status === 'revision_requested' || r.status === 'in_progress')
@@ -154,6 +162,39 @@ const budget = r?.budget
   : 'Dikosongkan';
 const adults = r ? r.participants - r.children : 0;
 const err = (path: string) => issues[path];
+// Jumlah rincian tidak sama dengan harga final: galatnya milik tabel (kunci priceLines) dan harga final,
+// bukan satu baris, jadi semua baris terisi dan kolom harga final ikut ditandai.
+const linesOff =
+  !!err('priceLines') && !values?.priceLines.some((_, i) => err(`priceLines.${i}.amount`));
+const dayPlaceholder = (i: number) =>
+  i >= (values?.itinerary.length ?? 0)
+    ? i < (r?.durationDays ?? 0)
+      ? 'Belum diisi'
+      : 'Hari baru (opsional)'
+    : 'Belum diberi judul';
+// Tautan dari daftar "yang masih kurang" ke kolom yang dimaksud.
+const fieldId = (path: string): string => {
+  const day = /^itinerary\.(\d+)(?:\.items\.(\d+)\.(time|title))?/.exec(path);
+  if (day) {
+    return day[2] === undefined
+      ? `hari-${day[1]}-judul`
+      : `h-${day[1]}-k-${day[2]}-${day[3] === 'time' ? 'jam' : 'judul'}`;
+  }
+  const line = /^priceLines\.(\d+)\.(label|amount)/.exec(path);
+  if (line) return `harga-${line[1]}-${line[2] === 'label' ? 'label' : 'jumlah'}`;
+  return (
+    (
+      {
+        title: 'judul',
+        itinerary: 'h-itin',
+        included: 'termasuk',
+        priceTotal: 'total',
+        priceLines: 'harga-0-label',
+        validUntil: 'berlaku',
+      } as Record<string, string>
+    )[path] ?? ''
+  );
+};
 ---
 
 <Dashboard
@@ -312,100 +353,28 @@ const err = (path: string) => issues[path];
                 </span>
               </header>
               {err('itinerary') && <p class="p-err p-pad">{err('itinerary')}</p>}
-              <div class="p-days">
+              <div
+                class="p-days"
+                data-rows="day"
+                data-max={LIMITS.days}
+                data-bad={err('itinerary') ? 'true' : undefined}
+              >
                 {days.map((day, i) => (
-                  <details
-                    class="p-day"
-                    open={i < 3 || day.title !== '' || !!err(`itinerary.${i}.title`)}
-                  >
-                    <summary>
-                      <span class="n">Hari {i + 1}</span>
-                      <span class="t">
-                        {day.title ||
-                          (i >= values.itinerary.length
-                            ? i < (r.durationDays ?? 0)
-                              ? 'Belum diisi'
-                              : 'Hari baru (opsional)'
-                            : 'Belum diberi judul')}
-                      </span>
-                    </summary>
-                    <div class="p-day-b">
-                      <div class="d-fd">
-                        <label for={`hari-${i}-judul`}>Judul hari</label>
-                        <input
-                          class="d-in"
-                          id={`hari-${i}-judul`}
-                          name={`hari[${i}][judul]`}
-                          maxlength="120"
-                          value={day.title}
-                          aria-invalid={err(`itinerary.${i}.title`) ? 'true' : undefined}
-                        />
-                        {err(`itinerary.${i}.title`) && (
-                          <p class="p-err">{err(`itinerary.${i}.title`)}</p>
-                        )}
-                        {err(`itinerary.${i}.items`) && (
-                          <p class="p-err">{err(`itinerary.${i}.items`)}</p>
-                        )}
-                      </div>
-                      <div class="p-items">
-                        <div class="p-items-h" aria-hidden="true">
-                          <span>Jam</span>
-                          <span>Kegiatan</span>
-                          <span>Keterangan</span>
-                        </div>
-                        {day.items.map((it, j) => (
-                          <div class="p-item">
-                            <label class="d-sr" for={`h-${i}-k-${j}-jam`}>
-                              Jam kegiatan {j + 1}
-                            </label>
-                            <input
-                              class="d-in"
-                              id={`h-${i}-k-${j}-jam`}
-                              name={`hari[${i}][kegiatan][${j}][jam]`}
-                              inputmode="numeric"
-                              placeholder="08.30"
-                              maxlength="5"
-                              value={it.time}
-                              aria-invalid={
-                                err(`itinerary.${i}.items.${j}.time`) ? 'true' : undefined
-                              }
-                            />
-                            <label class="d-sr" for={`h-${i}-k-${j}-judul`}>
-                              Kegiatan {j + 1}
-                            </label>
-                            <input
-                              class="d-in"
-                              id={`h-${i}-k-${j}-judul`}
-                              name={`hari[${i}][kegiatan][${j}][judul]`}
-                              maxlength="120"
-                              value={it.title}
-                              aria-invalid={
-                                err(`itinerary.${i}.items.${j}.title`) ? 'true' : undefined
-                              }
-                            />
-                            <label class="d-sr" for={`h-${i}-k-${j}-detail`}>
-                              Keterangan kegiatan {j + 1}
-                            </label>
-                            <input
-                              class="d-in"
-                              id={`h-${i}-k-${j}-detail`}
-                              name={`hari[${i}][kegiatan][${j}][detail]`}
-                              maxlength="300"
-                              value={it.detail}
-                            />
-                            {(err(`itinerary.${i}.items.${j}.time`) ||
-                              err(`itinerary.${i}.items.${j}.title`)) && (
-                              <p class="p-err p-item-err">
-                                {err(`itinerary.${i}.items.${j}.time`) ??
-                                  err(`itinerary.${i}.items.${j}.title`)}
-                              </p>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </details>
+                  <DayBlock
+                    index={i}
+                    title={day.title}
+                    items={day.items}
+                    open={i < 3 || day.title !== ''}
+                    placeholder={dayPlaceholder(i)}
+                    maxItems={LIMITS.items}
+                    issues={issues}
+                  />
                 ))}
+              </div>
+              <div class="p-row-acts p-pad-x">
+                <button class="d-bt" type="button" data-add="day" data-js-only hidden>
+                  <Icon name="plus" size={14} /> Tambah hari
+                </button>
               </div>
             </section>
 
@@ -443,57 +412,21 @@ const err = (path: string) => issues[path];
                 <h2 id="h-inap">Tempat menginap</h2>
                 <span class="d-help">Opsional.</span>
               </header>
-              <div class="p-stays">
-                {stays.map((s, i) => (
-                  <fieldset class="p-stay">
-                    <legend>Penginapan {i + 1}</legend>
-                    <div class="p-two">
-                      <div class="d-fd">
-                        <label for={`inap-${i}-nama`}>Nama</label>
-                        <input
-                          class="d-in"
-                          id={`inap-${i}-nama`}
-                          name={`inap[${i}][nama]`}
-                          maxlength="120"
-                          value={s.name}
-                        />
-                      </div>
-                      <div class="d-fd">
-                        <label for={`inap-${i}-kicker`}>Label</label>
-                        <input
-                          class="d-in"
-                          id={`inap-${i}-kicker`}
-                          name={`inap[${i}][kicker]`}
-                          maxlength="120"
-                          placeholder="Malam 1 dan 2 · Hotel bintang 3"
-                          value={s.kicker}
-                        />
-                      </div>
-                    </div>
-                    <div class="p-two">
-                      <div class="d-fd">
-                        <label for={`inap-${i}-deskripsi`}>Deskripsi</label>
-                        <input
-                          class="d-in"
-                          id={`inap-${i}-deskripsi`}
-                          name={`inap[${i}][deskripsi]`}
-                          maxlength="300"
-                          value={s.description}
-                        />
-                      </div>
-                      <div class="d-fd">
-                        <label for={`inap-${i}-fakta`}>Rincian singkat</label>
-                        <input
-                          class="d-in"
-                          id={`inap-${i}-fakta`}
-                          name={`inap[${i}][fakta]`}
-                          maxlength="200"
-                          value={s.facts}
-                        />
-                      </div>
-                    </div>
-                  </fieldset>
+              <div class="p-stays" data-rows="stay" data-max={LIMITS.stays}>
+                {stays.map((x, i) => (
+                  <StayBlock
+                    index={i}
+                    name={x.name}
+                    kicker={x.kicker}
+                    description={x.description}
+                    facts={x.facts}
+                  />
                 ))}
+              </div>
+              <div class="p-row-acts p-pad-x">
+                <button class="d-bt" type="button" data-add="stay" data-js-only hidden>
+                  <Icon name="plus" size={14} /> Tambah penginapan
+                </button>
               </div>
             </section>
 
@@ -512,11 +445,11 @@ const err = (path: string) => issues[path];
                     inputmode="numeric"
                     placeholder="Contoh: 14.500.000"
                     value={values.priceTotal}
-                    aria-invalid={err('priceTotal') ? 'true' : undefined}
+                    aria-invalid={err('priceTotal') || linesOff ? 'true' : undefined}
                   />
                   {err('priceTotal') && <p class="p-err">{err('priceTotal')}</p>}
                 </div>
-                <div class="p-lines">
+                <div class="p-lines" data-bad={err('priceLines') ? 'true' : undefined}>
                   <p class="p-lines-t">
                     Rincian harga untuk pelanggan{' '}
                     <span class="d-help">
@@ -524,39 +457,28 @@ const err = (path: string) => issues[path];
                     </span>
                   </p>
                   {err('priceLines') && <p class="p-err">{err('priceLines')}</p>}
-                  {lines.map((l, i) => (
-                    <div class="p-line">
-                      <label class="d-sr" for={`harga-${i}-label`}>
-                        Keterangan rincian {i + 1}
-                      </label>
-                      <input
-                        class="d-in"
-                        id={`harga-${i}-label`}
-                        name={`harga[${i}][label]`}
-                        maxlength="80"
-                        placeholder="Akomodasi"
-                        value={l.label}
-                        aria-invalid={err(`priceLines.${i}.label`) ? 'true' : undefined}
+                  <div class="p-lines-rows" data-rows="line" data-max={LIMITS.lines}>
+                    {lines.map((l, i) => (
+                      <LineRow
+                        index={i}
+                        label={l.label}
+                        amount={l.amount}
+                        error={
+                          err(`priceLines.${i}.label`) ?? err(`priceLines.${i}.amount`) ?? null
+                        }
+                        badLabel={!!err(`priceLines.${i}.label`)}
+                        badAmount={
+                          !!err(`priceLines.${i}.amount`) ||
+                          (linesOff && (l.label !== '' || l.amount !== ''))
+                        }
                       />
-                      <label class="d-sr" for={`harga-${i}-jumlah`}>
-                        Jumlah rincian {i + 1}
-                      </label>
-                      <input
-                        class="d-in p-money"
-                        id={`harga-${i}-jumlah`}
-                        name={`harga[${i}][jumlah]`}
-                        inputmode="numeric"
-                        placeholder="4.500.000"
-                        value={l.amount}
-                        aria-invalid={err(`priceLines.${i}.amount`) ? 'true' : undefined}
-                      />
-                      {(err(`priceLines.${i}.label`) || err(`priceLines.${i}.amount`)) && (
-                        <p class="p-err p-item-err">
-                          {err(`priceLines.${i}.label`) ?? err(`priceLines.${i}.amount`)}
-                        </p>
-                      )}
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+                  <div class="p-row-acts">
+                    <button class="d-bt" type="button" data-add="line" data-js-only hidden>
+                      <Icon name="plus" size={14} /> Tambah rincian
+                    </button>
+                  </div>
                 </div>
                 <div class="p-three">
                   <div class="d-fd">
@@ -660,7 +582,9 @@ const err = (path: string) => issues[path];
                     <p class="p-miss-t">Yang masih kurang untuk dikirim:</p>
                     <ul class="p-miss">
                       {missingList.map((m) => (
-                        <li>{m}</li>
+                        <li>
+                          {fieldId(m.key) ? <a href={`#${fieldId(m.key)}`}>{m.text}</a> : m.text}
+                        </li>
                       ))}
                     </ul>
                   </>
@@ -707,6 +631,26 @@ const err = (path: string) => issues[path];
             </section>
           </div>
         </div>
+        <template data-tpl="day">
+          <DayBlock
+            index={0}
+            title=""
+            items={[]}
+            open
+            placeholder="Hari baru (opsional)"
+            maxItems={LIMITS.items}
+            issues={{}}
+          />
+        </template>
+        <template data-tpl="item">
+          <ItemRow day={0} index={0} />
+        </template>
+        <template data-tpl="line">
+          <LineRow index={0} />
+        </template>
+        <template data-tpl="stay">
+          <StayBlock index={0} />
+        </template>
       </form>
     </>
   )}
@@ -714,4 +658,5 @@ const err = (path: string) => issues[path];
 
 <script>
   import '../../../../scripts/dashboard';
+  import '../../../../scripts/dashboard-proposal';
 </script>

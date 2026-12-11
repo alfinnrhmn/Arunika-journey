@@ -171,7 +171,10 @@ export async function convertToBooking(
   });
 }
 
-/** Booking terbaru yang dibuat dari proposal sebuah permintaan (untuk dashboard). */
+/**
+ * Booking terbaru yang dibuat dari proposal sebuah permintaan (untuk dashboard), beserta pembayaran DP terakhirnya
+ * (`dpPayment`, null selama pelanggan belum mengunggah bukti) supaya staf bisa langsung membuka pembayarannya.
+ */
 export async function findBookingForRequest(db: Executor, requestId: string) {
   if (!UUID.test(requestId)) return null;
   const [row] = await db
@@ -188,7 +191,14 @@ export async function findBookingForRequest(db: Executor, requestId: string) {
     .where(eq(proposals.quoteRequestId, requestId))
     .orderBy(desc(bookings.createdAt))
     .limit(1);
-  return row ?? null;
+  if (!row) return null;
+  const [dpPayment] = await db
+    .select({ id: payments.id, status: payments.status })
+    .from(payments)
+    .where(and(eq(payments.bookingId, row.id), eq(payments.kind, 'dp')))
+    .orderBy(desc(payments.createdAt))
+    .limit(1);
+  return { ...row, dpPayment: dpPayment ?? null };
 }
 
 /**

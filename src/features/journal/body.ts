@@ -1,4 +1,5 @@
 import type { Block } from '../../content/journal';
+import { badLinks, stripRich } from './inline';
 
 /**
  * Isi artikel Jurnal ditulis staf sebagai teks biasa dengan penanda sederhana, lalu disimpan sebagai blok
@@ -11,6 +12,9 @@ import type { Block } from '../../content/journal';
  *   > Kutipan
  *   ![Teks alternatif](foto/nama.webp "Keterangan")   satu baris = gambar; dua baris atau lebih = dua gambar berdampingan
  *   | Kolom | Kolom |                 tabel: baris pertama judul kolom
+ *   - butir                          daftar: setiap baris diawali "- "
+ *   Di dalam paragraf, pembuka, kutipan, dan butir daftar: **tebal** *miring* __garis bawah__ [teks](https://alamat)
+ *   (lihat inline.ts)
  *   Teks lain = paragraf (pindah baris di dalam paragraf digabung menjadi spasi)
  */
 
@@ -49,6 +53,15 @@ function imageOf(line: string, n: number, errors: string[]) {
   }
   if (!alt.trim()) errors.push(`Blok ${n}: gambar wajib punya teks alternatif di dalam [ ].`);
   return { foto: key, alt: alt.trim(), caption: caption?.trim() || undefined };
+}
+
+/** Alamat tautan yang tidak diterima di dalam teks satu blok menjadi galat blok itu. */
+function checkLinks(text: string, n: number, errors: string[]) {
+  for (const href of badLinks(text)) {
+    errors.push(
+      `Blok ${n}: alamat tautan "${href}" tidak diterima. Pakai https://, mailto:, tel:, atau jalur situs seperti /trips.`,
+    );
+  }
 }
 
 /** Teks bertanda -> blok. Galat dikumpulkan per blok (tidak berhenti di galat pertama). */
@@ -128,24 +141,22 @@ export function parseBody(input: string): ParsedBody {
     }
 
     if (lines[0]!.startsWith('>>')) {
-      blocks.push({
-        type: 'lead',
-        text: lines
-          .map((l) => l.replace(/^>>?\s?/, ''))
-          .join(' ')
-          .trim(),
-      });
+      const text = lines
+        .map((l) => l.replace(/^>>?\s?/, ''))
+        .join(' ')
+        .trim();
+      checkLinks(text, n, errors);
+      blocks.push({ type: 'lead', text });
       return;
     }
 
     if (lines.every((l) => l.startsWith('>'))) {
-      blocks.push({
-        type: 'quote',
-        text: lines
-          .map((l) => l.replace(/^>\s?/, ''))
-          .join(' ')
-          .trim(),
-      });
+      const text = lines
+        .map((l) => l.replace(/^>\s?/, ''))
+        .join(' ')
+        .trim();
+      checkLinks(text, n, errors);
+      blocks.push({ type: 'quote', text });
       return;
     }
 
@@ -166,6 +177,18 @@ export function parseBody(input: string): ParsedBody {
       return;
     }
 
+    if (lines.every((l) => /^-(\s|$)/.test(l))) {
+      const items = lines.map((l) => l.slice(1).trim());
+      if (items.some((t) => !t)) {
+        errors.push(`Blok ${n}: ada butir daftar yang kosong.`);
+        return;
+      }
+      checkLinks(items.join(' '), n, errors);
+      blocks.push({ type: 'list', items });
+      return;
+    }
+
+    checkLinks(lines.join(' '), n, errors);
     blocks.push({ type: 'paragraph', text: lines.join(' ') });
   });
   return { blocks, errors };
@@ -194,6 +217,8 @@ export function bodyToText(blocks: Block[]): string {
           return imageLine(b);
         case 'gallery':
           return b.images.map(imageLine).join('\n');
+        case 'list':
+          return b.items.map((t) => `- ${t}`).join('\n');
         case 'table':
           return [b.head, ...b.rows].map((r) => `| ${r.join(' | ')} |`).join('\n');
         default:
@@ -222,6 +247,9 @@ export function readMinutesOf(blocks: Block[]): number {
     if (b.type === 'table') [...b.head, ...b.rows.flat()].forEach(count);
     else if (b.type === 'gallery') b.images.forEach((im) => count(im.alt));
     else if (b.type === 'image') count(b.caption ?? '');
+    else if (b.type === 'list') b.items.forEach((t) => count(stripRich(t)));
+    else if (b.type === 'lead' || b.type === 'paragraph' || b.type === 'quote')
+      count(stripRich(b.text));
     else count(b.text);
   }
   return Math.max(1, Math.round(words / 200));

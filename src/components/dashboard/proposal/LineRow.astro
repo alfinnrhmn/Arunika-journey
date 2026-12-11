@@ -1,0 +1,55 @@
+---
+// Satu baris rincian harga untuk pelanggan (keterangan + jumlah). Lihat ItemRow.astro untuk aturan indeks.
+import Icon from '../Icon.astro';
+
+interface Props {
+  index: number;
+  label?: string;
+  amount?: string;
+  /** Pesan galat baris ini; null bila sah. */
+  error?: string | null;
+  badLabel?: boolean;
+  /** Jumlah kurang tepat (mis. total rincian tidak sama dengan harga final): tandai tanpa pesan baris. */
+  badAmount?: boolean;
+}
+const { index, label = '', amount = '', error = null, badLabel, badAmount } = Astro.props;
+---
+
+<div class="p-line" data-row="line" data-bad={error || badLabel || badAmount ? 'true' : undefined}>
+  <label class="d-sr" for={`harga-${index}-label`}>
+    Keterangan rincian {index + 1}
+  </label>
+  <input
+    class="d-in"
+    id={`harga-${index}-label`}
+    name={`harga[${index}][label]`}
+    maxlength="80"
+    placeholder="Akomodasi"
+    value={label}
+    aria-invalid={badLabel ? 'true' : undefined}
+  />
+  <label class="d-sr" for={`harga-${index}-jumlah`}>
+    Jumlah rincian {index + 1}
+  </label>
+  <input
+    class="d-in p-money"
+    id={`harga-${index}-jumlah`}
+    name={`harga[${index}][jumlah]`}
+    inputmode="numeric"
+    placeholder="4.500.000"
+    value={amount}
+    aria-invalid={badAmount ? 'true' : undefined}
+  />
+  <button
+    class="d-bt p-del"
+    data-tone="ghost"
+    type="button"
+    data-remove="line"
+    data-js-only
+    hidden
+    aria-label={`Hapus rincian harga ${index + 1}`}
+  >
+    <Icon name="trash" size={15} />
+  </button>
+  {error && <p class="p-err p-item-err">{error}</p>}
+</div>

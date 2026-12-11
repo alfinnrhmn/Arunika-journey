@@ -1,0 +1,260 @@
+---
+// Biaya operasional (Owner, `laporan.lihat`): catatan biaya yang dikurangkan dari uang masuk untuk menghasilkan
+// pendapatan bersih di Laporan. Pencatatan dan pembatalan lewat form POST ke endpoint yang menjaga izin dan audit;
+// hasil dan galat dipetakan ke teks tetap (nilai mentah tidak pernah dipantulkan ke HTML).
+import '../../../../styles/pages/dashboard-reservasi.css';
+import '../../../../styles/pages/dashboard-laporan.css';
+import Dashboard from '../../../../layouts/Dashboard.astro';
+import Icon from '../../../../components/dashboard/Icon.astro';
+import {
+  DESCRIPTION_MAX,
+  EXPENSE_CATEGORIES,
+  EXPENSE_KIND,
+  KIND_LABEL,
+  categoryLabel,
+  kindOf,
+  listExpenses,
+  listOpenTripsForExpense,
+} from '../../../../features/expenses';
+import { parseReportPeriod, periodOptions } from '../../../../features/reports';
+import { formatPercent, getTaxSettings, vatIncluded } from '../../../../features/reports/tax';
+import { dateWithDay } from '../../../../components/dashboard/lib';
+import { formatRupiah, todayInJakarta } from '../../../../lib/format';
+import { guard } from '../../../../server/auth/guard';
+import { getDb } from '../../../../server/db';
+
+const g = guard(Astro.locals, 'laporan.lihat');
+if ('response' in g) return g.response;
+
+const FLASH: Record<string, { tone: 'ok' | 'bad'; text: string }> = {
+  dicatat: { tone: 'ok', text: 'Biaya dicatat dan langsung dihitung di Laporan.' },
+  dibatalkan: {
+    tone: 'ok',
+    text: 'Catatan biaya dibatalkan. Biaya itu tidak dihitung lagi di Laporan.',
+  },
+  tanggal: { tone: 'bad', text: 'Tanggal tidak valid. Gunakan tanggal yang benar (dd/mm/yyyy).' },
+  kategori: { tone: 'bad', text: 'Pilih kategori biaya.' },
+  keterangan: {
+    tone: 'bad',
+    text: `Keterangan wajib diisi, 3 sampai ${DESCRIPTION_MAX} karakter.`,
+  },
+  nominal: { tone: 'bad', text: 'Nominal harus berupa angka Rupiah bulat lebih dari 0.' },
+  cakupan: { tone: 'bad', text: 'Cakupan biaya tidak valid. Pilih ulang dari daftar.' },
+  'tidak-ditemukan': {
+    tone: 'bad',
+    text: 'Catatan biaya tidak ditemukan atau sudah dibatalkan.',
+  },
+};
+const params = Astro.url.searchParams;
+const flashKey = params.get('hasil') ?? params.get('galat') ?? '';
+const flash = Object.hasOwn(FLASH, flashKey) ? FLASH[flashKey]! : null;
+
+const now = new Date();
+const period = parseReportPeriod(params.get('bulan'), now);
+const db = getDb();
+const [rows, openTrips, tax] = await Promise.all([
+  listExpenses(db, period.month),
+  listOpenTripsForExpense(db),
+  getTaxSettings(db),
+]);
+const options = periodOptions(period, now);
+const total = rows.reduce((a, r) => a + r.amount, 0);
+const today = todayInJakarta(now);
+const scope = (r: (typeof rows)[number]) =>
+  r.tripType === 'private'
+    ? 'Private Trip'
+    : r.tripType === 'open'
+      ? (r.tripTitle ?? 'Open Trip')
+      : 'Umum';
+---
+
+<Dashboard title="Biaya" crumb={['Operasional', 'Laporan', 'Biaya']} active="laporan">
+  <div class="d-ph">
+    <div>
+      <h1>Biaya</h1>
+      <p>
+        Biaya operasional yang dikurangkan dari uang masuk untuk menghasilkan pendapatan bersih di
+        Laporan.
+      </p>
+    </div>
+    <a class="d-bt" href={`/dashboard/laporan?bulan=${period.key}`}>
+      <Icon name="arrow" size={16} /> Kembali ke Laporan
+    </a>
+  </div>
+
+  {flash && (
+    <div class="d-flash" data-tone={flash.tone} role={flash.tone === 'bad' ? 'alert' : 'status'}>
+      <Icon name={flash.tone === 'ok' ? 'check' : 'alert'} size={16} />
+      <span>{flash.text}</span>
+    </div>
+  )}
+
+  <section class="d-pn" aria-labelledby="judul-catat">
+    <header>
+      <h2 id="judul-catat">Catat biaya</h2>
+    </header>
+    <form class="l-form" method="post" action="/dashboard/laporan/biaya/tambah" data-once>
+      <div class="d-fd">
+        <label for="b-tanggal">Tanggal biaya</label>
+        <input class="d-in" id="b-tanggal" name="tanggal" type="date" value={today} required />
+      </div>
+      <div class="d-fd">
+        <label for="b-kategori">Kategori</label>
+        <select class="d-in" id="b-kategori" name="kategori" required>
+          {Object.entries(EXPENSE_CATEGORIES).map(([key, label]) => (
+            <option value={key}>
+              {label} ({KIND_LABEL[EXPENSE_KIND[key as keyof typeof EXPENSE_KIND]]})
+            </option>
+          ))}
+        </select>
+      </div>
+      <div class="d-fd">
+        <label for="b-cakupan">Untuk</label>
+        <select class="d-in" id="b-cakupan" name="cakupan">
+          <option value="umum">Umum (tidak terkait satu trip)</option>
+          <option value="private">Private Trip</option>
+          {openTrips.map((t) => (
+            <option value={t.id}>{t.title}</option>
+          ))}
+        </select>
+      </div>
+      <div class="d-fd">
+        <label for="b-nominal">Nominal (Rp)</label>
+        <input
+          class="d-in"
+          id="b-nominal"
+          name="nominal"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="Mis. 1500000"
+          required
+        />
+      </div>
+      <div class="d-fd l-check">
+        <label class="l-checkrow">
+          <input type="checkbox" name="ppn" value="1" />
+          <span>Nominal sudah termasuk PPN</span>
+        </label>
+        <span class="d-help">
+          {tax.ppnBps > 0
+            ? `Centang bila ada faktur pajak: PPN ${formatPercent(tax.ppnBps)} dipisahkan sebagai PPN masukan dan dikreditkan terhadap PPN keluaran di Laporan.`
+            : 'Tarif PPN di Laporan 0% (usaha belum PKP), jadi PPN pada biaya tidak dikreditkan dan ikut menjadi biaya.'}
+        </span>
+      </div>
+      <div class="d-fd l-wide">
+        <label for="b-keterangan">Keterangan</label>
+        <input
+          class="d-in"
+          id="b-keterangan"
+          name="keterangan"
+          type="text"
+          maxlength={DESCRIPTION_MAX}
+          placeholder="Mis. Sewa bus pariwisata 2 hari, Bromo"
+          required
+        />
+        <span class="d-help">
+          Biaya langsung terhitung di Laporan pada bulan tanggal biayanya. Salah catat? Batalkan,
+          lalu catat ulang.
+        </span>
+      </div>
+      <div class="l-actions">
+        <button class="d-bt" data-tone="primary" type="submit">
+          Simpan biaya
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <form class="r-filters" method="get" action="/dashboard/laporan/biaya" data-autosubmit>
+    <div class="fl">
+      <label class="d-sr" for="bulan">
+        Periode
+      </label>
+      <select class="r-in l-period" id="bulan" name="bulan">
+        {options.map((o) => (
+          <option value={o.key} selected={o.key === period.key}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <noscript>
+        <button class="d-bt" type="submit">
+          Tampilkan
+        </button>
+      </noscript>
+    </div>
+  </form>
+
+  <section class="d-pn" aria-labelledby="judul-daftar">
+    <header>
+      <h2 id="judul-daftar">Biaya {period.label}</h2>
+      <span class="d-help">
+        {rows.length} catatan · total {formatRupiah(total)}
+      </span>
+    </header>
+    {rows.length === 0 ? (
+      <div class="d-empty">
+        <b>Belum ada biaya</b>
+        Biaya yang dicatat untuk periode ini akan muncul di sini dan mengurangi pendapatan bersih.
+      </div>
+    ) : (
+      <div class="l-scroll">
+        <table class="d-tbl l-tbl">
+          <caption class="d-sr">Catatan biaya operasional</caption>
+          <thead>
+            <tr>
+              <th scope="col">Tanggal</th>
+              <th scope="col">Keterangan</th>
+              <th scope="col">Untuk</th>
+              <th scope="col" class="num">
+                Nominal
+              </th>
+              <th scope="col">
+                <span class="d-sr">Aksi</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr>
+                <th scope="row">
+                  {dateWithDay(r.spentOn)}
+                  <span class="sub">
+                    {categoryLabel(r.category)} · {KIND_LABEL[kindOf(r.category)]}
+                  </span>
+                </th>
+                <td>
+                  {r.description}
+                  <span class="sub">Dicatat oleh {r.createdByName ?? '-'}</span>
+                </td>
+                <td>{scope(r)}</td>
+                <td class="num">
+                  {formatRupiah(r.amount)}
+                  {r.includesPpn && tax.ppnBps > 0 && (
+                    <span class="sub">
+                      PPN masukan {formatRupiah(vatIncluded(r.amount, tax.ppnBps))}
+                    </span>
+                  )}
+                </td>
+                <td>
+                  <form method="post" action={`/dashboard/laporan/biaya/${r.id}/batal`} data-once>
+                    <input type="hidden" name="bulan" value={period.key} />
+                    <button
+                      class="d-bt"
+                      data-tone="ghost"
+                      type="submit"
+                      data-confirm={`Batalkan catatan biaya ${formatRupiah(r.amount)} (${r.description})? Biaya ini tidak akan dihitung lagi di Laporan.`}
+                    >
+                      Batalkan
+                    </button>
+                  </form>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
+</Dashboard>

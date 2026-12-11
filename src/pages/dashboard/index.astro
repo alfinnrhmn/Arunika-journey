@@ -80,7 +80,7 @@ add(awaiting, {
   tone: 'w',
   title: `${awaiting} pembayaran menunggu verifikasi`,
   sub: 'Status reservasi baru berubah setelah bukti diverifikasi.',
-  href: '/dashboard/pembayaran',
+  href: '/dashboard/pembayaran?tab=verifikasi',
   button: 'Verifikasi',
 });
 add(work?.baru ?? 0, {
@@ -238,7 +238,11 @@ const justEnabled2fa = Astro.url.searchParams.get('2fa') === 'aktif';
       </a>
     )}
     {allow('pembayaran.verifikasi') && (
-      <a class="d-st" data-tone={awaiting > 0 ? 'warn' : 'good'} href="/dashboard/pembayaran">
+      <a
+        class="d-st"
+        data-tone={awaiting > 0 ? 'warn' : 'good'}
+        href="/dashboard/pembayaran?tab=verifikasi"
+      >
         <span class="l">Pembayaran perlu verifikasi</span>
         <span class="v">{awaiting}</span>
         <span class="n">

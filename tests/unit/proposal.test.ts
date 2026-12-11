@@ -91,6 +91,23 @@ describe('normalizeTime', () => {
   });
 });
 
+describe('parseProposalForm: baris yang dihapus dari form', () => {
+  it('celah indeks tidak merusak urutan (tombol Hapus di form hanya membuang baris)', () => {
+    const raw = parseProposalForm(
+      form([
+        ['harga[0][label]', 'A'],
+        ['harga[0][jumlah]', '1.000'],
+        ['harga[3][label]', 'D'],
+        ['harga[3][jumlah]', '2.000'],
+        ['hari[2][judul]', 'Hari ketiga'],
+        ['hari[0][judul]', 'Hari pertama'],
+      ]),
+    ) as { priceLines: { label: string }[]; itinerary: { title: string }[] };
+    expect(raw.priceLines.map((l) => l.label)).toEqual(['A', 'D']);
+    expect(raw.itinerary.map((d) => d.title)).toEqual(['Hari pertama', 'Hari ketiga']);
+  });
+});
+
 describe('parseProposalForm', () => {
   it('menyusun hari, kegiatan, rincian harga, dan daftar fasilitas dengan urutan indeks yang benar', () => {
     const raw = parseProposalForm(

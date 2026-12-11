@@ -97,7 +97,7 @@ const all: Row[] = [
   row({
     title: 'Journal',
     path: '/journal',
-    note: `/journal · ${posts.counts.terbit} cerita terbit`,
+    note: `/journal · ${posts.counts.terbit} post terbit`,
     edit: '/dashboard/journal',
     changed: 'Otomatis',
   }),
@@ -139,7 +139,7 @@ const chips = [
 
 const tabs = [
   { href: '/dashboard/halaman', label: 'Halaman', n: all.length },
-  { href: '/dashboard/journal', label: 'Journal', n: posts.counts.semua },
+  { href: '/dashboard/journal', label: 'Post', n: posts.counts.semua },
   { href: '/dashboard/dokumentasi', label: 'Dokumentasi', n: docs.counts.semua },
   { href: '/dashboard/legal', label: 'Dokumen legal', n: legal.length },
   { href: '/dashboard/media', label: 'Pustaka media', n: files.files },
@@ -170,10 +170,10 @@ const notes = [
     ? [
         {
           icon: 'pencil' as const,
-          title: `${posts.counts.draf} cerita Journal masih draf`,
+          title: `${posts.counts.draf} post masih draf`,
           text: 'Terbitkan bila sudah siap dibaca pengunjung.',
           href: '/dashboard/journal',
-          cta: 'Buka Journal',
+          cta: 'Buka Post',
         },
       ]
     : []),

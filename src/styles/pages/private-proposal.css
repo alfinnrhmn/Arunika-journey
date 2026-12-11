@@ -862,6 +862,24 @@
   gap: 14px;
   align-items: center;
 }
+/* Cara membayar DP (permintaan yang sudah menjadi booking): kolom kiri sempit, jadi langkah ditumpuk. */
+.pp-rs-pay {
+  margin-top: 28px;
+  padding: 20px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--color-paper);
+}
+.pp-rs-pay h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.pp-rs-pay .pp-steps {
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 16px;
+}
 .pp-rs-note {
   margin: 32px 0 0;
   font-size: 13px;

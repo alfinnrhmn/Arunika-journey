@@ -254,14 +254,18 @@ const photoLabel = (m: MediaChoice) =>
 </div>
 
 <script>
+  import { onPage } from '../../scripts/on-page';
+
   // Pratinjau foto di samping pilihan foto utama.
-  for (const select of document.querySelectorAll<HTMLSelectElement>('select[data-thumb-pick]')) {
-    select.addEventListener('change', () => {
-      const img = select.parentElement?.querySelector<HTMLImageElement>('.t-thumb img');
-      if (!img) return;
-      const src = select.selectedOptions[0]?.dataset.src;
-      if (src) img.src = src;
-      img.hidden = !src;
-    });
-  }
+  onPage(() => {
+    for (const select of document.querySelectorAll<HTMLSelectElement>('select[data-thumb-pick]')) {
+      select.addEventListener('change', () => {
+        const img = select.parentElement?.querySelector<HTMLImageElement>('.t-thumb img');
+        if (!img) return;
+        const src = select.selectedOptions[0]?.dataset.src;
+        if (src) img.src = src;
+        img.hidden = !src;
+      });
+    }
+  });
 </script>

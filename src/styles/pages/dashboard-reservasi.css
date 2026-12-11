@@ -303,8 +303,9 @@ select.r-in {
   margin: 12px 20px 0;
 }
 
-input[type='month'].r-in {
-  width: 140px;
+input[type='month'].r-in,
+.d-date:has(> .r-in) {
+  width: 150px;
 }
 
 /* ---- Request Private Trip: tutup permintaan (details tanpa JavaScript) ---- */

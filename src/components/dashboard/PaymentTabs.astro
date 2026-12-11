@@ -22,14 +22,14 @@ const [awaiting, stats, refunds] = await Promise.all([
 const refundOpen = refunds.menunggu + refunds.transfer;
 // Frame "Dashboard 29" memakai susunan tab yang berbeda dari frame "Dashboard 14".
 const settlement = [
-  ['verifikasi', 'Antrean verifikasi', awaiting, '/dashboard/pembayaran'],
+  ['verifikasi', 'Antrean verifikasi', awaiting, '/dashboard/pembayaran?tab=verifikasi'],
   ['pelunasan', 'Pelunasan', balances, '/dashboard/refund'],
   ['refund', 'Refund', refundOpen, '/dashboard/refund#refund'],
   ['semua', 'Riwayat', stats.semua, '/dashboard/pembayaran?tab=semua'],
 ] as const;
 const verification = [
   ['semua', 'Semua', stats.semua, '/dashboard/pembayaran?tab=semua'],
-  ['verifikasi', 'Perlu verifikasi', awaiting, '/dashboard/pembayaran'],
+  ['verifikasi', 'Perlu verifikasi', awaiting, '/dashboard/pembayaran?tab=verifikasi'],
   [
     'terverifikasi',
     'Terverifikasi',

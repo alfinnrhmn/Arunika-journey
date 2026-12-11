@@ -42,7 +42,7 @@ test('booking Open Trip sampai Confirmed setelah staf menyetujui DP', async ({ p
   await expect(page.locator('main')).toContainText(/verifikasi/i);
   await expect(page.locator('main')).not.toContainText('Confirmed ·');
 
-  await staff.goto('/dashboard/pembayaran');
+  await staff.goto('/dashboard/pembayaran?tab=verifikasi');
   await staff
     .getByRole('row', { name: new RegExp(code) })
     .getByRole('link')

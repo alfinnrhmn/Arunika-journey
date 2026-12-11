@@ -50,10 +50,46 @@ test('Admin Operasional tidak bisa membuka halaman khusus Owner', async ({ brows
   });
   await watch(context, problems);
   const page = await context.newPage();
-  for (const path of ['/dashboard/pengaturan', '/dashboard/pengguna', '/dashboard/audit']) {
+  for (const path of [
+    '/dashboard/pengaturan',
+    '/dashboard/pengguna',
+    '/dashboard/audit',
+    '/dashboard/laporan',
+    '/dashboard/laporan/biaya',
+    '/dashboard/laporan/ekspor?format=pdf',
+  ]) {
     const res = await page.goto(path);
     expect(res!.status(), path).toBeGreaterThanOrEqual(200);
     await expect(page, path).toHaveURL(/\/dashboard\/tidak-ada-akses/);
   }
   await context.close();
+});
+
+test('kolom kata sandi punya tombol mata yang menampilkan dan menyembunyikan isian', async ({
+  page,
+}) => {
+  await page.goto('/dashboard/masuk');
+  const field = page.locator('input[name="sandi"]');
+  const eye = page.getByRole('button', { name: 'Tampilkan kata sandi' });
+  await field.fill('rahasia-uji-123');
+  await expect(field).toHaveAttribute('type', 'password');
+
+  await eye.click();
+  await expect(field).toHaveAttribute('type', 'text');
+  await expect(field).toHaveValue('rahasia-uji-123');
+  await expect(field).toBeFocused();
+  const hide = page.getByRole('button', { name: 'Sembunyikan kata sandi' });
+  await expect(hide).toHaveAttribute('aria-pressed', 'true');
+
+  // Tombol ada di dalam kotak dan tidak menutupi teks yang diketik.
+  const box = (await field.boundingBox())!;
+  const btn = (await hide.boundingBox())!;
+  expect(btn.x).toBeGreaterThanOrEqual(box.x);
+  expect(btn.x + btn.width).toBeLessThanOrEqual(box.x + box.width);
+  expect(btn.y).toBeGreaterThanOrEqual(box.y);
+  expect(btn.y + btn.height).toBeLessThanOrEqual(box.y + box.height);
+
+  await hide.click();
+  await expect(field).toHaveAttribute('type', 'password');
+  await page.screenshot({ path: 'D:/ClaudeData/tmp/claude/s/774792942520/scratchpad/sandi.png' });
 });

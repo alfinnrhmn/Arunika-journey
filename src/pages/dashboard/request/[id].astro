@@ -298,8 +298,18 @@ const aksiUrl = r ? `/dashboard/request/${r.id}/aksi` : '';
                 </dl>
               ) : (
                 <p class="d-note">
-                  Pelanggan sudah menyetujui proposal. Buat booking untuk menagih DP; bukti transfer
-                  pelanggan masuk ke antrean Pembayaran.
+                  Pelanggan sudah menyetujui proposal. Buat booking untuk menagih DP. Pelanggan lalu
+                  membuka halaman pembayaran dari tautan email atau Cek Status, transfer, dan
+                  mengunggah bukti; bukti itu masuk ke Pembayaran, tab Perlu verifikasi.
+                </p>
+              )}
+              {booking && booking.status === 'pending_payment' && (
+                <p class="d-note r-pay-note">
+                  {booking.dpPayment?.status === 'needs_verification'
+                    ? 'Bukti transfer sudah diunggah dan menunggu verifikasi Anda.'
+                    : booking.dpPayment?.status === 'rejected'
+                      ? 'Bukti terakhir ditolak. Menunggu pelanggan mengunggah ulang.'
+                      : 'Menunggu pelanggan membayar DP. Pembayaran baru muncul di antrean Pembayaran setelah bukti transfer diunggah.'}
                 </p>
               )}
               <div class="r-acts">
@@ -326,9 +336,22 @@ const aksiUrl = r ? `/dashboard/request/${r.id}/aksi` : '';
                     </button>
                   </form>
                 )}
-                {booking && booking.status !== 'expired' && (
-                  <a class="d-bt" href="/dashboard/pembayaran">
-                    Buka antrean Pembayaran
+                {booking && (
+                  <a
+                    class="d-bt"
+                    href={`/dashboard/reservasi/${booking.id}?balik=${encodeURIComponent(`/dashboard/request/${r.id}`)}`}
+                  >
+                    Buka reservasi
+                  </a>
+                )}
+                {booking?.dpPayment && booking.dpPayment.status !== 'pending' && (
+                  <a
+                    class="d-bt"
+                    href={`/dashboard/pembayaran/${booking.dpPayment.id}?balik=${encodeURIComponent(`/dashboard/request/${r.id}`)}`}
+                  >
+                    {booking.dpPayment.status === 'needs_verification'
+                      ? 'Verifikasi pembayaran DP'
+                      : 'Lihat pembayaran DP'}
                   </a>
                 )}
               </div>

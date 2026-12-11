@@ -1,5 +1,5 @@
 ---
-// Tulis cerita Jurnal. GET menampilkan form kosong; POST divalidasi dan disimpan di server
+// Tambah post baru (dulu "Tulis cerita"). GET menampilkan form kosong; POST divalidasi dan disimpan di server
 // (features/journal/admin.ts) sesuai tombol: simpan (draf), terbitkan, atau jadwalkan. Galat: form tampil lagi
 // dengan isian dan galat per kolom (422). Berhasil: 303 ke halaman ubah. Izin `konten.kelola`.
 import '../../../styles/pages/dashboard-reservasi.css';
@@ -51,18 +51,18 @@ if (Astro.request.method === 'POST') {
     notice =
       e.code === 'invalid_state'
         ? e.message
-        : 'Cerita belum tersimpan. Perbaiki isian yang ditandai merah.';
+        : 'Post belum tersimpan. Perbaiki isian yang ditandai merah.';
     Astro.response.status = 422;
   }
 }
 const options = await postFormOptions(getDb());
 ---
 
-<Dashboard title="Tulis cerita" crumb={['Konten', 'Journal', 'Tulis']} active="journal">
+<Dashboard title="Post baru" crumb={['Konten', 'Post', 'Tambah post baru']} active="journal">
   <div class="d-ph">
     <div>
-      <h1>Tulis cerita</h1>
-      <p>Cerita baru tersimpan sebagai draf sampai Anda menerbitkannya.</p>
+      <h1>Post baru</h1>
+      <p>Post · artikel destinasi, panduan, dan cerita perjalanan yang tampil di Journal</p>
     </div>
     <div class="d-row">
       <a class="d-bt" data-tone="ghost" href="/dashboard/journal">
@@ -77,14 +77,14 @@ const options = await postFormOptions(getDb());
       >
         <Icon name="eye" size={16} /> Pratinjau
       </button>
-      <button class="d-bt" type="submit" form="cerita-form" name="aksi" value="simpan">
+      <button class="d-bt" type="submit" form="post-form" name="aksi" value="simpan">
         Simpan draf
       </button>
       <button
         class="d-bt"
         data-tone="primary"
         type="submit"
-        form="cerita-form"
+        form="post-form"
         name="aksi"
         value="terbitkan"
       >

@@ -7,6 +7,7 @@ import {
   media,
   payments,
   proposals,
+  refunds,
   quoteRequests,
   tripSchedules,
   trips,
@@ -31,6 +32,8 @@ export interface PaymentQueueItem {
   bookingId: string;
   code: string;
   bookingStatus: (typeof bookings.$inferSelect)['status'];
+  /** Keadaan sisa tagihan booking (kosong bila tidak ada); `paid` = booking sudah lunas. */
+  balanceStatus: (typeof bookings.$inferSelect)['balanceStatus'];
   contactName: string;
   seatCount: number;
   totalAmount: number;
@@ -65,6 +68,7 @@ export async function listPayments(
       bookingId: bookings.id,
       code: bookings.code,
       bookingStatus: bookings.status,
+      balanceStatus: bookings.balanceStatus,
       contactName: bookings.contactName,
       seatCount: bookings.seatCount,
       totalAmount: bookings.totalAmount,
@@ -93,6 +97,7 @@ export async function listPayments(
     bookingId: r.bookingId,
     code: r.code,
     bookingStatus: r.bookingStatus,
+    balanceStatus: r.balanceStatus,
     contactName: r.contactName,
     seatCount: r.seatCount,
     totalAmount: r.totalAmount,
@@ -201,6 +206,7 @@ export async function getPaymentReview(
       bookingId: p.b.id,
       code: p.b.code,
       bookingStatus: p.b.status,
+      balanceStatus: p.b.balanceStatus,
       contactName: p.b.contactName,
       seatCount: p.b.seatCount,
       totalAmount: p.b.totalAmount,
@@ -266,6 +272,53 @@ export async function paymentStats(db: Executor, now: Date = new Date()) {
     dpBulanIni: n(row?.dpBulanIni),
     dpBooking: n(row?.dpBooking),
     perluPerhatian: n(attention?.n),
+  };
+}
+
+/**
+ * Pendapatan dari uang yang BENAR-BENAR diterima: pembayaran terverifikasi (DP dan pelunasan, termasuk yang kemudian
+ * direfund) dikurangi refund yang sudah ditransfer. Bukan nilai booking: booking yang belum dibayar, batal tanpa
+ * dibayar, atau sisa pelunasan yang belum masuk tidak dihitung (sisa itu dilaporkan terpisah sebagai `belumMasuk`).
+ * "Bulan ini" memakai kalender WIB dan tanggal keputusan (verifikasi atau transfer refund).
+ */
+export async function revenueStats(db: Executor, now: Date = new Date()) {
+  const month = todayInJakarta(now).slice(0, 7);
+  const received = sql`${payments.status} in ('paid', 'partially_refunded', 'refunded')`;
+  const verifiedMonth = sql`left(to_char(${payments.verifiedAt} at time zone 'Asia/Jakarta', 'YYYY-MM-DD'), 7) = ${month}`;
+  const [pay] = await db
+    .select({
+      total: sql<string>`coalesce(sum(${payments.amount}) filter (where ${received}), 0)`,
+      dp: sql<string>`coalesce(sum(${payments.amount}) filter (where ${received} and ${payments.kind} = 'dp'), 0)`,
+      balance: sql<string>`coalesce(sum(${payments.amount}) filter (where ${received} and ${payments.kind} = 'balance'), 0)`,
+      month: sql<string>`coalesce(sum(${payments.amount}) filter (where ${received} and ${verifiedMonth}), 0)`,
+    })
+    .from(payments);
+  const processedMonth = sql`left(to_char(${refunds.processedAt} at time zone 'Asia/Jakarta', 'YYYY-MM-DD'), 7) = ${month}`;
+  const [ref] = await db
+    .select({
+      total: sql<string>`coalesce(sum(${refunds.amount}) filter (where ${refunds.status} = 'processed'), 0)`,
+      month: sql<string>`coalesce(sum(${refunds.amount}) filter (where ${refunds.status} = 'processed' and ${processedMonth}), 0)`,
+    })
+    .from(refunds);
+  const [lunas] = await db
+    .select({ n: count() })
+    .from(bookings)
+    .where(
+      and(eq(bookings.balanceStatus, 'paid'), inArray(bookings.status, ['confirmed', 'completed'])),
+    );
+  const outstanding = await listOutstandingBalances(db, 500);
+  const n = (v: unknown) => Number(v ?? 0);
+  return {
+    /** Uang masuk dikurangi refund. */
+    bersih: n(pay?.total) - n(ref?.total),
+    bersihBulanIni: n(pay?.month) - n(ref?.month),
+    masukDp: n(pay?.dp),
+    masukPelunasan: n(pay?.balance),
+    refund: n(ref?.total),
+    bookingLunas: lunas?.n ?? 0,
+    /** Sisa pelunasan booking Confirmed yang belum masuk. */
+    belumMasuk: outstanding.reduce((a, r) => a + r.rest, 0),
+    bookingBelumLunas: outstanding.length,
   };
 }
 

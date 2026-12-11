@@ -12,6 +12,9 @@ import {
   users,
 } from '../../server/db/schema';
 import { slugify } from '../destinations/admin';
+import { formatDuration, formatRupiah } from '../../lib/format';
+import { seatLabel } from '../schedules/seats';
+import { listOpenTrips } from '../trips/queries';
 import { mediaChoices, siteMediaIds } from '../media';
 import { blocksOf, bodyImageKeys, bodyToText, parseBody, readMinutesOf, storedBody } from './body';
 
@@ -110,8 +113,8 @@ export function parsePostForm(form: FormLike): PostInput {
     return typeof v === 'string' ? v.trim().slice(0, max + 1) : '';
   };
   const issues: Record<string, string> = {};
-  const title = str('judul', LIMITS.title);
-  if (title.length < 3) issues.judul = 'Tulis judul cerita (minimal 3 karakter).';
+  const title = str('judul', LIMITS.title).replace(/\s+/g, ' ');
+  if (title.length < 3) issues.judul = 'Tulis judul post (minimal 3 karakter).';
   else if (title.length > LIMITS.title) issues.judul = `Judul maksimal ${LIMITS.title} karakter.`;
 
   const titleEm = str('miring', LIMITS.titleEm);
@@ -217,7 +220,7 @@ async function resolve(tx: Tx, id: string | null, input: PostInput, action: Post
     .from(posts)
     .where(id ? and(eq(posts.slug, input.slug), ne(posts.id, id)) : eq(posts.slug, input.slug))
     .limit(1);
-  if (taken) issues.slug = 'Slug sudah dipakai cerita lain.';
+  if (taken) issues.slug = 'Slug sudah dipakai post lain.';
 
   const wantedTopics = [input.primaryTopic, ...input.extraTopics].filter(Boolean);
   const topicRows = wantedTopics.length
@@ -266,7 +269,7 @@ async function resolve(tx: Tx, id: string | null, input: PostInput, action: Post
     if (!input.excerpt) issues.ringkasan = 'Ringkasan wajib diisi sebelum terbit.';
     if (!input.coverMediaId) issues.sampul = 'Pilih foto sampul sebelum terbit.';
     if (!input.primaryTopic) issues.topik = 'Pilih topik utama sebelum terbit.';
-    if (blocks.length === 0) issues.isi = 'Isi cerita masih kosong.';
+    if (blocks.length === 0) issues.isi = 'Isi post masih kosong.';
   }
   if (action === 'jadwalkan') {
     if (!input.publishAt) issues.jadwal = 'Isi tanggal dan jam terbit.';
@@ -296,7 +299,7 @@ export async function savePost(
         .where(and(eq(posts.id, args.id), isNull(posts.deletedAt)))
         .for('update')
         .limit(1);
-      if (!row) throw new PostError('post_not_found', 'Cerita tidak ditemukan');
+      if (!row) throw new PostError('post_not_found', 'Post tidak ditemukan');
       current = row;
     }
     const { topicIds, blocks } = await resolve(tx, args.id, input, action, now);
@@ -304,7 +307,7 @@ export async function savePost(
     if (action === 'jadwalkan' && current?.status === 'published') {
       throw new PostError(
         'invalid_state',
-        'Cerita sudah terbit. Tarik ke draf dulu bila ingin menjadwalkannya ulang.',
+        'Post sudah terbit. Tarik ke draf dulu bila ingin menjadwalkannya ulang.',
       );
     }
     const status =
@@ -417,8 +420,8 @@ export async function setPostStatus(
       .where(and(eq(posts.id, args.id), isNull(posts.deletedAt)))
       .for('update')
       .limit(1);
-    if (!row) throw new PostError('post_not_found', 'Cerita tidak ditemukan');
-    if (row.status === args.to) throw new PostError('invalid_state', 'Status cerita sudah berubah');
+    if (!row) throw new PostError('post_not_found', 'Post tidak ditemukan');
+    if (row.status === args.to) throw new PostError('invalid_state', 'Status post sudah berubah');
     await tx
       .update(posts)
       .set({
@@ -450,7 +453,7 @@ export async function deletePost(db: Db, args: { id: string; actorId: string; no
       .where(and(eq(posts.id, args.id), isNull(posts.deletedAt)))
       .for('update')
       .limit(1);
-    if (!row) throw new PostError('post_not_found', 'Cerita tidak ditemukan');
+    if (!row) throw new PostError('post_not_found', 'Post tidak ditemukan');
     const freed = `${row.slug.slice(0, 90)}-dihapus-${args.id.slice(-8)}`;
     await tx
       .update(posts)
@@ -656,7 +659,7 @@ export type PostForEdit = NonNullable<Awaited<ReturnType<typeof getPostForEdit>>
 
 /** Pilihan untuk form: topik, destinasi, trip, dan foto Pustaka Media. */
 export async function postFormOptions(db: Executor) {
-  const [topicList, destList, tripList, photos] = await Promise.all([
+  const [topicList, destList, tripList, photos, open] = await Promise.all([
     db
       .select({ slug: topics.slug, name: topics.name })
       .from(topics)
@@ -667,13 +670,32 @@ export async function postFormOptions(db: Executor) {
       .where(isNull(destinations.deletedAt))
       .orderBy(asc(destinations.name)),
     db
-      .select({ id: trips.id, title: trips.title, status: trips.status })
+      .select({
+        id: trips.id,
+        title: trips.title,
+        status: trips.status,
+        durationDays: trips.durationDays,
+        nights: trips.nights,
+        basePrice: trips.basePrice,
+      })
       .from(trips)
       .where(isNull(trips.deletedAt))
       .orderBy(asc(trips.title)),
     mediaChoices(db),
+    listOpenTrips(db, { limit: 500 }),
   ]);
-  return { topics: topicList, destinations: destList, trips: tripList, photos };
+  const next = new Map(open.items.map((t) => [t.id, t.next]));
+  return {
+    topics: topicList,
+    destinations: destList,
+    // `detail` dan `seats` dipakai kartu trip di editor (sama dengan kartu di akhir artikel).
+    trips: tripList.map(({ durationDays, nights, basePrice, ...t }) => ({
+      ...t,
+      detail: `Open Trip · ${formatDuration(durationDays, nights)}${basePrice === null ? '' : ` · ${formatRupiah(basePrice)} per orang`}`,
+      seats: next.get(t.id) ? seatLabel(next.get(t.id)!.seatsLeft) : '',
+    })),
+    photos,
+  };
 }
 
 /** Topik beserta jumlah cerita (panel Topik di daftar Jurnal). */

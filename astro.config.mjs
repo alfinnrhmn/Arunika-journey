@@ -10,8 +10,17 @@ export default defineConfig({
   adapter: node({ mode: 'standalone' }),
   integrations: [preact({ compat: true })],
   security: { checkOrigin: true },
+  // ClientRouter (dashboard) memuat ulang tautan saat disorot bila prefetch aktif; halaman dashboard berat dan
+  // sebagian GET membaca data staf, jadi dimuat hanya saat diklik.
+  prefetch: false,
   vite: {
     plugins: [tailwindcss()],
+    build: {
+      // Skrip kecil tidak boleh disisipkan inline sebagai modul: ClientRouter (transisi halaman dashboard) menunggu
+      // modul inline dengan menyisipkan <script src="data:...">, yang dilarang CSP (script-src tanpa data:).
+      // Dengan batas 0 semua skrip halaman menjadi berkas sendiri; CSP tidak perlu dilonggarkan.
+      assetsInlineLimit: 0,
+    },
     // GSAP dimuat dengan import() dinamis (src/lib/motion), sehingga Vite baru "menemukannya" saat halaman
     // pertama dibuka, lalu mengoptimasi ulang dan memuat ulang halaman; browser yang sudah terbuka bisa
     // mendapat 504 "Outdated Optimize Dep" dan efek gerak mati diam-diam. Didaftarkan di sini agar dioptimasi

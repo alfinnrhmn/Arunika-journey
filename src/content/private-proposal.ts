@@ -116,10 +116,36 @@ export interface ProposalView {
   sample: boolean;
 }
 
+/**
+ * Booking dari proposal yang disetujui, hanya untuk permintaan berstatus converted. Angka dan status datang dari
+ * server; tidak memuat nama, kontak, token, atau rekening (rekening hanya tampil di halaman pesanan bertoken).
+ */
+export interface LookupBooking {
+  code: string;
+  /** Sama dengan enum `booking_status` di skema. */
+  status:
+    | 'draft'
+    | 'pending_payment'
+    | 'confirmed'
+    | 'completed'
+    | 'expired'
+    | 'cancelled'
+    | 'refunded'
+    | 'needs_attention';
+  totalAmount: number;
+  dpAmount: number;
+  /** Batas bayar DP; null bila tidak ada. */
+  holdExpiresAt: Date | null;
+  /** Keadaan pembayaran DP terakhir: belum ada bukti, sedang diverifikasi, lunas, atau bukti ditolak. */
+  dp: 'none' | 'verifying' | 'paid' | 'rejected';
+}
+
 /** Yang dikirim server ke hasil Cek Status: permintaan, dengan proposal bila sudah ada. */
 export interface RequestLookupView {
   request: QuoteRequestRow;
   proposal: Pick<ProposalRow, 'version' | 'validUntil' | 'sentAt' | 'approvedAt'> | null;
+  /** Ada hanya setelah admin membuat booking dan tagihan DP (status permintaan converted). */
+  booking?: LookupBooking | null;
   /** Ringkasan satu baris untuk judul hasil, misalnya "Yogyakarta untuk keluarga Anda". */
   headline: { lead: string; em: string };
   sample: boolean;

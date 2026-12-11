@@ -131,6 +131,9 @@ export const ACTION_LABEL: Record<string, string> = {
   'access_request.rejected': 'Menolak permintaan akses',
 
   'audit.exported': 'Mengekspor log audit',
+  'report.exported': 'Mengekspor laporan',
+  'expense.created': 'Mencatat biaya',
+  'expense.voided': 'Membatalkan catatan biaya',
 };
 
 export const ENTITY_LABEL: Record<string, string> = {
@@ -153,6 +156,8 @@ export const ENTITY_LABEL: Record<string, string> = {
   documentation: 'Dokumentasi',
   page: 'Halaman',
   audit: 'Log audit',
+  report: 'Laporan',
+  expense: 'Biaya',
 };
 
 /** Kode yang tidak dikenal ditampilkan apa adanya (halaman ini hanya untuk Owner dan Astro meng-escape teksnya). */
@@ -167,6 +172,15 @@ const KEY_LABEL: Record<string, string> = {
   bookingCode: 'Kode booking',
   requestCode: 'Kode request',
   amount: 'Jumlah',
+  tanggal: 'Tanggal',
+  kategori: 'Kategori',
+  nominal: 'Nominal',
+  cakupan: 'Untuk',
+  format: 'Format',
+  periode: 'Periode',
+  termasukPpn: 'Termasuk PPN',
+  ppn: 'Tarif PPN',
+  pphFinal: 'Tarif PPh final',
   total: 'Total',
   dp: 'DP',
   dpPercent: 'Persen DP',
