@@ -221,15 +221,19 @@ function kbd(el, label) {
   startParallax();
 })();
 
+// "Perjalanan berikutnya": baris adalah tautan ke /trips (jenis trip atau bulan). Menyorot baris (kursor atau fokus
+// keyboard) mengganti foto di kanan; tab Jenis trip / Bulan mengganti daftarnya, foto mengikuti urutan barisnya.
 (function () {
-  var it = Array.prototype.slice.call(document.querySelectorAll('.jit')),
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.jtab')),
+    panels = Array.prototype.slice.call(document.querySelectorAll('[data-jpanel]')),
     im = Array.prototype.slice.call(document.querySelectorAll('.jp')),
-    cur = 0;
+    cur = 0,
+    rows = [];
   function sel(n) {
     if (n === cur) return;
     var p = cur;
     cur = n;
-    it.forEach(function (e, i) {
+    rows.forEach(function (e, i) {
       e.classList.toggle('on', i === cur);
     });
     im.forEach(function (e, i) {
@@ -238,13 +242,56 @@ function kbd(el, label) {
       else if (i === p) e.classList.add('prev');
     });
   }
-  it.forEach(function (e, i) {
-    kbd(e);
-    e.addEventListener('mouseenter', function () {
-      sel(i);
+  function bind(panel) {
+    rows = Array.prototype.slice.call(panel.querySelectorAll('.jit'));
+    rows.forEach(function (e, i) {
+      e.addEventListener('mouseenter', function () {
+        sel(i);
+      });
+      e.addEventListener('focus', function () {
+        sel(i);
+      });
     });
-    e.addEventListener('click', function () {
-      sel(i);
+  }
+  function show(name) {
+    tabs.forEach(function (t) {
+      var on = t.dataset.jtab === name;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+    });
+    panels.forEach(function (p) {
+      p.hidden = p.dataset.jpanel !== name;
+    });
+    var panel = panels.filter(function (p) {
+      return p.dataset.jpanel === name;
+    })[0];
+    if (!panel) return;
+    // Baris pertama yang aktif; foto kembali ke urutan pertama.
+    var all = Array.prototype.slice.call(panel.querySelectorAll('.jit'));
+    all.forEach(function (e, i) {
+      e.classList.toggle('on', i === 0);
+    });
+    var p0 = cur;
+    cur = 0;
+    im.forEach(function (e, i) {
+      e.classList.remove('on', 'prev');
+      if (i === 0) e.classList.add('on');
+      else if (i === p0) e.classList.add('prev');
+    });
+    rows = all;
+  }
+  panels.forEach(bind);
+  show('jenis');
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () {
+      show(t.dataset.jtab);
+    });
+    t.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      var next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      show(next.dataset.jtab);
+      next.focus();
     });
   });
 })();

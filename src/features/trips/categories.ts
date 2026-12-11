@@ -12,6 +12,7 @@ export const TRIP_CATEGORIES = [
   { key: 'pasangan-muda', label: 'Pasangan muda' },
   { key: 'premium', label: 'Premium' },
   { key: 'alam-satwa', label: 'Alam & satwa' },
+  { key: 'budaya', label: 'Budaya & sejarah' },
 ] as const;
 
 export type TripCategoryKey = (typeof TRIP_CATEGORIES)[number]['key'];
