@@ -71,7 +71,7 @@ async function seed(token: string) {
 }
 
 describe('daftar reservasi', () => {
-  it('menghitung per tab; draf tidak pernah tampil; Confirmed memuat Selesai; Dibatalkan memuat kedaluwarsa', async () => {
+  it('menghitung per tab; draf tidak pernah tampil; Selesai punya tab sendiri; Dibatalkan memuat kedaluwarsa', async () => {
     const t = tag();
     await seed(t);
     const all = await listReservations(db(), { q: t });
@@ -80,7 +80,8 @@ describe('daftar reservasi', () => {
       semua: 7,
       pending_payment: 1,
       perlu_perhatian: 1,
-      confirmed: 3, // confirmed + completed + private confirmed
+      confirmed: 2, // confirmed + private confirmed
+      selesai: 1,
       dibatalkan: 2, // cancelled + expired
     });
     expect(all.items.map((i) => i.contactName).join()).not.toContain('Draf');
@@ -88,7 +89,8 @@ describe('daftar reservasi', () => {
     const tab = async (tabName: Parameters<typeof parseReservationTab>[0]) =>
       (await listReservations(db(), { q: t, tab: parseReservationTab(tabName) })).items.length;
     expect(await tab('pending_payment')).toBe(1);
-    expect(await tab('confirmed')).toBe(3);
+    expect(await tab('confirmed')).toBe(2);
+    expect(await tab('selesai')).toBe(1);
     expect(await tab('dibatalkan')).toBe(2);
     expect(await tab('perlu_perhatian')).toBe(1);
     expect(await tab('ngawur')).toBe(7); // tab tak dikenal = Semua

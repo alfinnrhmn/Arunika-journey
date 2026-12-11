@@ -1,8 +1,9 @@
 // Panel kanan Tambah paket: pratinjau kartu dan daftar periksa sebelum terbit. Hanya tampilan; syarat terbit
 // diputuskan server (features/trips/admin.ts). Isian pengguna ditulis lewat textContent.
 import { formatDuration, formatRupiah } from '../lib/format';
+import { onPage } from './on-page';
 
-const form = document.querySelector<HTMLFormElement>('#paket-form');
+let form: HTMLFormElement | null = null;
 const value = (name: string) =>
   ((form?.elements.namedItem(name) as HTMLInputElement | null)?.value ?? '').trim();
 
@@ -45,6 +46,9 @@ function render() {
   check('titik', !open || !!value('titik'));
 }
 
-form?.addEventListener('input', render);
-form?.addEventListener('change', render);
-render();
+onPage(() => {
+  form = document.querySelector<HTMLFormElement>('#paket-form');
+  form?.addEventListener('input', render);
+  form?.addEventListener('change', render);
+  render();
+});

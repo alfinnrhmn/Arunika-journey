@@ -6,6 +6,16 @@ import {
   safeBack,
 } from '../../src/components/dashboard/lib';
 
+describe('safeBack: detail Request sebagai asal', () => {
+  it('menerima /dashboard/request/<uuid> dan menolak yang bukan uuid', () => {
+    const id = '01a25ef9-ade8-7f25-8962-016945f35165';
+    expect(safeBack(`/dashboard/request/${id}`, '/dashboard/request')).toBe(
+      `/dashboard/request/${id}`,
+    );
+    expect(safeBack('/dashboard/request/xyz', '/dashboard/request')).toBe('/dashboard/request');
+  });
+});
+
 describe('safeBack (Request Private Trip)', () => {
   const base = '/dashboard/request';
 

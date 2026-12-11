@@ -1,4 +1,5 @@
 ---
+import { ClientRouter } from 'astro:transitions';
 import '../styles/global.css';
 import '../styles/pages/dashboard.css';
 import Sidebar from '../components/dashboard/Sidebar.astro';
@@ -56,6 +57,9 @@ const pendingAccess =
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>{title} · Arunika Dashboard</title>
+    {/* Pindah halaman tanpa memuat ulang peramban: tidak ada kedipan putih dan CSS tidak terlambat. Skrip halaman
+        memakai onPage (src/scripts/on-page.ts). Tautan unduhan memakai atribut download, jadi tidak dicegat. */}
+    <ClientRouter />
   </head>
   <body class="d-body">
     {showShell && staff ? (
@@ -86,7 +90,8 @@ const pendingAccess =
       <slot />
     )}
     <script>
-      import '../scripts/dashboard-tanggal';
+      import '../scripts/tanggal-input';
+      import '../scripts/dashboard-sandi';
     </script>
   </body>
 </html>

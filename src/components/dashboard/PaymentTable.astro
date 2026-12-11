@@ -4,6 +4,17 @@ import { formatRupiah } from '../../lib/format';
 import Badge from './Badge.astro';
 import { ago, dateWithDay, KIND_LABEL, paymentBadge, stamp } from './lib';
 
+/** Keadaan booking di bawah lencana pembayaran, supaya jelas apakah DP atau pelunasan ini sudah menuntaskan booking. */
+function bookingNote(r: PaymentQueueItem): string | null {
+  if (r.status !== 'paid') return null;
+  if (r.bookingStatus === 'completed') return 'Booking lunas · Perjalanan selesai';
+  if (r.bookingStatus !== 'confirmed') return null;
+  if (r.balanceStatus === 'paid') return 'Booking lunas';
+  if (r.balanceStatus === 'overdue') return 'Pelunasan lewat tempo';
+  if (r.balanceStatus === 'due') return 'Menunggu pelunasan';
+  return null;
+}
+
 /**
  * Tabel antrean verifikasi (tab verifikasi) atau riwayat keputusan (tab riwayat). Hanya menyajikan data dari
  * domain pembayaran. Baris mana pun membuka halaman detail pembayarannya (`back` = halaman ini, untuk tombol
@@ -71,6 +82,7 @@ const href = (r: { id: string }) =>
           </td>
           <td>
             <Badge tone={badge.tone} label={badge.label} />
+            {bookingNote(r) && <span class="sub">{bookingNote(r)}</span>}
           </td>
         </tr>
       );

@@ -156,8 +156,9 @@ const groups = navFor(staff.role);
 
 <script>
   // Menu yang masih terbuka saat layar melebar (mis. tablet diputar) harus kembali menjadi sidebar biasa.
-  const menu = document.getElementById('menu-dashboard');
+  // Sekali saja (pendengar di window); menu dicari saat peristiwa terjadi karena sidebar diganti tiap pindah halaman.
   window.matchMedia('(min-width: 1024px)').addEventListener('change', (e) => {
+    const menu = document.getElementById('menu-dashboard');
     if (e.matches && menu?.matches(':popover-open')) menu.hidePopover();
   });
 </script>

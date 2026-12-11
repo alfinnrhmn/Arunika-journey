@@ -1,6 +1,7 @@
-import { formatDateShort, formatDuration } from '../../../lib/format';
+import { formatDateShort, formatDuration, formatRupiah } from '../../../lib/format';
 import { formatWib } from '../../booking/status/lib';
 import type {
+  LookupBooking,
   ProposalView,
   QuoteRequestRow,
   RequestLookupView,
@@ -211,9 +212,118 @@ export function lookupTrack(view: RequestLookupView): TrackItem[] {
         },
       ];
     case 'declined':
-    case 'converted':
       return [received];
+    case 'converted':
+      return convertedTrack(view, received, sent);
   }
+}
+
+/**
+ * Linimasa setelah admin membuat booking dan tagihan DP: langkah terakhir yang masih berjalan menunjukkan apa
+ * yang harus dilakukan pelanggan (bayar, tunggu verifikasi, atau unggah ulang bukti).
+ */
+function convertedTrack(view: RequestLookupView, received: TrackItem, sent: string): TrackItem[] {
+  const { proposal, booking } = view;
+  const head: TrackItem[] = [
+    received,
+    {
+      state: 'done',
+      when: proposal?.sentAt ? dateText(proposal.sentAt) : 'Selesai',
+      title: 'Proposal dikirim',
+      desc: sent,
+    },
+    {
+      state: 'done',
+      when: proposal?.approvedAt ? dateText(proposal.approvedAt) : 'Selesai',
+      title: 'Proposal disetujui',
+      desc: 'Persetujuan Anda sudah tercatat.',
+    },
+    {
+      state: 'done',
+      when: 'Selesai',
+      title: 'Booking dan tagihan DP dibuat',
+      desc: booking
+        ? `Booking ${booking.code} dibuat dari proposal yang Anda setujui.`
+        : 'Tim kami sudah membuat booking dari proposal yang Anda setujui.',
+    },
+  ];
+  if (!booking) return head;
+  const dp = formatRupiah(booking.dpAmount);
+  const by = booking.holdExpiresAt ? ` sebelum ${dateTimeText(booking.holdExpiresAt)}` : '';
+  const confirmed = booking.status === 'confirmed' || booking.status === 'completed';
+  if (confirmed || booking.dp === 'paid') {
+    return [
+      ...head,
+      {
+        state: 'done',
+        when: 'Selesai',
+        title: 'DP terverifikasi',
+        desc: `Pembayaran DP ${dp} sudah kami terima dan verifikasi.`,
+      },
+      {
+        state: confirmed ? 'done' : 'current',
+        when: confirmed ? 'Selesai' : 'Sedang berjalan',
+        title: 'Reservasi Confirmed',
+        desc: confirmed
+          ? 'Reservasi Anda sudah dikonfirmasi. Detail ada di halaman pesanan.'
+          : 'Tim kami memproses konfirmasi reservasi Anda.',
+      },
+    ];
+  }
+  if (booking.status !== 'pending_payment') {
+    return [
+      ...head,
+      {
+        state: 'current',
+        when: 'Tidak aktif',
+        title: 'Tagihan DP tidak aktif',
+        desc: 'Booking ini sudah tidak menunggu pembayaran. Hubungi tim kami bila Anda masih ingin melanjutkan.',
+      },
+    ];
+  }
+  const pay: TrackItem =
+    booking.dp === 'verifying'
+      ? {
+          state: 'current',
+          when: 'Sedang diverifikasi',
+          title: 'Bukti transfer diperiksa',
+          desc: 'Bukti transfer DP sudah kami terima. Tim kami memeriksanya dan mengabari lewat email.',
+        }
+      : booking.dp === 'rejected'
+        ? {
+            state: 'current',
+            when: 'Perlu tindakan Anda',
+            title: 'Bukti transfer ditolak',
+            desc: `Buka halaman pembayaran, lalu unggah ulang bukti transfer yang benar${by}.`,
+          }
+        : {
+            state: 'current',
+            when: 'Menunggu Anda',
+            title: 'Bayar DP',
+            desc: `Transfer DP ${dp}${by}, lalu unggah bukti transfer di halaman pembayaran.`,
+          };
+  return [
+    ...head,
+    pay,
+    {
+      state: 'todo',
+      when: 'Setelah DP terverifikasi',
+      title: 'Reservasi Confirmed',
+      desc: 'Status berubah menjadi Confirmed dan detail keberangkatan dikirim.',
+    },
+  ];
+}
+
+/** Baris "Pembayaran" di hasil Cek Status untuk permintaan yang sudah menjadi booking. */
+export function paymentRowText(booking: LookupBooking): string {
+  const dp = formatRupiah(booking.dpAmount);
+  if (booking.status === 'confirmed' || booking.status === 'completed' || booking.dp === 'paid') {
+    return `DP ${dp} sudah terverifikasi`;
+  }
+  if (booking.status !== 'pending_payment') return 'Tagihan DP tidak aktif';
+  if (booking.dp === 'verifying') return `Bukti transfer DP ${dp} sedang diperiksa`;
+  if (booking.dp === 'rejected') return `Bukti transfer ditolak, unggah ulang. DP ${dp}`;
+  return `Menunggu pembayaran DP ${dp}`;
 }
 
 /** Alamat unduh PDF proposal (dibuat server); null untuk data contoh yang tidak punya rute PDF. */

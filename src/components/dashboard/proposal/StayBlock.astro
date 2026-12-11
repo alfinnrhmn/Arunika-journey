@@ -1,0 +1,69 @@
+---
+// Satu penginapan (kotak bergaris) pada tempat menginap. Lihat ItemRow.astro untuk aturan indeks.
+import Icon from '../Icon.astro';
+
+interface Props {
+  index: number;
+  name?: string;
+  kicker?: string;
+  description?: string;
+  facts?: string;
+}
+const { index, name = '', kicker = '', description = '', facts = '' } = Astro.props;
+---
+
+<fieldset class="p-stay" data-row="stay">
+  <legend>
+    Penginapan <span data-n>{index + 1}</span>
+  </legend>
+  <div class="p-two">
+    <div class="d-fd">
+      <label for={`inap-${index}-nama`}>Nama</label>
+      <input
+        class="d-in"
+        id={`inap-${index}-nama`}
+        name={`inap[${index}][nama]`}
+        maxlength="120"
+        value={name}
+      />
+    </div>
+    <div class="d-fd">
+      <label for={`inap-${index}-kicker`}>Label</label>
+      <input
+        class="d-in"
+        id={`inap-${index}-kicker`}
+        name={`inap[${index}][kicker]`}
+        maxlength="120"
+        placeholder="Malam 1 dan 2 · Hotel bintang 3"
+        value={kicker}
+      />
+    </div>
+  </div>
+  <div class="p-two">
+    <div class="d-fd">
+      <label for={`inap-${index}-deskripsi`}>Deskripsi</label>
+      <input
+        class="d-in"
+        id={`inap-${index}-deskripsi`}
+        name={`inap[${index}][deskripsi]`}
+        maxlength="300"
+        value={description}
+      />
+    </div>
+    <div class="d-fd">
+      <label for={`inap-${index}-fakta`}>Rincian singkat</label>
+      <input
+        class="d-in"
+        id={`inap-${index}-fakta`}
+        name={`inap[${index}][fakta]`}
+        maxlength="200"
+        value={facts}
+      />
+    </div>
+  </div>
+  <div class="p-row-acts">
+    <button class="d-bt" data-tone="danger" type="button" data-remove="stay" data-js-only hidden>
+      <Icon name="trash" size={14} /> Hapus penginapan ini
+    </button>
+  </div>
+</fieldset>
