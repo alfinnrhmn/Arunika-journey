@@ -1,0 +1,200 @@
+/* Laporan bulanan. Tabel memakai .d-tbl; di layar sempit dibungkus agar bisa digulir ke samping. */
+select.r-in.l-period {
+  width: 200px;
+  max-width: 100%;
+}
+.l-scroll {
+  overflow-x: auto;
+}
+.l-scroll .d-tbl {
+  min-width: 720px;
+  table-layout: auto;
+}
+.l-tbl .l-total th,
+.l-tbl .l-total td {
+  background: var(--color-dash-bg);
+  font-weight: 600;
+}
+.l-tbl .l-no {
+  width: 44px;
+  color: var(--color-dash-muted);
+}
+.l-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 140px;
+}
+.l-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--color-dash-border);
+  overflow: hidden;
+}
+.l-track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-dash-text);
+}
+ul.l-notes {
+  display: grid;
+  gap: 10px;
+  padding: 16px 20px 18px 38px;
+  list-style: disc;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--color-dash-muted);
+}
+ul.l-notes b {
+  color: var(--color-dash-text);
+}
+
+/* Form catat biaya. */
+.l-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  padding: 20px;
+}
+.l-form .l-wide,
+.l-form .l-actions {
+  grid-column: 1 / -1;
+}
+.l-form .l-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Perhitungan pendapatan bersih (kotor - refund - biaya = bersih). */
+.l-calc {
+  margin: 0;
+  padding: 8px 20px 12px;
+}
+.l-calc > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-dash-border);
+  font-size: 14px;
+}
+.l-calc dt .sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--color-dash-muted);
+}
+.l-calc dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.l-calc .l-sub {
+  padding: 6px 0 6px 18px;
+  font-size: 13px;
+  color: var(--color-dash-muted);
+}
+.l-calc .l-strong {
+  font-weight: 600;
+}
+.l-calc .l-final {
+  border-bottom: 0;
+  padding-top: 14px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.l-calc .l-final dd {
+  font-size: 20px;
+}
+
+/* Menu Ekspor (details/summary, tanpa JavaScript). */
+.l-export {
+  position: relative;
+}
+.l-export > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.l-export > summary::-webkit-details-marker {
+  display: none;
+}
+.l-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 20;
+  min-width: 250px;
+  display: grid;
+  padding: 6px;
+  background: var(--color-dash-surface);
+  border: 1px solid var(--color-dash-border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+.l-menu a {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--color-dash-text);
+  text-decoration: none;
+}
+.l-menu a:hover,
+.l-menu a:focus-visible {
+  background: var(--color-dash-bg);
+}
+.l-calc .l-key {
+  font-weight: 700;
+  font-size: 15px;
+  background: var(--color-dash-bg);
+  margin: 0 -20px;
+  padding-left: 20px;
+  padding-right: 20px;
+}
+.l-checkrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.l-checkrow input {
+  width: 18px;
+  height: 18px;
+}
+.l-form .l-check {
+  grid-column: 1 / -1;
+}
+ul.l-split {
+  list-style: none;
+  margin: 0;
+  padding: 16px 20px;
+  display: grid;
+  gap: 14px;
+}
+ul.l-split li {
+  display: grid;
+  grid-template-columns: minmax(120px, 220px) 1fr minmax(110px, auto) 44px;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+}
+ul.l-split li > b {
+  text-align: right;
+}
+ul.l-split .sub {
+  display: block;
+  font-size: 12px;
+  color: var(--color-dash-muted, #6b7280);
+}
+@media (max-width: 640px) {
+  ul.l-split li {
+    grid-template-columns: 1fr auto;
+  }
+  ul.l-split li .l-track {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+}
