@@ -82,10 +82,10 @@ const DESTINATIONS: Record<string, { name: string; region: string }> = {
 const CATEGORIES: Record<string, string[]> = {
   'bromo-sunrise-experience': ['pasangan', 'remaja', 'alam-satwa'],
   'dieng-golden-sunrise': ['pasangan', 'pasangan-muda', 'alam-satwa'],
-  'yogyakarta-heritage-weekend': ['keluarga', 'pasangan'],
+  'yogyakarta-heritage-weekend': ['keluarga', 'pasangan', 'budaya'],
   'karimunjawa-island-escape': ['keluarga', 'alam-satwa'],
   'ijen-blue-fire-sunrise': ['remaja', 'solo', 'alam-satwa'],
-  'borobudur-sunrise-day-trip': ['keluarga', 'anak-kecil'],
+  'borobudur-sunrise-day-trip': ['keluarga', 'anak-kecil', 'budaya'],
   'malang-highland-escape': ['pasangan-muda', 'keluarga'],
   'banyuwangi-savana-dan-pantai': ['remaja', 'solo', 'alam-satwa'],
   'wonosobo-family-trip': ['keluarga', 'anak-kecil'],
