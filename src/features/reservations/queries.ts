@@ -61,7 +61,7 @@ const TAB_STATUSES: Record<Exclude<ReservationTab, 'semua'>, BookingStatus[]> = 
 };
 
 /** `draft` tidak pernah tampil: draf booking hidup di `booking_drafts`, bukan di daftar reservasi. */
-const LISTED: BookingStatus[] = [
+export const LISTED: BookingStatus[] = [
   'pending_payment',
   'needs_attention',
   'confirmed',

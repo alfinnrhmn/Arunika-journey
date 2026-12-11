@@ -1,22 +1,101 @@
 ---
+import { todayInJakarta } from '../../lib/format';
 import { fi } from './dims';
+
+// "Perjalanan berikutnya": dua cara memilih ide, keduanya menuju daftar Open Trip yang sudah tersaring (/trips).
+// Jenis trip -> filter kategori; Bulan -> filter bulan keberangkatan (empat bulan ke depan, dihitung saat halaman
+// dibuat menurut tanggal WIB). Foto di kanan berganti mengikuti baris yang disorot (src/scripts/home.js).
+const JENIS = [
+  { label: 'Budaya dan Sejarah', href: '/trips?kategori=budaya' },
+  { label: 'Alam dan Satwa Liar', href: '/trips?kategori=alam-satwa' },
+  { label: 'Honeymoon', href: '/trips?kategori=honeymoon' },
+  { label: 'Solo Trip', href: '/trips?kategori=solo' },
+];
+const NAMA_BULAN = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+const [thisYear, thisMonth] = todayInJakarta().split('-').map(Number) as [number, number];
+const BULAN = Array.from({ length: 4 }, (_, i) => {
+  const index = thisMonth - 1 + i;
+  const year = thisYear + Math.floor(index / 12);
+  const month = (index % 12) + 1;
+  return {
+    label: `${NAMA_BULAN[month - 1]} ${year}`,
+    href: `/trips?bulan=${year}-${String(month).padStart(2, '0')}`,
+  };
+});
 ---
 
-<section class="hp39 hd">
+<section class="hp39 hd" id="ide">
   <span class="hand">Perjalanan berikutnya</span>
   <h3 class="hp40">
     Lewat sini <i>untuk</i> ide
   </h3>
-  <div class="hp41">
-    <span class="hp42">Jenis trip</span>
-    <span class="hp43">Bulan</span>
+  <div class="hp41" role="tablist" aria-label="Cari ide perjalanan berdasarkan">
+    <button
+      class="jtab"
+      type="button"
+      role="tab"
+      id="jtab-jenis"
+      aria-controls="jlist"
+      aria-selected="true"
+      data-jtab="jenis"
+    >
+      Jenis trip
+    </button>
+    <button
+      class="jtab"
+      type="button"
+      role="tab"
+      id="jtab-bulan"
+      aria-controls="jbulan"
+      aria-selected="false"
+      tabindex="-1"
+      data-jtab="bulan"
+    >
+      Bulan
+    </button>
   </div>
   <div id="jl" class="hp44">
-    <div id="jlist" class="hp45">
-      <div class="jit on">Budaya dan Sejarah</div>
-      <div class="jit">Alam dan Satwa Liar</div>
-      <div class="jit">Honeymoon</div>
-      <div class="jit">Solo Trip</div>
+    <div class="hp45">
+      <nav
+        id="jlist"
+        role="tabpanel"
+        aria-labelledby="jtab-jenis"
+        aria-label="Jenis trip"
+        data-jpanel="jenis"
+      >
+        {JENIS.map((j, i) => (
+          <a class={`jit${i === 0 ? ' on' : ''}`} href={j.href}>
+            {j.label}
+          </a>
+        ))}
+      </nav>
+      <nav
+        id="jbulan"
+        role="tabpanel"
+        aria-labelledby="jtab-bulan"
+        aria-label="Bulan keberangkatan"
+        data-jpanel="bulan"
+        hidden
+      >
+        {BULAN.map((b) => (
+          <a class="jit" href={b.href}>
+            {b.label}
+          </a>
+        ))}
+      </nav>
     </div>
     <div class="jimg">
       <img
@@ -50,6 +129,8 @@ import { fi } from './dims';
     </div>
   </div>
   <div class="hp16">
-    <span class="hp46">Belum yakin? Klik di sini untuk inspirasi</span>
+    <a class="hp46" href="/journal">
+      Belum yakin? Klik di sini untuk inspirasi
+    </a>
   </div>
 </section>
