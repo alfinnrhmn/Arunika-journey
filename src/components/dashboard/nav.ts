@@ -10,6 +10,7 @@ export type IconName =
   | 'calcheck'
   | 'inbox'
   | 'wallet'
+  | 'chart'
   | 'clock'
   | 'package'
   | 'globe'
@@ -67,6 +68,13 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
         ability: 'pembayaran.verifikasi',
       },
       {
+        key: 'laporan',
+        label: 'Laporan',
+        icon: 'chart',
+        href: '/dashboard/laporan',
+        ability: 'laporan.lihat',
+      },
+      {
         key: 'kotak-masuk',
         label: 'Kotak Masuk',
         icon: 'clock',
@@ -111,12 +119,11 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
         ability: 'konten.kelola',
         href: '/dashboard/halaman',
       },
-      // Di desain ada menu Post terpisah; fiturnya kini ditangani Journal.
-      { key: 'post', label: 'Post', icon: 'pencil', ability: 'konten.kelola' },
+      // Post = artikel yang tampil di halaman publik Journal. Alamatnya tetap /dashboard/journal.
       {
         key: 'journal',
-        label: 'Journal',
-        icon: 'book',
+        label: 'Post',
+        icon: 'pencil',
         ability: 'konten.kelola',
         href: '/dashboard/journal',
       },

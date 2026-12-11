@@ -33,6 +33,7 @@ const EXPECTED_TABLES = [
   'destinations',
   'documentation_items',
   'email_templates',
+  'expenses',
   'legal_documents',
   'media',
   'newsletter_subscribers',

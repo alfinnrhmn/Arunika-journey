@@ -1,0 +1,468 @@
+---
+// Laporan (hanya Owner, `laporan.lihat`, dicek di server): gambaran pendapatan, jenis trip dan paket yang paling sering
+// di-booking. Laporan laba rugi lengkap (PPN, HPP, laba) hanya ada di berkas ekspor. Hanya membaca; semua angka dihitung di
+// features/reports dan tidak pernah dihitung ulang di sini atau di berkas ekspor. Periode lewat GET `?bulan=YYYY-MM` atau
+// `?bulan=semua`; masukan tak valid jatuh ke bulan berjalan.
+import '../../../styles/pages/dashboard-reservasi.css';
+import '../../../styles/pages/dashboard-laporan.css';
+import Dashboard from '../../../layouts/Dashboard.astro';
+import Badge from '../../../components/dashboard/Badge.astro';
+import Icon from '../../../components/dashboard/Icon.astro';
+import {
+  buildReport,
+  buildTrend,
+  parseReportPeriod,
+  periodOptions,
+} from '../../../features/reports';
+import { reportNotes } from '../../../features/reports/export';
+import { formatRupiah } from '../../../lib/format';
+import { guard } from '../../../server/auth/guard';
+import { getDb } from '../../../server/db';
+
+const g = guard(Astro.locals, 'laporan.lihat');
+if ('response' in g) return g.response;
+
+const FLASH: Record<string, { tone: 'ok' | 'bad'; text: string }> = {
+  format: { tone: 'bad', text: 'Format ekspor tidak dikenal. Pilih PDF, Excel, atau CSV.' },
+};
+const params = Astro.url.searchParams;
+const flashKey = params.get('hasil') ?? params.get('galat') ?? '';
+const flash = Object.hasOwn(FLASH, flashKey) ? FLASH[flashKey]! : null;
+
+const now = new Date();
+const period = parseReportPeriod(params.get('bulan'), now);
+const db = getDb();
+const [report, trend] = await Promise.all([buildReport(db, period), buildTrend(db, period, now)]);
+const options = periodOptions(period, now);
+const trendPeak = Math.max(1, ...trend.map((t) => Math.max(t.gross, t.expenses)));
+const bookingPeak = Math.max(1, ...trend.map((t) => t.bookings));
+const composition = [
+  { label: 'DP', amount: report.grossDp },
+  { label: 'Pelunasan', amount: report.grossBalance },
+];
+const costLines = [...report.hppByCategory, ...report.opexByCategory].sort(
+  (a, b) => b.amount - a.amount,
+);
+const costPeak = Math.max(1, ...costLines.map((c) => c.amount), report.hppGeneral);
+const { byType, trips, totals } = report;
+
+const share = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
+const money = (n: number) => (n < 0 ? `-${formatRupiah(-n)}` : formatRupiah(n));
+const typeRows = [
+  { label: 'Open Trip', f: byType.open },
+  { label: 'Private Trip', f: byType.private },
+] as const;
+const topType =
+  totals.bookings === 0 || byType.open.bookings === byType.private.bookings
+    ? null
+    : byType.open.bookings > byType.private.bookings
+      ? typeRows[0]
+      : typeRows[1];
+const peak = Math.max(1, ...trips.map((t) => t.bookings));
+const exportUrl = (format: string) =>
+  `/dashboard/laporan/ekspor?bulan=${period.key}&format=${format}`;
+---
+
+<Dashboard title="Laporan" crumb={['Operasional', 'Laporan']} active="laporan">
+  <div class="d-ph">
+    <div>
+      <h1>Laporan</h1>
+      <p>
+        Ringkasan {period.label} · semua angka dalam Rupiah dan kalender WIB. Laporan laba rugi
+        lengkap ada di Ekspor.
+      </p>
+    </div>
+    <div class="d-row">
+      <a class="d-bt" href={`/dashboard/laporan/biaya?bulan=${period.key}`}>
+        <Icon name="pencil" size={16} /> Catat biaya
+      </a>
+      <a class="d-bt" href="/dashboard/pengaturan?tab=pajak">
+        <Icon name="sliders" size={16} /> Tarif pajak
+      </a>
+      <details class="l-export">
+        <summary class="d-bt" data-tone="primary">
+          <Icon name="download" size={16} /> Ekspor
+        </summary>
+        <div class="l-menu">
+          <a href={exportUrl('pdf')} download>
+            PDF (siap cetak)
+          </a>
+          <a href={exportUrl('xlsx')} download>
+            Spreadsheet Excel (.xlsx)
+          </a>
+          <a href={exportUrl('csv')} download>
+            CSV (Google Sheets, dll.)
+          </a>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  {flash && (
+    <div class="d-flash" data-tone={flash.tone} role={flash.tone === 'bad' ? 'alert' : 'status'}>
+      <Icon name={flash.tone === 'ok' ? 'check' : 'alert'} size={16} />
+      <span>{flash.text}</span>
+    </div>
+  )}
+
+  <form class="r-filters" method="get" action="/dashboard/laporan" data-autosubmit>
+    <div class="fl">
+      <label class="d-sr" for="bulan">
+        Periode laporan
+      </label>
+      <select class="r-in l-period" id="bulan" name="bulan">
+        {options.map((o) => (
+          <option value={o.key} selected={o.key === period.key}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <noscript>
+        <button class="d-bt" type="submit">
+          Tampilkan
+        </button>
+      </noscript>
+    </div>
+  </form>
+
+  {report.expenseCount === 0 && (
+    <div class="d-flash" data-tone="warn" role="status">
+      <Icon name="alert" size={16} />
+      <span>
+        Belum ada biaya yang dicatat untuk {period.label}, jadi HPP dan laba di bawah belum
+        memperhitungkan biaya.{' '}
+        <a class="ac" href={`/dashboard/laporan/biaya?bulan=${period.key}`}>
+          Catat biaya
+        </a>
+      </span>
+    </div>
+  )}
+
+  <div class="d-stats" aria-label="Ringkasan laba rugi">
+    <div class="d-st" data-tone="neutral">
+      <span class="l">Pendapatan kotor</span>
+      <span class="v">{formatRupiah(report.gross)}</span>
+      <span class="n">Uang masuk, termasuk PPN</span>
+    </div>
+    <div class="d-st" data-tone="neutral">
+      <span class="l">Pendapatan bersih</span>
+      <span class="v">{money(report.revenue)}</span>
+      <span class="n">Setelah refund dan PPN</span>
+    </div>
+    <div class="d-st" data-tone={report.grossProfit >= 0 ? 'good' : 'bad'}>
+      <span class="l">Laba kotor</span>
+      <span class="v">{money(report.grossProfit)}</span>
+      <span class="n">
+        {report.grossMarginPct === null
+          ? 'Setelah HPP'
+          : `Margin ${report.grossMarginPct}% · setelah HPP`}
+      </span>
+    </div>
+    <div class="d-st" data-tone={report.netProfit >= 0 ? 'good' : 'bad'}>
+      <span class="l">Laba bersih</span>
+      <span class="v">{money(report.netProfit)}</span>
+      <span class="n">
+        {report.netMarginPct === null
+          ? 'Setelah semua biaya dan pajak'
+          : `Margin ${report.netMarginPct}% · setelah biaya dan pajak`}
+      </span>
+    </div>
+  </div>
+
+  <section class="d-pn" aria-labelledby="judul-tren">
+    <header>
+      <h2 id="judul-tren">Tren 6 bulan terakhir</h2>
+      <span class="d-help">Berakhir di {trend[trend.length - 1]!.label}</span>
+    </header>
+    <div class="l-scroll">
+      <table class="d-tbl l-tbl">
+        <caption class="d-sr">Uang masuk, refund, biaya, dan booking baru per bulan</caption>
+        <thead>
+          <tr>
+            <th scope="col">Bulan</th>
+            <th scope="col">Uang masuk</th>
+            <th scope="col" class="num">
+              Refund
+            </th>
+            <th scope="col" class="num">
+              Biaya
+            </th>
+            <th scope="col">Booking baru</th>
+          </tr>
+        </thead>
+        <tbody>
+          {trend.map((t) => (
+            <tr>
+              <th scope="row">{t.label}</th>
+              <td>
+                <span class="l-bar">
+                  <span class="l-track" aria-hidden="true">
+                    <i style={`width:${Math.round((t.gross / trendPeak) * 100)}%`} />
+                  </span>
+                  <b>{formatRupiah(t.gross)}</b>
+                </span>
+              </td>
+              <td class="num">{money(-t.refund)}</td>
+              <td class="num">{money(-t.expenses)}</td>
+              <td>
+                <span class="l-bar">
+                  <span class="l-track" aria-hidden="true">
+                    <i style={`width:${Math.round((t.bookings / bookingPeak) * 100)}%`} />
+                  </span>
+                  <b>{t.bookings}</b>
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="d-pn" aria-labelledby="judul-komposisi">
+    <header>
+      <h2 id="judul-komposisi">Komposisi uang masuk</h2>
+      <span class="d-help">
+        {period.label} · total {formatRupiah(report.gross)}
+      </span>
+    </header>
+    {report.gross === 0 ? (
+      <div class="d-empty">
+        <b>Belum ada uang masuk</b>
+        Pembayaran yang sudah diverifikasi pada periode ini akan muncul di sini.
+      </div>
+    ) : (
+      <ul class="l-split">
+        {composition.map((c) => (
+          <li>
+            <span>{c.label}</span>
+            <span class="l-track" aria-hidden="true">
+              <i style={`width:${share(c.amount, report.gross)}%`} />
+            </span>
+            <b>{formatRupiah(c.amount)}</b>
+            <span class="sub">{share(c.amount, report.gross)}%</span>
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
+
+  <section class="d-pn" aria-labelledby="judul-biaya">
+    <header>
+      <h2 id="judul-biaya">Biaya per kategori</h2>
+      <span class="d-help">
+        {period.label} · total {formatRupiah(report.hpp + report.opex)}
+      </span>
+    </header>
+    {costLines.length === 0 && report.hppGeneral === 0 ? (
+      <div class="d-empty">
+        <b>Belum ada biaya dicatat</b>
+        <a class="ac" href={`/dashboard/laporan/biaya?bulan=${period.key}`}>
+          Catat biaya
+        </a>{' '}
+        agar laba terhitung.
+      </div>
+    ) : (
+      <ul class="l-split">
+        {costLines.map((c) => (
+          <li>
+            <span>
+              {c.label}
+              <span class="sub">{c.kind === 'hpp' ? 'HPP' : 'Operasional'}</span>
+            </span>
+            <span class="l-track" aria-hidden="true">
+              <i style={`width:${Math.round((c.amount / costPeak) * 100)}%`} />
+            </span>
+            <b>{formatRupiah(c.amount)}</b>
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
+
+  <section class="d-pn" aria-labelledby="judul-jenis">
+    <header>
+      <h2 id="judul-jenis">Per jenis trip</h2>
+      <span class="d-help">
+        {topType
+          ? `Paling sering di-booking: ${topType.label} (${share(topType.f.bookings, totals.bookings)}%)`
+          : totals.bookings === 0
+            ? 'Belum ada booking pada periode ini'
+            : 'Jumlah booking sama'}
+      </span>
+    </header>
+    <div class="l-scroll">
+      <table class="d-tbl l-tbl">
+        <caption class="d-sr">Rincian booking dan laba kotor per jenis trip</caption>
+        <thead>
+          <tr>
+            <th scope="col">Jenis</th>
+            <th scope="col" class="num">
+              Booking
+            </th>
+            <th scope="col" class="num">
+              Peserta
+            </th>
+            <th scope="col" class="num">
+              Uang masuk
+            </th>
+            <th scope="col" class="num">
+              Refund
+            </th>
+            <th scope="col" class="num">
+              PPN
+            </th>
+            <th scope="col" class="num">
+              Pendapatan bersih
+            </th>
+            <th scope="col" class="num">
+              HPP
+            </th>
+            <th scope="col" class="num">
+              Laba kotor
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {typeRows.map(({ label, f }) => (
+            <tr>
+              <th scope="row">
+                {label}
+                <span class="sub">
+                  {share(f.bookings, totals.bookings)}% dari booking · nilai{' '}
+                  {formatRupiah(f.bookingValue)}
+                  {f.lost > 0 && ` · ${f.lost} batal`}
+                </span>
+              </th>
+              <td class="num">{f.bookings}</td>
+              <td class="num">{f.seats}</td>
+              <td class="num">{formatRupiah(f.gross)}</td>
+              <td class="num">{money(-f.refund)}</td>
+              <td class="num">{money(-f.ppn)}</td>
+              <td class="num">{money(f.revenue)}</td>
+              <td class="num">{money(-f.hpp)}</td>
+              <td class="num">
+                <b>{money(f.grossProfit)}</b>
+              </td>
+            </tr>
+          ))}
+          <tr>
+            <th scope="row">
+              HPP umum
+              <span class="sub">Biaya langsung yang tidak terkait satu jenis trip</span>
+            </th>
+            <td class="num">-</td>
+            <td class="num">-</td>
+            <td class="num">{formatRupiah(0)}</td>
+            <td class="num">{formatRupiah(0)}</td>
+            <td class="num">{formatRupiah(0)}</td>
+            <td class="num">{formatRupiah(0)}</td>
+            <td class="num">{money(-report.hppGeneral)}</td>
+            <td class="num">
+              <b>{money(-report.hppGeneral)}</b>
+            </td>
+          </tr>
+          <tr class="l-total">
+            <th scope="row">Total</th>
+            <td class="num">{totals.bookings}</td>
+            <td class="num">{totals.seats}</td>
+            <td class="num">{formatRupiah(report.gross)}</td>
+            <td class="num">{money(-report.refund)}</td>
+            <td class="num">{money(-report.ppnOut)}</td>
+            <td class="num">{money(report.revenue)}</td>
+            <td class="num">{money(-report.hpp)}</td>
+            <td class="num">
+              <b>{money(report.grossProfit)}</b>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="d-pn" aria-labelledby="judul-trip">
+    <header>
+      <h2 id="judul-trip">Trip paling sering di-booking</h2>
+      <span class="d-help">Urut: jumlah booking</span>
+    </header>
+    {trips.length === 0 ? (
+      <div class="d-empty">
+        <b>Belum ada booking</b>
+        Booking yang dibuat pada periode ini akan muncul di sini.
+      </div>
+    ) : (
+      <div class="l-scroll">
+        <table class="d-tbl l-tbl">
+          <caption class="d-sr">Peringkat paket trip menurut jumlah booking</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="l-no">
+                #
+              </th>
+              <th scope="col">Trip</th>
+              <th scope="col">Booking</th>
+              <th scope="col" class="num">
+                Peserta
+              </th>
+              <th scope="col" class="num">
+                Uang masuk
+              </th>
+              <th scope="col" class="num">
+                Pendapatan bersih
+              </th>
+              <th scope="col" class="num">
+                HPP
+              </th>
+              <th scope="col" class="num">
+                Laba kotor
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {trips.map((t, i) => (
+              <tr>
+                <td class="l-no">{i + 1}</td>
+                <th scope="row">
+                  {t.title}
+                  <span class="sub">
+                    <Badge
+                      tone={t.type === 'open' ? 'info' : 'neutral'}
+                      label={t.type === 'open' ? 'Open Trip' : 'Private Trip'}
+                    />
+                    · nilai {formatRupiah(t.bookingValue)}
+                  </span>
+                </th>
+                <td>
+                  <span class="l-bar">
+                    <span class="l-track" aria-hidden="true">
+                      <i style={`width:${Math.round((t.bookings / peak) * 100)}%`} />
+                    </span>
+                    <b>{t.bookings}</b>
+                  </span>
+                </td>
+                <td class="num">{t.seats}</td>
+                <td class="num">{formatRupiah(t.gross)}</td>
+                <td class="num">{money(t.revenue)}</td>
+                <td class="num">{money(-t.hpp)}</td>
+                <td class="num">
+                  <b>{money(t.grossProfit)}</b>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
+
+  <section class="d-pn" aria-labelledby="judul-cara">
+    <header>
+      <h2 id="judul-cara">Cara menghitung</h2>
+    </header>
+    <ul class="l-notes">
+      {reportNotes(report).map((n) => (
+        <li>{n}</li>
+      ))}
+    </ul>
+  </section>
+</Dashboard>

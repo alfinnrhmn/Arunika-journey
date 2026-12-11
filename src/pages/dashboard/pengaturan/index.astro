@@ -31,6 +31,13 @@ import {
   type PolicyRow,
 } from '../../../features/settings/cancel-policy';
 import { tierText } from '../../../features/booking/cancel-policy';
+import {
+  MAX_PPH_BPS,
+  MAX_PPN_BPS,
+  formatPercent,
+  getTaxSettings,
+  saveTaxSettings,
+} from '../../../features/reports/tax';
 import { formatRupiah } from '../../../lib/format';
 import { guard } from '../../../server/auth/guard';
 import { getDb } from '../../../server/db';
@@ -38,9 +45,12 @@ import { getDb } from '../../../server/db';
 const g = guard(Astro.locals, 'pengaturan.kelola');
 if ('response' in g) return g.response;
 
-type Tab = 'booking' | 'pembayaran' | 'pembatalan';
+type Tab = 'booking' | 'pembayaran' | 'pembatalan' | 'pajak';
 const tabParam = Astro.url.searchParams.get('tab');
-let tab: Tab = tabParam === 'pembayaran' || tabParam === 'pembatalan' ? tabParam : 'booking';
+let tab: Tab =
+  tabParam === 'pembayaran' || tabParam === 'pembatalan' || tabParam === 'pajak'
+    ? tabParam
+    : 'booking';
 
 const db = getDb();
 let raw: RawSettingsForm | null = null;
@@ -48,7 +58,32 @@ let errors: SettingsErrors = {};
 let policyRows: PolicyRow[] | null = null;
 let policyErrors: PolicyErrors = {};
 
-if (Astro.request.method === 'POST' && tab === 'pembatalan') {
+// Tarif pajak laporan (PPN dan PPh final): satu form, validasi dan audit di features/reports/tax.
+let taxRaw: { ppn: string; pph: string } | null = null;
+let taxError: 'ppn' | 'pph' | null = null;
+
+if (Astro.request.method === 'POST' && tab === 'pajak') {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    // Badan bukan form yang sah: diperlakukan sebagai form kosong (akan ditolak validasi).
+  }
+  const text = (k: string) => {
+    const v = form?.get(k);
+    return typeof v === 'string' ? v.slice(0, 12) : '';
+  };
+  taxRaw = { ppn: text('ppn'), pph: text('pph') };
+  const result = await saveTaxSettings(db, { actorId: g.staff.id, ...taxRaw });
+  if (result.ok) {
+    return Astro.redirect(
+      `/dashboard/pengaturan?tab=pajak&tersimpan=${result.changed ? 1 : 0}`,
+      303,
+    );
+  }
+  Astro.response.status = 422;
+  taxError = result.error;
+} else if (Astro.request.method === 'POST' && tab === 'pembatalan') {
   let form: FormData | null = null;
   try {
     form = await Astro.request.formData();
@@ -164,6 +199,18 @@ add('#bank-0', errors.manualAccounts && `Rekening: ${errors.manualAccounts}`);
 for (const [i, msg] of Object.entries(errors.accountRows ?? {})) {
   add(`#bank-${i}`, `Rekening ${Number(i) + 1}: ${msg}`);
 }
+if (taxError === 'ppn') {
+  summary.push({
+    href: '#tarif_ppn',
+    text: `Tarif PPN: isi 0 sampai ${MAX_PPN_BPS / 100} (mis. 11).`,
+  });
+}
+if (taxError === 'pph') {
+  summary.push({
+    href: '#tarif_pph',
+    text: `Tarif PPh final: isi 0 sampai ${MAX_PPH_BPS / 100} (mis. 0,5).`,
+  });
+}
 if (policyErrors.form) summary.push({ href: '#dari-0', text: policyErrors.form });
 for (const [i, msg] of Object.entries(policyErrors.rows ?? {})) {
   summary.push({ href: `#dari-${i}`, text: `Tingkat ${Number(i) + 1}: ${msg}` });
@@ -179,6 +226,10 @@ const NOTIFICATIONS = [
   ['Kuota hampir penuh', 'Saat sisa kursi tinggal sedikit'],
 ];
 const onPolicy = tab === 'pembatalan';
+const onTax = tab === 'pajak';
+const tax = await getTaxSettings(db);
+const percentInput = (bps: number) => formatPercent(bps).replace('%', '');
+const tf = taxRaw ?? { ppn: percentInput(tax.ppnBps), pph: percentInput(tax.pphFinalBps) };
 ---
 
 <Dashboard title="Pengaturan" crumb={['Sistem', 'Pengaturan']} active="pengaturan">
@@ -194,7 +245,7 @@ const onPolicy = tab === 'pembatalan';
       class="d-bt"
       data-tone="primary"
       type="submit"
-      form={onPolicy ? 'form-kebijakan' : 'form-pengaturan'}
+      form={onTax ? 'form-pajak' : onPolicy ? 'form-kebijakan' : 'form-pengaturan'}
     >
       <Icon name="check" size={16} /> Simpan perubahan
     </button>
@@ -207,7 +258,9 @@ const onPolicy = tab === 'pembatalan';
       <Icon name={saved > 0 ? 'check' : 'alert'} size={16} />
       <span>
         {saved > 0
-          ? `Pengaturan disimpan (${saved} pengaturan berubah). Berlaku untuk booking baru.`
+          ? onTax
+            ? 'Tarif pajak disimpan. Laporan dan ekspor sudah memakai tarif yang baru.'
+            : `Pengaturan disimpan (${saved} pengaturan berubah). Berlaku untuk booking baru.`
           : 'Tidak ada perubahan.'}
       </span>
     </div>
@@ -229,7 +282,77 @@ const onPolicy = tab === 'pembatalan';
     </div>
   )}
 
-  {onPolicy ? (
+  {onTax ? (
+    <form
+      class="s-form"
+      id="form-pajak"
+      method="post"
+      action="/dashboard/pengaturan?tab=pajak"
+      data-once
+      data-settings
+    >
+      <section class="d-pn" aria-labelledby="h-pajak">
+        <header>
+          <h2 id="h-pajak">Tarif pajak laporan</h2>
+          <span class="d-help">
+            PPN {formatPercent(tax.ppnBps)} · PPh final {formatPercent(tax.pphFinalBps)}
+          </span>
+        </header>
+        <div class="s-body">
+          <p class="d-help">
+            Dipakai untuk laporan laba rugi di Laporan dan berkas ekspornya. Tarif ini asumsi
+            perhitungan: konfirmasikan ke konsultan pajak. Tidak memengaruhi harga, tagihan, atau
+            booking, karena semua harga jual sudah termasuk PPN.
+          </p>
+          <div class="s-row2">
+            <div class="d-fd">
+              <label for="tarif_ppn">Tarif PPN (%)</label>
+              <input
+                class="d-in s-num"
+                id="tarif_ppn"
+                name="ppn"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                required
+                value={tf.ppn}
+                autofocus={focusId === 'tarif_ppn'}
+                aria-invalid={taxError === 'ppn' ? 'true' : undefined}
+                aria-describedby="help-ppn"
+              />
+              <p class="d-help" id="help-ppn">
+                Bagian PPN dipisahkan dari uang masuk. Isi 0 bila usaha belum PKP (tanpa pemisahan
+                PPN).
+              </p>
+            </div>
+            <div class="d-fd">
+              <label for="tarif_pph">Tarif PPh final (%)</label>
+              <input
+                class="d-in s-num"
+                id="tarif_pph"
+                name="pph"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                required
+                value={tf.pph}
+                autofocus={focusId === 'tarif_pph'}
+                aria-invalid={taxError === 'pph' ? 'true' : undefined}
+                aria-describedby="help-pph"
+              />
+              <p class="d-help" id="help-pph">
+                Persentase dari pendapatan bersih, mis. 0,5 untuk UMKM. Isi 0 bila tidak dihitung.
+              </p>
+            </div>
+          </div>
+        </div>
+        <p class="d-note">
+          Perubahan berlaku untuk seluruh laporan, termasuk bulan-bulan lalu, karena laporan
+          dihitung ulang saat dibuka atau diekspor. Setiap perubahan tercatat di Log audit.
+        </p>
+      </section>
+    </form>
+  ) : onPolicy ? (
     <form
       class="s-form"
       id="form-kebijakan"

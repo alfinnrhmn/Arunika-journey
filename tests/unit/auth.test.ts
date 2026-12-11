@@ -43,6 +43,7 @@ describe('matriks izin (PRD 6.7)', () => {
       'pengguna.kelola',
       'pengaturan.kelola',
       'audit.lihat',
+      'laporan.lihat',
     ] as const) {
       expect(can('admin_ops', ability), ability).toBe(false);
     }
