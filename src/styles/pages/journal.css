@@ -897,6 +897,25 @@
   line-height: 31px;
   color: var(--color-ink-2);
 }
+.jn-art ul.jn-list {
+  margin: 22px 0 0;
+  padding: 0 0 0 24px;
+  max-width: 660px;
+  list-style: disc;
+  font-size: 18px;
+  line-height: 31px;
+  color: var(--color-ink-2);
+}
+.jn-art ul.jn-list li + li {
+  margin-top: 8px;
+}
+.jn-art p a,
+.jn-art li a,
+.jn-quote a {
+  color: var(--color-dawn-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .jn-art h2 {
   margin: 80px 0 0;
   font-size: var(--text-title);
@@ -1514,6 +1533,11 @@
     font-size: 17px;
     line-height: 29px;
   }
+  .jn-art ul.jn-list {
+    margin-top: 18px;
+    font-size: 17px;
+    line-height: 29px;
+  }
   .jn-art h2 {
     margin-top: 56px;
     font-size: 36px;
@@ -1865,7 +1889,8 @@
   .jn-article {
     margin-top: 44px;
   }
-  .jn-art p {
+  .jn-art p,
+  .jn-art ul.jn-list {
     font-size: 17px;
   }
   .jn-art h2 {

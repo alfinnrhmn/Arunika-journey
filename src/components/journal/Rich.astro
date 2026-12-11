@@ -1,0 +1,34 @@
+---
+// Teks post dengan penanda (**tebal**, *miring*, __garis bawah__, [tautan](alamat)) sebagai elemen aman. Semua teks
+// di-escape oleh Astro; tidak ada HTML mentah (lihat features/journal/inline.ts). Komponen ini memanggil dirinya
+// sendiri untuk penanda yang bersarang.
+import type { RichNode } from '../../features/journal/inline';
+
+interface Props {
+  nodes: RichNode[];
+}
+const { nodes } = Astro.props;
+const Self = Astro.self;
+---
+
+{nodes.map((n) => {
+  if (n.t === 'text') return n.v;
+  if (n.t !== 'a') {
+    const Tag = n.t === 'b' ? 'b' : n.t === 'i' ? 'i' : 'u';
+    return (
+      <Tag>
+        <Self nodes={n.c} />
+      </Tag>
+    );
+  }
+  const external = /^https?:/i.test(n.href);
+  return (
+    <a
+      href={n.href}
+      rel={external ? 'noopener noreferrer' : undefined}
+      target={external ? '_blank' : undefined}
+    >
+      <Self nodes={n.c} />
+    </a>
+  );
+})}

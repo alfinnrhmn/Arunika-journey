@@ -1,5 +1,5 @@
 ---
-// Daftar cerita Jurnal (frame Doop "Dashboard 17"): tab status, saringan topik, pencarian, paginasi (semua GET, tanpa
+// Daftar post (frame Doop "Dashboard 17"): tab status, saringan topik, pencarian, paginasi (semua GET, tanpa
 // JavaScript) dan panel Topik. Mengelola topik (urutan, sakelar, topik baru) belum ada (Segera). Izin `konten.kelola`.
 import '../../../styles/pages/dashboard-reservasi.css';
 import '../../../styles/pages/dashboard-jadwal.css';
@@ -69,23 +69,24 @@ const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
 const to = Math.min(page * pageSize, total);
 ---
 
-<Dashboard title="Journal" crumb={['Konten', 'Journal']} active="journal">
+<Dashboard title="Post" crumb={['Konten', 'Post']} active="journal">
   <div class="d-ph">
     <div>
-      <h1>Journal</h1>
+      <h1>Post</h1>
       <p>
-        {counts.semua} cerita · {counts.terbit} terbit · {counts.draf} draf
+        Artikel yang tampil di Journal · {counts.semua} post · {counts.terbit} terbit ·{' '}
+        {counts.draf} draf
       </p>
     </div>
     <div class="d-row">
       <a class="d-bt" data-tone="ghost" href="/journal" target="_blank" rel="noopener">
-        Lihat halaman Jurnal
+        Lihat halaman Journal
       </a>
       <button class="d-bt" type="button" disabled title="Kelola topik segera hadir">
         Kelola topik <span class="d-soon">Segera</span>
       </button>
       <a class="d-bt" data-tone="primary" href="/dashboard/journal/baru">
-        <Icon name="plus" size={16} /> Tulis cerita
+        <Icon name="plus" size={16} /> Tambah post baru
       </a>
     </div>
   </div>
@@ -99,7 +100,7 @@ const to = Math.min(page * pageSize, total);
 
   <form class="r-filters" method="get" action="/dashboard/journal" data-autosubmit>
     {tab !== 'semua' && <input type="hidden" name="tab" value={tab} />}
-    <nav class="d-chips" aria-label="Status cerita">
+    <nav class="d-chips" aria-label="Status post">
       {POST_TABS.map((t) => (
         <a class="d-ch" href={listUrl({ tab: t })} aria-current={t === tab ? 'page' : undefined}>
           <span>{POST_TAB_LABEL[t]}</span>
@@ -111,7 +112,7 @@ const to = Math.min(page * pageSize, total);
       <div class="r-search">
         <Icon name="search" size={16} />
         <label class="d-sr" for="cari">
-          Cari cerita
+          Cari post
         </label>
         <input
           class="r-in"
@@ -150,12 +151,12 @@ const to = Math.min(page * pageSize, total);
   <div class="d-cols">
     <section class="d-pn" aria-labelledby="judul-daftar">
       <header>
-        <h2 id="judul-daftar">{tab === 'semua' ? 'Semua cerita' : POST_TAB_LABEL[tab]}</h2>
+        <h2 id="judul-daftar">{tab === 'semua' ? 'Semua post' : POST_TAB_LABEL[tab]}</h2>
         <span class="d-help">Urut: terakhir diubah</span>
       </header>
       {items.length === 0 ? (
         <div class="d-empty">
-          <b>{anyFilter ? 'Tidak ada cerita yang cocok' : 'Belum ada cerita'}</b>
+          <b>{anyFilter ? 'Tidak ada post yang cocok' : 'Belum ada post'}</b>
           {anyFilter ? (
             <>
               Coba kata kunci atau tab lain.{' '}
@@ -167,7 +168,7 @@ const to = Math.min(page * pageSize, total);
             <>
               Mulai dengan{' '}
               <a class="ac" href="/dashboard/journal/baru">
-                menulis cerita pertama
+                menulis post pertama
               </a>
               .
             </>
@@ -176,7 +177,7 @@ const to = Math.min(page * pageSize, total);
       ) : (
         <>
           <table class="d-tbl j-posts">
-            <caption class="d-sr">Daftar cerita Jurnal</caption>
+            <caption class="d-sr">Daftar post</caption>
             <thead>
               <tr>
                 <th scope="col">Judul dan penulis</th>
@@ -205,7 +206,7 @@ const to = Math.min(page * pageSize, total);
                           {r.authorName ?? r.authorUser ?? 'Tim Arunika Journey'} · {r.readMinutes}{' '}
                           mnt baca
                           {r.destinationName ? ` · ${r.destinationName}` : ''}
-                          {r.featured ? ' · Cerita pilihan' : ''}
+                          {r.featured ? ' · Post pilihan' : ''}
                         </span>
                       </span>
                     </span>
@@ -279,7 +280,7 @@ const to = Math.min(page * pageSize, total);
             <div class="pk-state">
               <span>
                 {t.name}
-                <small>{t.stories} cerita</small>
+                <small>{t.stories} post</small>
               </span>
               <span class="d-sw">
                 <button
@@ -296,8 +297,8 @@ const to = Math.min(page * pageSize, total);
           ))}
         </div>
         <p class="d-note">
-          Topik yang dimatikan tidak muncul di filter halaman Journal, tetapi ceritanya tetap
-          tampil. Mengubah topik dari dashboard segera hadir.
+          Topik yang dimatikan tidak muncul di filter halaman Journal, tetapi postnya tetap tampil.
+          Mengubah topik dari dashboard segera hadir.
         </p>
       </section>
 

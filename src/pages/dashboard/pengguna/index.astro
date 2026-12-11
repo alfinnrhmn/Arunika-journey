@@ -182,7 +182,7 @@ const ROWS: { label: string; sub?: string; cell: (role: Role) => Cell }[] = [
   { label: 'Harga paket', cell: (r) => every(r, ['paket.harga']) },
   {
     label: 'Konten CMS',
-    sub: 'Halaman, Journal, Dokumentasi, Testimoni, Media',
+    sub: 'Halaman, Post, Dokumentasi, Testimoni, Media',
     cell: (r) => every(r, ['konten.kelola']),
   },
   {
