@@ -2,6 +2,7 @@
 import type { Staff } from '../../server/auth/session';
 import Icon from './Icon.astro';
 import { initials } from './lib';
+import { navFor } from './nav';
 
 interface Props {
   staff: Staff;
@@ -9,6 +10,10 @@ interface Props {
   crumb: string[];
 }
 const { staff, crumb } = Astro.props;
+// Pintasan halaman untuk kotak cari: menu yang boleh dilihat peran ini (kosmetik; halaman tetap memeriksa izin).
+const pages = navFor(staff.role).flatMap((g) =>
+  g.items.filter((i) => i.href).map((i) => ({ title: i.label, group: g.label, href: i.href! })),
+);
 ---
 
 <header class="d-tb">
@@ -24,11 +29,17 @@ const { staff, crumb } = Astro.props;
     ))}
   </nav>
   <div class="rt">
-    <!-- Pencarian dan notifikasi ada di desain tetapi fiturnya belum dibangun: digambar, tidak aktif. -->
-    <button type="button" class="d-search" disabled title="Pencarian segera hadir">
+    <button
+      type="button"
+      class="d-search"
+      data-cari-buka
+      aria-haspopup="dialog"
+      aria-label="Cari reservasi, trip, atau halaman"
+      title="Cari (Ctrl K atau /)"
+    >
       <Icon name="search" size={16} />
       <span class="tx">Cari reservasi, trip, atau halaman</span>
-      <span class="d-soon">Segera</span>
+      <kbd class="kb">Ctrl K</kbd>
     </button>
     <a class="d-bt d-lg" href="/" target="_blank" rel="noopener">
       <span class="tx">Lihat website</span> <Icon name="external" size={16} />
@@ -47,3 +58,46 @@ const { staff, crumb } = Astro.props;
     </span>
   </div>
 </header>
+
+<dialog
+  class="d-modal d-cari"
+  id="d-cari"
+  aria-label="Cari di dashboard"
+  data-pages={JSON.stringify(pages)}
+>
+  <div class="d-cari-in">
+    <Icon name="search" size={18} />
+    <label class="d-sr" for="d-cari-q">
+      Cari
+    </label>
+    <input
+      id="d-cari-q"
+      type="search"
+      role="combobox"
+      aria-expanded="true"
+      aria-controls="d-cari-hasil"
+      aria-autocomplete="list"
+      autocomplete="off"
+      maxlength="60"
+      placeholder="Cari kode, nama, trip, atau halaman"
+      data-cari-q
+    />
+    <button class="d-modal-x" type="button" data-dialog-close aria-label="Tutup">
+      <Icon name="close" size={18} />
+    </button>
+  </div>
+  <p class="d-cari-st" role="status" aria-live="polite" data-cari-status></p>
+  <div
+    class="d-cari-hasil"
+    id="d-cari-hasil"
+    role="listbox"
+    aria-label="Hasil pencarian"
+    data-cari-hasil
+  ></div>
+  <footer>
+    <span>
+      <kbd class="kb">↑</kbd> <kbd class="kb">↓</kbd> pilih · <kbd class="kb">Enter</kbd> buka ·{' '}
+      <kbd class="kb">Esc</kbd> tutup
+    </span>
+  </footer>
+</dialog>
