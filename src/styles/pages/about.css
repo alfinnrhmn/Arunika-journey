@@ -385,25 +385,11 @@
   margin-bottom: 12px;
   background: var(--color-dawn-soft);
 }
-.ab-member[data-tone='b'] .ab-member-ph {
-  background: var(--color-line);
-}
-.ab-member[data-tone='c'] .ab-member-ph {
-  background: var(--color-paper);
-}
-.ab-member-ph svg {
+.ab-member-ph img {
   display: block;
   width: 100%;
   height: 100%;
-}
-.ab-member-ph .sun {
-  fill: color-mix(in srgb, var(--color-dawn) 16%, transparent);
-}
-.ab-member-ph .bd {
-  fill: color-mix(in srgb, var(--color-ink-2) 55%, var(--color-line));
-}
-.ab-member-ph .hd {
-  fill: color-mix(in srgb, var(--color-dawn) 55%, var(--color-paper-2));
+  object-fit: cover;
 }
 .ab-member b {
   font-family: var(--font-serif);

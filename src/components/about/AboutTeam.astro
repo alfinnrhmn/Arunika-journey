@@ -1,6 +1,8 @@
 ---
-// Kartu tim contoh: siluet netral di atas warna latar (nama dan jabatan fiktif dari content/about.ts).
+// Kartu tim contoh: foto potret 3:4 (nama, jabatan, dan foto fiktif dari content/about.ts).
 import { aboutTeam } from '../../content/about';
+import { foto } from '../../lib/photo';
+import { photoSize } from '../trips/photo-size';
 ---
 
 <section class="ab-team" id="tim" aria-labelledby="ab-team-h">
@@ -11,15 +13,17 @@ import { aboutTeam } from '../../content/about';
     </h2>
     <p class="ab-sub">{aboutTeam.text}</p>
   </div>
-  <ul class="ab-team-list" tabindex="0" aria-label="Anggota tim (placeholder)">
+  <ul class="ab-team-list" tabindex="0" aria-label="Anggota tim (contoh)">
     {aboutTeam.members.map((m) => (
-      <li class="ab-member" data-tone={m.tone}>
-        <div class="ab-member-ph" aria-hidden="true">
-          <svg viewBox="0 0 120 160" focusable="false">
-            <circle class="sun" cx="60" cy="74" r="46" />
-            <path class="bd" d="M14 160c2-34 20-52 46-52s44 18 46 52z" />
-            <circle class="hd" cx="60" cy="64" r="22" />
-          </svg>
+      <li class="ab-member">
+        <div class="ab-member-ph">
+          <img
+            src={foto(m.foto)}
+            {...photoSize(m.foto)}
+            loading="lazy"
+            decoding="async"
+            alt={m.alt}
+          />
         </div>
         <b>{m.name}</b>
         <span>{m.role}</span>
