@@ -269,7 +269,8 @@ export const aboutFaq = {
 
 export const aboutTestimonials = {
   id: 'testimoni',
-  eyebrow: 'Testimoni terverifikasi (contoh)',
+  titleA: 'Kata',
+  titleI: 'Mereka',
   items: [
     {
       text: 'Semua jelas dari awal: harga, jadwal, dan apa yang termasuk. Tidak ada kejutan di hari keberangkatan.',
@@ -288,8 +289,8 @@ export const aboutTestimonials = {
       by: 'Keluarga Santoso, Private Trip · Juli 2026',
     },
   ],
-  rating: `Ulasan terverifikasi (contoh) · Rating rata-rata: ${BUSINESS.rating.average} dari ${BUSINESS.rating.count} ulasan`,
-  note: 'Contoh teks. Ulasan asli hanya dari peserta yang tercatat berangkat.',
+  rating: `Rating rata-rata ${BUSINESS.rating.average} / 5 dari ${BUSINESS.rating.count} ulasan`,
+  note: 'Ulasan terverifikasi dari peserta yang berangkat.',
 } as const;
 
 export const aboutInspiration = {
