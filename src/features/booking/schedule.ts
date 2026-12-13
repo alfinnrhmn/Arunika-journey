@@ -6,6 +6,8 @@ import { calcPrice, type PriceResult } from '../pricing/pricing';
 import { seatsLeft } from '../schedules/seats';
 import { BookingError } from './errors';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export interface BookableSchedule {
   schedule: typeof tripSchedules.$inferSelect;
   trip: typeof trips.$inferSelect;
@@ -16,6 +18,8 @@ export async function loadSchedule(
   db: Executor,
   scheduleId: string,
 ): Promise<BookableSchedule | null> {
+  // Nilai dari URL atau form bisa apa saja; Postgres menolak teks yang bukan UUID dengan galat.
+  if (!UUID.test(scheduleId)) return null;
   const [row] = await db
     .select({ schedule: tripSchedules, trip: trips })
     .from(tripSchedules)
