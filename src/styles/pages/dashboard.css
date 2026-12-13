@@ -499,6 +499,8 @@ a.d-ni:hover {
   gap: 16px;
 }
 .d-st {
+  /* Angka besar mengecil mengikuti lebar kartunya (cqi), jadi rupiah tidak keluar kartu. */
+  container-type: inline-size;
   background: var(--color-dash-surface);
   border: 1px solid var(--color-dash-border);
   border-radius: 12px;
@@ -516,13 +518,13 @@ a.d-st:hover {
   color: var(--color-dash-muted);
 }
 .d-st .v {
-  font-size: 32px;
+  font-size: clamp(18px, 14cqi, 32px);
   line-height: 38px;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
 .d-st .v.sm {
-  font-size: 26px;
+  font-size: clamp(16px, 12cqi, 26px);
 }
 .d-st .n {
   align-self: flex-start;
@@ -1207,6 +1209,7 @@ select.r-in:open {
   display: block;
 }
 .d-date > input:not(.d-date-src) {
+  width: 100%;
   padding-right: 40px;
 }
 .d-date-btn {
@@ -1320,6 +1323,101 @@ select.r-in:open {
   align-self: flex-start;
 }
 
+/* ---- Desktop di bawah lebar desain (di bawah 1440px) ----
+   Sidebar masih tampil, jadi ruang isi lebih sempit daripada desain: baris alat boleh patah dan lebar kolom tabel
+   mengikuti isinya (persen tetap membuat sel saling menimpa). Bila isi tabel tetap lebih lebar dari panelnya, tabel
+   digeser mendatar. Kedua blok ini harus sebelum blok layar sempit di bawah. */
+@media (max-width: 1439px) {
+  .d-cr {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .d-ph,
+  .d-tools,
+  .d-chips,
+  .d-tools .d-row {
+    flex-wrap: wrap;
+  }
+  .d-body .d-content .d-pn {
+    position: relative;
+    overflow-x: auto;
+  }
+  .d-body .d-content table.d-tbl {
+    table-layout: auto;
+  }
+  .d-body .d-content .d-tbl :is(th, td) {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .d-body .d-content .d-tbl :is(th, td):first-child {
+    padding-left: 16px;
+  }
+  .d-body .d-content .d-tbl :is(th, td):last-child {
+    padding-right: 16px;
+  }
+  /* "anywhere" pada lebar otomatis memecah kata per huruf di kolom Log audit. */
+  .d-body .d-content .a-tbl td {
+    overflow-wrap: break-word;
+  }
+  /* Jadwal, Pelunasan, dan Pengguna paling banyak kolomnya: jarak antarsel dirapatkan, tanggal dan lencana boleh
+     patah dua baris, dan batang kuota disembunyikan (angkanya tetap ada). */
+  .d-body .d-content :is(.j-tbl, .p-lunas, .u-tbl, .rk-tbl, .k-tbl, .a-tbl) :is(th, td):not(:first-child, :last-child) {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .d-body .d-content :is(.j-tbl, .u-tbl, .rk-tbl, .k-tbl, .a-tbl) :is(th, td):first-child {
+    padding-left: 12px;
+  }
+  .d-body .d-content :is(.j-tbl, .u-tbl, .rk-tbl, .k-tbl, .a-tbl) :is(th, td):last-child {
+    padding-right: 12px;
+  }
+  .d-body .d-content :is(.u-tbl, .rk-tbl, .k-tbl) :is(.d-bt, .d-bg, td) {
+    white-space: normal;
+  }
+  .d-body .d-content .j-tbl td .sub {
+    white-space: nowrap;
+  }
+  .d-body .d-content .j-tbl .j-track {
+    display: none;
+  }
+  .d-body .d-content .p-lunas :is(td:not(.num), .d-bg, .d-bt) {
+    white-space: normal;
+  }
+}
+/* Sidebar masih tampil: kotak cari mengalah dulu supaya nama halaman di breadcrumb tidak terpotong. */
+@media (min-width: 1024px) and (max-width: 1439px) {
+  .d-tb .rt {
+    flex: 0 100 auto;
+  }
+  .d-search {
+    flex: 0 1 340px;
+    min-width: 180px;
+  }
+}
+/* Ruang paling sempit dengan sidebar: kolom yang isinya terbaca dari kolom lain disembunyikan agar tombol aksi
+   tetap terlihat. Teks sakelar sama dengan lencana status; total dan DP ada di halaman reservasi. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .d-body .d-content .j-tbl .d-sw > span {
+    display: none;
+  }
+  .d-body .d-content .p-lunas :is(th, td):is(:nth-child(3), :nth-child(4)) {
+    display: none;
+  }
+}
+/* Di bawah 1280px kolom ditumpuk dan kartu angka dua sebaris. */
+@media (max-width: 1279px) {
+  /* Editor cerita (.pf) punya aturan kolomnya sendiri. */
+  .d-body .d-content .d-cols:not(.pf) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .d-body .d-content .d-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* ---- Layar sempit (tablet dan ponsel) ----
    Desain dashboard hanya ada untuk desktop; di bawah 1024px sidebar menjadi menu buka-tutup, kolom ditumpuk,
    dan tabel digeser mendatar di dalam panelnya. Tetap di akhir berkas agar menang atas aturan di atas. */
@@ -1423,7 +1521,7 @@ select.r-in:open {
   }
   /* Nominal rupiah panjang tidak muat di kartu dua kolom dengan ukuran desktop. */
   .d-st .v {
-    font-size: 20px;
+    font-size: clamp(16px, 14cqi, 20px);
     overflow-wrap: anywhere;
   }
 }
