@@ -6,7 +6,7 @@ import { isTripCategory } from './categories';
  * ulang parameter. Antar kelompok berlaku DAN, di dalam satu kelompok berlaku ATAU. Bulan dan ketersediaan kuota
  * berlaku pada jadwal yang sama: paket cocok bila ada SATU jadwal mendatang yang memenuhi keduanya.
  *
- * Parameter: kategori (kunci), lokasi (nama wilayah), bulan (YYYY-MM), kuota (tersedia | hampir), durasi (1 | 2 | 3 | 4),
+ * Parameter: kategori (kunci), lokasi (nama wilayah), destinasi (slug), bulan (YYYY-MM), kuota (tersedia | hampir), durasi (1 | 2 | 3 | 4),
  * harga (kunci pita), pilihan (teks lencana). Nilai yang tidak dikenal dibuang, bukan galat.
  */
 export const KUOTA_OPTIONS = [
@@ -32,6 +32,7 @@ export const HARGA_OPTIONS = [
 export interface TripFilter {
   kategori: string[];
   lokasi: string[];
+  destinasi: string[];
   bulan: string[];
   kuota: string[];
   durasi: string[];
@@ -42,6 +43,7 @@ export interface TripFilter {
 export const FILTER_KEYS = [
   'kategori',
   'lokasi',
+  'destinasi',
   'bulan',
   'kuota',
   'durasi',
@@ -51,13 +53,23 @@ export const FILTER_KEYS = [
 
 const MAX_VALUES = 12;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const SLUG = /^[a-z0-9-]+$/;
 const known = (options: readonly { key: string }[]) => (v: string) =>
   options.some((o) => o.key === v);
 
 const unique = (list: string[]) => [...new Set(list)].slice(0, MAX_VALUES);
 
 export function emptyFilter(): TripFilter {
-  return { kategori: [], lokasi: [], bulan: [], kuota: [], durasi: [], harga: [], pilihan: [] };
+  return {
+    kategori: [],
+    lokasi: [],
+    destinasi: [],
+    bulan: [],
+    kuota: [],
+    durasi: [],
+    harga: [],
+    pilihan: [],
+  };
 }
 
 export function parseTripFilter(params: URLSearchParams): TripFilter {
@@ -65,6 +77,7 @@ export function parseTripFilter(params: URLSearchParams): TripFilter {
   return {
     kategori: all('kategori').filter(isTripCategory),
     lokasi: all('lokasi').filter(Boolean),
+    destinasi: all('destinasi').filter((v) => SLUG.test(v)),
     bulan: all('bulan').filter((v) => MONTH.test(v)),
     kuota: all('kuota').filter(known(KUOTA_OPTIONS)),
     durasi: all('durasi').filter(known(DURASI_OPTIONS)),
@@ -92,6 +105,8 @@ export interface FilterableSchedule {
 export interface FilterableTrip {
   categories: readonly string[];
   region: string | null;
+  /** Slug destinasi paket. */
+  destination?: string | null;
   durationDays: number;
   basePrice: number;
   badge: string | null;
@@ -121,6 +136,8 @@ export function matchingSchedules<S extends FilterableSchedule>(
 export function matchesTripFilter(trip: FilterableTrip, f: TripFilter): boolean {
   if (f.kategori.length > 0 && !f.kategori.some((k) => trip.categories.includes(k))) return false;
   if (f.lokasi.length > 0 && !(trip.region && f.lokasi.includes(trip.region))) return false;
+  if (f.destinasi.length > 0 && !(trip.destination && f.destinasi.includes(trip.destination)))
+    return false;
   if (f.durasi.length > 0) {
     const ok = f.durasi.some((k) =>
       DURASI_OPTIONS.find((o) => o.key === k)?.test(trip.durationDays),
