@@ -92,6 +92,20 @@ function enhance(source: HTMLInputElement) {
     }
   });
 
+  // Kolom asli dikosongkan bila teksnya salah, sedangkan server membaca kosong sebagai "pakai bawaan". Jadi form
+  // ditahan di sini, termasuk form ber-`novalidate` yang tidak diperiksa browser.
+  source.form?.addEventListener(
+    'submit',
+    (event) => {
+      if (!text.isConnected || !text.validity.customError) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      text.reportValidity();
+      text.focus();
+    },
+    true,
+  );
+
   // Pemilih kalender bawaan: tanggal yang dipilih mengisi kolom teks.
   source.addEventListener('change', (event) => {
     if (event.isTrusted === false && document.activeElement === text) return;
