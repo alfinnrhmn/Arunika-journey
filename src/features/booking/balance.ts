@@ -138,6 +138,26 @@ export async function paidAndRest(db: Executor, bookingId: string, total: number
   return { paid, rest: Math.max(0, total - paid), received, refunded };
 }
 
+/**
+ * Ada refund yang belum selesai (menunggu Owner, atau disetujui tetapi belum ditransfer). `paidAndRest` hanya
+ * mengurangi refund `processed`, jadi selama ada yang terbuka, menghitung ulang harga akan menganggap uang yang sama
+ * masih ada dan mengajukannya untuk direfund lagi. Ubah peserta dan pindah jadwal menunggu refund itu selesai.
+ */
+export async function hasOpenRefund(db: Executor, bookingId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: refunds.id })
+    .from(refunds)
+    .innerJoin(payments, eq(payments.id, refunds.paymentId))
+    .where(
+      and(
+        eq(payments.bookingId, bookingId),
+        inArray(refunds.status, ['pending_approval', 'approved']),
+      ),
+    )
+    .limit(1);
+  return !!row;
+}
+
 // ------------------------------------------------------------------------------------------------
 // Pelanggan: unggah bukti pelunasan
 // ------------------------------------------------------------------------------------------------

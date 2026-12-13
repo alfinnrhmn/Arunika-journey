@@ -6,7 +6,7 @@ import type { Executor } from '../../server/db/codes';
 import { bookings, payments, tripSchedules, trips } from '../../server/db/schema';
 import { queueEmail } from '../../server/outbox';
 import { holdSeats, releaseSeats } from '../schedules/quota';
-import { computeBalanceDueDate, paidAndRest } from './balance';
+import { computeBalanceDueDate, hasOpenRefund, paidAndRest } from './balance';
 import { REASON_MAX, REASON_MIN, requestRefundsWithin } from './cancel';
 import { BookingError } from './errors';
 import { planMove, type MovePlan, type MovePlanInput } from './move-plan';
@@ -81,7 +81,7 @@ export async function listMovableSchedules(
   booking: MovableBooking,
   now: Date = new Date(),
 ): Promise<MovableSchedule[]> {
-  if (!booking.scheduleId) return [];
+  if (!booking.scheduleId || (await hasOpenRefund(db, booking.id))) return [];
   const [current] = await db
     .select({
       tripId: tripSchedules.tripId,
@@ -164,6 +164,12 @@ export async function moveBookingWithin(
     throw new BookingError(
       'cancel_blocked',
       'Ada bukti pembayaran yang belum diverifikasi. Putuskan dulu sebelum memindahkan jadwal.',
+    );
+  }
+  if (await hasOpenRefund(tx, booking.id)) {
+    throw new BookingError(
+      'refund_open',
+      'Masih ada refund yang belum selesai. Putuskan dan transfer dulu sebelum memindahkan jadwal.',
     );
   }
   if (input.targetScheduleId === booking.scheduleId) {

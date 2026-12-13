@@ -79,6 +79,7 @@ export function uiStateFor(error: BookingError): BookingUiState {
     case 'proof_invalid':
     case 'invalid_state':
     case 'cancel_blocked':
+    case 'refund_open':
     case 'refund_invalid':
     case 'refund_state':
     case 'reason_required':

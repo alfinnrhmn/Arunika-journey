@@ -218,6 +218,10 @@ const CANCEL_ERRORS: Record<string, Flash> = {
     tone: 'bad',
     text: 'Ada bukti pembayaran yang menunggu verifikasi. Putuskan di antrean Pembayaran dulu. Tidak ada yang diubah.',
   },
+  refund: {
+    tone: 'bad',
+    text: 'Masih ada refund yang belum selesai untuk reservasi ini. Putuskan dan transfer dulu, baru pindahkan jadwal. Tidak ada yang diubah.',
+  },
   'kirim-jeda': {
     tone: 'bad',
     text: 'Email yang sama baru saja diantrekan untuk reservasi ini. Tunggu 5 menit sebelum mengirim ulang.',
