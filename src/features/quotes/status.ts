@@ -104,13 +104,15 @@ async function lookupBooking(db: Db, requestId: string): Promise<LookupBooking |
     .orderBy(desc(bookings.createdAt))
     .limit(1);
   if (!b) return null;
-  const [dp] = await db
+  const [latest, previous] = await db
     .select({ status: payments.status })
     .from(payments)
     .where(and(eq(payments.bookingId, b.id), eq(payments.kind, 'dp')))
     .orderBy(desc(payments.createdAt))
-    .limit(1);
-  const state = dp?.status;
+    .limit(2);
+  // Penolakan bukti membuat tagihan DP baru; selama bukti baru belum diunggah, keadaannya tetap "ditolak".
+  const state =
+    latest?.status === 'pending' && previous?.status === 'rejected' ? 'rejected' : latest?.status;
   const paid = state === 'paid' || state === 'refunded' || state === 'partially_refunded';
   return {
     code: b.code,
