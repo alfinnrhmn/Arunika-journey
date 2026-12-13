@@ -538,6 +538,16 @@ describe('pembayaran DP booking Private Trip', () => {
     expect(pays.map((p) => p.status)).toEqual(['rejected', 'pending']);
     expect(pays[1]!.amount).toBe(pays[0]!.amount);
     expect((await request(x.id)).status).toBe('converted');
+    // Pelanggan dan staf tetap melihat "ditolak", bukan tagihan baru yang masih kosong.
+    const seen = await findRequestForLookup(db(), {
+      code: (await request(x.id)).code,
+      email: x.email,
+    });
+    expect(seen!.booking!.dp).toBe('rejected');
+    expect((await findBookingForRequest(db(), x.id))!.dpPayment).toEqual({
+      id: x.paymentId,
+      status: 'rejected',
+    });
 
     // Pelanggan mengunggah ulang, admin menyetujui.
     await submitProof(db(), memoryStorage(), {

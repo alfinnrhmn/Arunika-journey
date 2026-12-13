@@ -63,6 +63,8 @@ export async function listPayments(
       kind: payments.kind,
       amount: payments.amount,
       updatedAt: payments.updatedAt,
+      // Waktu unggah bukti; `updatedAt` berubah lagi saat pembayaran diputuskan.
+      proofAt: media.createdAt,
       verifiedAt: payments.verifiedAt,
       proofMediaId: payments.proofMediaId,
       bookingId: bookings.id,
@@ -82,9 +84,14 @@ export async function listPayments(
     .leftJoin(trips, eq(trips.id, tripSchedules.tripId))
     .leftJoin(proposals, eq(proposals.id, bookings.proposalId))
     .leftJoin(quoteRequests, eq(quoteRequests.id, proposals.quoteRequestId))
+    .leftJoin(media, eq(media.id, payments.proofMediaId))
     .where(inArray(payments.status, [...TAB_STATUSES[tab]]))
     // Antrean: yang paling lama menunggu di atas (FIFO). Riwayat: yang terbaru di atas.
-    .orderBy(tab === 'verifikasi' ? asc(payments.updatedAt) : desc(payments.updatedAt))
+    .orderBy(
+      tab === 'verifikasi'
+        ? asc(sql`coalesce(${media.createdAt}, ${payments.updatedAt})`)
+        : desc(payments.updatedAt),
+    )
     .limit(limit);
 
   return rows.map((r) => ({
@@ -92,7 +99,7 @@ export async function listPayments(
     status: r.status,
     kind: r.kind,
     amount: r.amount,
-    submittedAt: r.updatedAt,
+    submittedAt: r.proofAt ?? r.updatedAt,
     decidedAt: r.verifiedAt,
     bookingId: r.bookingId,
     code: r.code,
@@ -180,7 +187,7 @@ export async function getPaymentReview(
       .orderBy(asc(bookingParticipants.position)),
     p.proofMediaId
       ? db
-          .select({ mime: media.mime, size: media.size })
+          .select({ mime: media.mime, size: media.size, createdAt: media.createdAt })
           .from(media)
           .where(and(eq(media.id, p.proofMediaId)))
           .then((r) => r[0] ?? null)
@@ -201,7 +208,7 @@ export async function getPaymentReview(
       kind: p.kind,
       method: p.method,
       amount: p.amount,
-      submittedAt: p.updatedAt,
+      submittedAt: proof?.createdAt ?? p.updatedAt,
       decidedAt: p.verifiedAt,
       bookingId: p.b.id,
       code: p.b.code,
@@ -226,7 +233,7 @@ export async function getPaymentReview(
       createdAt: p.b.createdAt,
     },
     participants: people,
-    proof,
+    proof: proof && { mime: proof.mime, size: proof.size },
     decidedBy: decider?.name ?? null,
   };
 }
@@ -245,8 +252,10 @@ export async function getProofFile(db: Executor, paymentId: string) {
 export async function paymentStats(db: Executor, now: Date = new Date()) {
   const today = todayInJakarta(now);
   const decided = sql`to_char(${payments.verifiedAt} at time zone 'Asia/Jakarta', 'YYYY-MM-DD')`;
-  const todayPaid = sql`${payments.status} = 'paid' and ${decided} = ${today}`;
-  const monthDp = sql`${payments.status} = 'paid' and ${payments.kind} = 'dp' and left(${decided}, 7) = ${today.slice(0, 7)}`;
+  // Uang yang pernah diterima: termasuk yang kemudian dikembalikan sebagian atau seluruhnya.
+  const received = sql`${payments.status} in ('paid', 'partially_refunded', 'refunded')`;
+  const todayPaid = sql`${received} and ${decided} = ${today}`;
+  const monthDp = sql`${received} and ${payments.kind} = 'dp' and left(${decided}, 7) = ${today.slice(0, 7)}`;
   const [row] = await db
     .select({
       terverifikasi: sql<string>`count(*) filter (where ${payments.status} = 'paid')`,

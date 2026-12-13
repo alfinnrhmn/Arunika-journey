@@ -192,12 +192,15 @@ export async function findBookingForRequest(db: Executor, requestId: string) {
     .orderBy(desc(bookings.createdAt))
     .limit(1);
   if (!row) return null;
-  const [dpPayment] = await db
+  const [latest, previous] = await db
     .select({ id: payments.id, status: payments.status })
     .from(payments)
     .where(and(eq(payments.bookingId, row.id), eq(payments.kind, 'dp')))
     .orderBy(desc(payments.createdAt))
-    .limit(1);
+    .limit(2);
+  // Setelah penolakan ada tagihan DP baru yang masih kosong; yang perlu dilihat staf adalah bukti yang ditolak.
+  const dpPayment =
+    latest?.status === 'pending' && previous?.status === 'rejected' ? previous : latest;
   return { ...row, dpPayment: dpPayment ?? null };
 }
 
