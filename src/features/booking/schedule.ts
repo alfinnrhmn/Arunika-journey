@@ -47,10 +47,20 @@ export function bookability(
   >,
   now: Date = new Date(),
 ): Bookability {
+  return bookabilityOn(schedule, todayInJakarta(now));
+}
+
+/** Sama dengan `bookability`, untuk pemanggil yang sudah memegang tanggal hari ini (YYYY-MM-DD, Asia/Jakarta). */
+export function bookabilityOn(
+  schedule: Pick<
+    typeof tripSchedules.$inferSelect,
+    'status' | 'departureDate' | 'bookingCutoffDays'
+  >,
+  today: string,
+): Bookability {
   // Penuh bukan "tidak tersedia": pelanggan masih bisa memilih jadwal lain, jadi dipetakan ke Kuota tidak mencukupi.
   if (schedule.status === 'full') return 'full';
   if (schedule.status !== 'open') return 'not_open';
-  const today = todayInJakarta(now);
   if (schedule.departureDate < today) return 'past';
   if (
     schedule.bookingCutoffDays > 0 &&

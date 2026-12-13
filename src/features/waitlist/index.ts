@@ -48,13 +48,8 @@ export class WaitlistError extends Error {
   }
 }
 
-/** Paket punya jadwal yang tampil bisa dipesan di halaman trip (terbuka, masih ada kursi, belum berangkat). */
-const publicBookable = (today: string) => sql`exists (
-  select 1 from trip_schedules s
-  where s.trip_id = "trips"."id" and s.status = 'open' and s.seats_taken < s.capacity
-    and s.departure_date >= ${today}::date)`;
-
-/** Ketat: juga belum lewat batas pesan (H-n), sama dengan `bookability` di alur booking. */
+/** Paket punya jadwal yang bisa dipesan (terbuka, masih ada kursi, belum lewat batas pesan H-n), sama dengan
+ *  `bookability` di alur booking dan halaman trip. */
 const strictlyBookable = (today: string) => sql`exists (
   select 1 from trip_schedules s
   where s.trip_id = "trips"."id" and s.status = 'open' and s.seats_taken < s.capacity
@@ -72,7 +67,7 @@ export async function joinWaitlist(
 
   return db.transaction(async (tx) => {
     const [trip] = await tx
-      .select({ id: trips.id, open: sql<boolean>`${publicBookable(today)}` })
+      .select({ id: trips.id, open: sql<boolean>`${strictlyBookable(today)}` })
       .from(trips)
       .where(
         and(
