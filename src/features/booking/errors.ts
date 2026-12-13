@@ -26,6 +26,8 @@ export type BookingErrorCode =
   | 'proof_invalid'
   /** Pembatalan ditahan: ada bukti pembayaran yang belum diverifikasi (putuskan dulu). */
   | 'cancel_blocked'
+  /** Ubah peserta / pindah jadwal ditahan: ada refund yang belum diputuskan atau belum ditransfer. */
+  | 'refund_open'
   /** Nominal refund tidak valid (di luar yang sudah dibayar, atau belum ditentukan). */
   | 'refund_invalid'
   /** Keputusan refund tidak bisa dijalankan pada status sekarang. */

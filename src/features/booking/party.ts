@@ -12,7 +12,7 @@ import {
 } from '../../server/db/schema';
 import { queueEmail } from '../../server/outbox';
 import { holdSeats, releaseSeats } from '../schedules/quota';
-import { computeBalanceDueDate, paidAndRest } from './balance';
+import { computeBalanceDueDate, hasOpenRefund, paidAndRest } from './balance';
 import { cancellationQuote, REASON_MAX, REASON_MIN, requestRefundsWithin } from './cancel';
 import { BookingError } from './errors';
 import { ADULT_LABEL, planPartyChange, type PartyPlan } from './party-plan';
@@ -90,6 +90,13 @@ async function prepare(
     throw new BookingError(
       'cancel_blocked',
       'Ada bukti pembayaran yang belum diverifikasi. Putuskan dulu sebelum mengubah peserta.',
+    );
+  }
+
+  if (await hasOpenRefund(exec, booking.id)) {
+    throw new BookingError(
+      'refund_open',
+      'Masih ada refund yang belum selesai. Putuskan dan transfer dulu sebelum mengubah peserta.',
     );
   }
 

@@ -90,6 +90,32 @@ export async function submitProof(
   await storage.put(key, input.data, input.mime);
 
   return db.transaction(async (tx) => {
+    // Periksa ulang dengan baris terkunci: admin bisa memutuskan pembayaran, atau penyapu menghanguskan masa tahan,
+    // selagi berkas diunggah. Urutan kunci pembayaran lalu booking sama dengan persetujuan dan penolakan.
+    const [open] = await tx
+      .select({ status: payments.status })
+      .from(payments)
+      .where(eq(payments.id, payment.id))
+      .for('update');
+    const [fresh] = await tx
+      .select({ status: bookings.status, holdExpiresAt: bookings.holdExpiresAt })
+      .from(bookings)
+      .where(eq(bookings.id, booking.id))
+      .for('update');
+    if (fresh?.status !== 'pending_payment') {
+      throw new BookingError('invalid_state', 'Booking ini tidak sedang menunggu pembayaran', {
+        status: fresh?.status,
+      });
+    }
+    if (!fresh.holdExpiresAt || fresh.holdExpiresAt <= now) {
+      throw new BookingError('hold_expired', 'Batas waktu pembayaran sudah lewat');
+    }
+    if (open?.status !== 'pending' && open?.status !== 'needs_verification') {
+      throw new BookingError('invalid_state', 'Tagihan DP ini sudah diputuskan', {
+        status: open?.status,
+      });
+    }
+
     const [file] = await tx
       .insert(media)
       .values({ storageKey: key, mime: input.mime, size: input.data.length, tags: ['bukti-bayar'] })
@@ -103,7 +129,7 @@ export async function submitProof(
       action: 'payment.proof_submitted',
       entity: 'payment',
       entityId: payment.id,
-      before: { status: payment.status },
+      before: { status: open.status },
       after: { status: 'needs_verification', bookingCode: booking.code },
     });
     return { payment: updated!, mediaId: file!.id };

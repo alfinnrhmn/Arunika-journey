@@ -6,7 +6,7 @@ import { guard, isUuid, seeOther } from '../../../../server/auth/guard';
 /**
  * Memindahkan reservasi ke jadwal lain dari paket yang sama (izin `reservasi.kelola`). Domain memutuskan apakah
  * pemindahan sah dan memegang semua aturan kursi, harga, dan batas pelunasan. Hasil lewat redirect 303 dengan kunci
- * tetap: `hasil=dipindah` atau `galat=alasan|pindah|kuota|antrean|status|tidak-ditemukan`.
+ * tetap: `hasil=dipindah` atau `galat=alasan|pindah|kuota|antrean|refund|status|tidak-ditemukan`.
  */
 export const POST: APIRoute = async ({ params, request, locals }) => {
   const g = guard(locals, 'reservasi.kelola');
@@ -45,6 +45,7 @@ export const POST: APIRoute = async ({ params, request, locals }) => {
       schedule_not_found: 'pindah',
       quota_insufficient: 'kuota',
       cancel_blocked: 'antrean',
+      refund_open: 'refund',
       booking_not_found: 'tidak-ditemukan',
     };
     return back(`galat=${KEY[result.error.code] ?? 'status'}`);
