@@ -13,7 +13,7 @@ export type InlineNode =
 const TOKEN = /\*\*([^*]+)\*\*|\*([^*]+)\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
 
 function safeHref(href: string): string | null {
-  if (href.startsWith('/') && !href.startsWith('//')) return href;
+  if (href.startsWith('/') && !/^\/[/\\]/.test(href)) return href;
   if (href.startsWith('#')) return href;
   if (/^https:\/\/[^\s]+$/.test(href)) return href;
   return null;

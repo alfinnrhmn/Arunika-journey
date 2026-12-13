@@ -75,7 +75,7 @@ const wa = picked?.phone ? whatsappLink(picked.phone) : null;
     </div>
     <div class="d-row">
       {view === 'tunggu' && tripId ? (
-        <a class="d-bt" href={`/dashboard/paket/${tripId}/beri-tahu.csv`}>
+        <a class="d-bt" href={`/dashboard/paket/${tripId}/beri-tahu.csv`} download>
           <Icon name="download" size={16} /> Ekspor CSV
         </a>
       ) : (

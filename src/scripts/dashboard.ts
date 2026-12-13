@@ -17,6 +17,16 @@ document.addEventListener('click', (event) => {
   target.focus();
 });
 
+// Halaman yang dipulihkan tombol "kembali" tidak boleh membawa tombol kirim yang masih nonaktif.
+window.addEventListener('pageshow', (event) => {
+  if (!event.persisted) return;
+  for (const form of document.querySelectorAll<HTMLFormElement>('form[data-once]')) {
+    for (const b of form.elements) {
+      if (b instanceof HTMLButtonElement && b.type === 'submit') b.disabled = false;
+    }
+  }
+});
+
 onPage(() => {
   for (const box of document.querySelectorAll<HTMLElement>('[data-presets]')) box.hidden = false;
   for (const form of document.querySelectorAll<HTMLFormElement>('form[data-once]')) {

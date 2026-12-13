@@ -38,7 +38,7 @@ const photoLabel = (m: MediaChoice) =>
 ---
 
 <div class="d-cols">
-  <form class="j-form" id="dest-form" method="post" action={action} data-once>
+  <form class="j-form" id="dest-form" method="post" action={action} data-once data-astro-reload>
     {aksi && <input type="hidden" name="aksi" value={aksi} />}
     <section class="d-pn" aria-labelledby="h-info">
       <header>

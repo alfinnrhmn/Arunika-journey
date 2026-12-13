@@ -20,7 +20,8 @@ const LINK = /^\[([^\]]+)\]\(([^)\s]+)\)/;
 
 export function safeHref(href: string): string | null {
   if (href.length > MAX_HREF) return null;
-  if (href.startsWith('/') && !href.startsWith('//')) return href;
+  // Browser membaca "/\\" sama dengan "//" (menuju domain lain).
+  if (href.startsWith('/') && !/^\/[/\\]/.test(href)) return href;
   if (href.startsWith('#') && href.length > 1) return href;
   if (/^https?:\/\/[^\s]+$/i.test(href)) return href;
   if (/^(mailto:|tel:)[^\s]+$/i.test(href)) return href;
@@ -65,6 +66,17 @@ function parse(src: string, bad: string[] | null): RichNode[] {
       buf += src[i + 1];
       i += 2;
       continue;
+    }
+    // `***a** b*`: miring yang diawali tebal. Dipakai bila penutup miringnya menyisakan penanda tebal yang lengkap.
+    if (src.startsWith('***', i)) {
+      const end = findClose(src, i + 1, '*');
+      const inner = end === -1 ? '' : src.slice(i + 1, end);
+      if (inner && !padded(inner) && (inner.match(/\*\*/g)?.length ?? 0) % 2 === 0) {
+        flush();
+        out.push({ t: 'i', c: parse(inner, bad) });
+        i = end + 1;
+        continue;
+      }
     }
     const mark = src.startsWith('**', i)
       ? '**'
