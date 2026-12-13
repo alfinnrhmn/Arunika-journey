@@ -24,17 +24,31 @@ const siteKey = turnstileSiteKey();
 )}
 
 <script>
-  // Dibundel sekali per halaman walau komponen dipakai beberapa kali; api.js hanya dimuat bila ada widget.
-  if (
-    document.querySelector('.cf-turnstile') &&
-    !document.querySelector('script[data-turnstile]')
-  ) {
-    const s = document.createElement('script');
-    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
-    s.async = true;
-    s.dataset.turnstile = '';
-    document.head.append(s);
-  }
+  type Turnstile = { render: (el: HTMLElement, options: Record<string, string>) => unknown };
+
+  // Dibundel sekali walau komponen dipakai beberapa kali. Di dashboard (ClientRouter) skrip ini tidak dijalankan ulang
+  // setelah pindah halaman, jadi widget di dokumen baru dipasang lewat `astro:page-load`.
+  const mount = () => {
+    const boxes = document.querySelectorAll<HTMLElement>('.cf-turnstile');
+    if (!boxes.length) return;
+    const api = (window as unknown as { turnstile?: Turnstile }).turnstile;
+    if (api) {
+      for (const box of boxes) {
+        if (box.childElementCount) continue;
+        const { sitekey = '', action = '', language = '', theme = '', size = '' } = box.dataset;
+        api.render(box, { sitekey, action, language, theme, size });
+      }
+    } else if (!document.querySelector('script[data-turnstile]')) {
+      // api.js memasang sendiri widget yang sudah ada saat ia selesai dimuat.
+      const s = document.createElement('script');
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+      s.async = true;
+      s.dataset.turnstile = '';
+      document.head.append(s);
+    }
+  };
+  mount();
+  document.addEventListener('astro:page-load', mount);
 </script>
 
 <style>
