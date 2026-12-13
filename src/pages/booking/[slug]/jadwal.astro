@@ -125,6 +125,10 @@ const selected =
   open[0] ??
   null;
 const failed = flow?.schedules.find((s) => s.id === scheduleId) ?? null;
+// Tautan atau draf ke tanggal yang sudah tidak bisa dipesan: beri tahu bahwa tanggalnya diganti, jangan diam-diam.
+if (Astro.request.method === 'GET' && failed && !failed.open && selected) {
+  formError = `Jadwal ${formatDateShort(failed.departureDate)} sudah tidak bisa dipesan. Tanggal lain yang tersedia sudah kami pilihkan, silakan periksa kembali.`;
+}
 // Jadwal yang gagal bisa saja sudah keluar dari daftar katalog (baru ditutup): ambil tanggalnya langsung.
 const failedRow =
   flow && !failed && view.kind !== 'form' && scheduleId ? await loadSchedule(db, scheduleId) : null;

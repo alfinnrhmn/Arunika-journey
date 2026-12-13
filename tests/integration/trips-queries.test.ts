@@ -181,6 +181,31 @@ describe('listOpenTrips', () => {
     expect(items.find((i) => i.slug === trip.slug)?.next?.departureDate).toBe('2027-01-09');
   });
 
+  it('jadwal yang sudah lewat batas pemesanan tidak jadi jadwal terdekat, dan di detail ditandai ditutup', async () => {
+    const p = `cut-${uid()}`;
+    const trip = await publishedTrip(p);
+    // TODAY 2026-11-24: berangkat 26 Nov dengan batas H-3 sudah ditutup.
+    await makeSchedule(trip.id, {
+      departureDate: '2026-11-26',
+      returnDate: '2026-11-27',
+      bookingCutoffDays: 3,
+    });
+    await makeSchedule(trip.id, {
+      departureDate: '2027-01-09',
+      returnDate: '2027-01-10',
+      bookingCutoffDays: 3,
+    });
+
+    const { items } = await listOpenTrips(getDb(), { limit: 1000, today: TODAY });
+    expect(items.find((i) => i.slug === trip.slug)?.next?.departureDate).toBe('2027-01-09');
+
+    const detail = await getTripDetail(getDb(), trip.slug, { today: TODAY });
+    expect(detail?.schedules.map((s) => [s.departureDate, s.bookable, s.closed])).toEqual([
+      ['2026-11-26', false, true],
+      ['2027-01-09', true, false],
+    ]);
+  });
+
   it('status kursi mengikuti desain: sisa banyak, sedikit, penuh', async () => {
     const p = `seat-${uid()}`;
     const cases = [

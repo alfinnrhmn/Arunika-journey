@@ -152,7 +152,10 @@ const WaTag = whatsappHref ? 'a' : 'span';
                   <br />
                   <small>{duration}</small>
                 </div>
-                <HFBadge label={seatLabel(s.seatsLeft)} tone={tone[s.status]} />
+                <HFBadge
+                  label={s.closed ? 'Ditutup' : seatLabel(s.seatsLeft)}
+                  tone={s.closed ? 'full' : tone[s.status]}
+                />
               </div>
             );
           })}
