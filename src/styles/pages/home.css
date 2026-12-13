@@ -1032,6 +1032,10 @@ a.vimg:focus-visible {
   gap: 22px;
   text-align: left;
 }
+/* Nama paket dari katalog bisa lebih panjang daripada contoh di desain: boleh patah baris. */
+.hp59 .hf-itin h3 {
+  white-space: normal;
+}
 .hp60 {
   margin-top: 64px;
 }
