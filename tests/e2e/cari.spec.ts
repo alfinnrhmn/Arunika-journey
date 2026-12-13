@@ -53,11 +53,16 @@ test('mencari trip: hasil berkelompok, panah + Enter membuka halaman ubah paket'
     'href',
     '/dashboard/paket?q=Bromo',
   );
-  // Pilihan pertama aktif; Enter membukanya dan menutup kotak cari.
-  await page.locator('#d-cari-q').press('ArrowDown');
-  await page.locator('#d-cari-q').press('ArrowUp');
+  // Turun dengan panah sampai trip pertama aktif (kelompok Reservasi bisa berada di atasnya bila ada booking yang
+  // cocok), lalu Enter membukanya dan menutup kotak cari.
+  const input = page.locator('#d-cari-q');
+  const id = (await first.getAttribute('id'))!;
+  for (let i = 0; i < 20 && (await input.getAttribute('aria-activedescendant')) !== id; i++) {
+    await input.press('ArrowDown');
+  }
+  await expect(input).toHaveAttribute('aria-activedescendant', id);
   const href = await first.getAttribute('href');
-  await page.locator('#d-cari-q').press('Enter');
+  await input.press('Enter');
   await expect(page).toHaveURL(new RegExp(`${href}$`), { timeout: 20_000 });
   await expect(page.locator('#d-cari')).toBeHidden();
 });

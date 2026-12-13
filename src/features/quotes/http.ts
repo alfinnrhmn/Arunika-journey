@@ -12,15 +12,20 @@ import { z } from 'zod';
 export const CONFIRM_COOKIE = 'arj_rq_ok';
 const isProd = import.meta.env?.PROD ?? process.env.NODE_ENV === 'production';
 
+/** Batas panjang satu nilai ringkasan; cookie punya batas ukuran. */
+const MAX_VALUE = 400;
+const fit = (v: string) => (v.length > MAX_VALUE ? `${v.slice(0, MAX_VALUE - 1)}…` : v);
+
 const confirmSchema = z.object({
   code: z.string().regex(/^RQ-\d{4}-\d{4}$/),
   sentAt: z.string().min(10).max(40),
-  rows: z.array(z.tuple([z.string().max(60), z.string().max(400)])).max(12),
+  rows: z.array(z.tuple([z.string().max(60), z.string().max(MAX_VALUE)])).max(12),
 });
 export type ConfirmFlash = z.infer<typeof confirmSchema>;
 
 export function setConfirmCookie(cookies: AstroCookies, flash: ConfirmFlash) {
-  cookies.set(CONFIRM_COOKIE, JSON.stringify(flash), {
+  const rows = flash.rows.map(([label, value]): [string, string] => [label, fit(value)]);
+  cookies.set(CONFIRM_COOKIE, JSON.stringify({ ...flash, rows }), {
     path: '/private-trip',
     httpOnly: true,
     sameSite: 'lax',
