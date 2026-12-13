@@ -28,12 +28,13 @@ describe('parseTripFilter', () => {
   it('membuang nilai tak dikenal, menggandakan, dan membatasi panjang', () => {
     const f = parseTripFilter(
       params(
-        'kategori=keluarga&kategori=keluarga&kategori=ngawur&bulan=2026-12&bulan=2026-13&bulan=bukan&kuota=tersedia&kuota=x&durasi=2&durasi=9&harga=1-2&harga=mahal&lokasi=Jawa+Timur&lokasi=&pilihan=Terlaris',
+        'kategori=keluarga&kategori=keluarga&kategori=ngawur&bulan=2026-12&bulan=2026-13&bulan=bukan&kuota=tersedia&kuota=x&durasi=2&durasi=9&harga=1-2&harga=mahal&lokasi=Jawa+Timur&lokasi=&destinasi=bromo&destinasi=Bromo+Ngawur&pilihan=Terlaris',
       ),
     );
     expect(f).toEqual({
       kategori: ['keluarga'],
       lokasi: ['Jawa Timur'],
+      destinasi: ['bromo'],
       bulan: ['2026-12'],
       kuota: ['tersedia'],
       durasi: ['2'],

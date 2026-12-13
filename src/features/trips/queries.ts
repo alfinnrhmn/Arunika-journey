@@ -136,6 +136,8 @@ const publicTrips = and(
 export interface ListingFacets {
   /** Wilayah destinasi, urut abjad. */
   regions: string[];
+  /** Destinasi yang punya paket terbit, urut nama. */
+  destinations: { slug: string; name: string }[];
   /** Bulan keberangkatan (YYYY-MM) yang punya jadwal mendatang, urut waktu. */
   months: string[];
   /** Lencana yang dipakai paket ("Terlaris", ...), urut abjad. */
@@ -152,10 +154,16 @@ export async function listOpenTrips(
   opts: { limit?: number; offset?: number; today?: string; filter?: TripFilter } = {},
 ): Promise<{ items: TripCard[]; total: number; facets: ListingFacets }> {
   const { limit = 12, offset = 0, today = todayInJakarta(), filter } = opts;
-  const noFacets: ListingFacets = { regions: [], months: [], badges: [] };
+  const noFacets: ListingFacets = { regions: [], destinations: [], months: [], badges: [] };
 
   const rows = await db
-    .select({ trip: trips, region: destinations.region, heroMediaId: destinations.heroMediaId })
+    .select({
+      trip: trips,
+      region: destinations.region,
+      destination: destinations.slug,
+      destinationName: destinations.name,
+      heroMediaId: destinations.heroMediaId,
+    })
     .from(trips)
     .leftJoin(destinations, eq(destinations.id, trips.destinationId))
     .where(publicTrips);
@@ -218,6 +226,15 @@ export async function listOpenTrips(
     regions: [...new Set(rows.flatMap((r) => (r.region ? [r.region] : [])))].sort((a, b) =>
       a.localeCompare(b),
     ),
+    destinations: [
+      ...new Map(
+        rows.flatMap((r) =>
+          r.destination && r.destinationName ? [[r.destination, r.destinationName] as const] : [],
+        ),
+      ),
+    ]
+      .map(([slug, name]) => ({ slug, name }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
     months: [
       ...new Set(
         [...scheduleViews.values()].flatMap((l) => l.map((v) => v.departureDate.slice(0, 7))),
@@ -229,11 +246,12 @@ export async function listOpenTrips(
   };
 
   const kept = filter
-    ? rows.filter(({ trip, region }) =>
+    ? rows.filter(({ trip, region, destination }) =>
         matchesTripFilter(
           {
             categories: trip.categories,
             region,
+            destination,
             durationDays: trip.durationDays,
             basePrice: trip.basePrice ?? 0,
             badge: trip.badge,
