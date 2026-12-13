@@ -392,7 +392,7 @@ input[type='month'].r-in,
 }
 
 /* Layar sempit: tab status dan kotak cari boleh patah baris. */
-@media (max-width: 1023px) {
+@media (max-width: 1279px) {
   .r-filters .d-chips,
   .r-filters .fl,
   .r-head {

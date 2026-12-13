@@ -734,6 +734,10 @@ ul.pf-trips {
   .ed-trip {
     flex-wrap: wrap;
   }
+  /* Tanpa lebar dasar, nama trip terjepit di samping ikon dan tombol. */
+  .ed-trip .tx2 {
+    flex: 1 1 180px;
+  }
   .pf-trip-menu {
     grid-template-columns: minmax(0, 1fr);
   }

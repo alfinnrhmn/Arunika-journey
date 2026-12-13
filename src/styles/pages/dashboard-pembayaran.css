@@ -93,7 +93,7 @@
   font-size: 14px;
   font-weight: 600;
 }
-@media (max-width: 1023px) {
+@media (max-width: 1279px) {
   .d-cols.p-cols {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -236,7 +236,7 @@
   justify-content: space-between;
   gap: 12px;
 }
-@media (max-width: 1023px) {
+@media (max-width: 1279px) {
   /* Panel yang terbuka sendiri tidak mendorong daftar ke bawah di layar sempit. */
   .p-cols > .d-detail[data-auto] {
     display: none;

@@ -211,7 +211,7 @@
   color: var(--color-dash-muted);
 }
 
-@media (max-width: 1023px) {
+@media (max-width: 1279px) {
   .rk-cols {
     grid-template-columns: minmax(0, 1fr);
   }
