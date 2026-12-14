@@ -87,3 +87,32 @@ describe('isi post: daftar dan tautan', () => {
     expect(readMinutesOf(blocks)).toBe(2);
   });
 });
+
+describe('penanda bertumpuk dan alamat yang menipu', () => {
+  it('membaca miring yang diawali tebal, dan tetap membaca tebal yang diawali miring', () => {
+    expect(parseRich('***a** b*')).toEqual([
+      {
+        t: 'i',
+        c: [
+          { t: 'b', c: [{ t: 'text', v: 'a' }] },
+          { t: 'text', v: ' b' },
+        ],
+      },
+    ]);
+    expect(parseRich('***a* b**')).toEqual([
+      {
+        t: 'b',
+        c: [
+          { t: 'i', c: [{ t: 'text', v: 'a' }] },
+          { t: 'text', v: ' b' },
+        ],
+      },
+    ]);
+    expect(stripRich('***a***')).toBe('a');
+  });
+
+  it('menolak alamat "/\\" yang dibaca browser sebagai domain lain', () => {
+    expect(safeHref('/\\evil.example')).toBeNull();
+    expect(safeHref('/trips')).toBe('/trips');
+  });
+});

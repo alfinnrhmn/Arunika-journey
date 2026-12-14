@@ -1,72 +1,34 @@
 ---
 import { BUSINESS } from '../../content/business';
 import { fi } from './dims';
+import type { TripCard } from '../../features/trips/queries';
+import { formatRupiah } from '../../lib/format';
+import { photoImg } from '../../lib/photo';
+import { homeCard } from './trip-cards';
 import HFArrowButton from '../hf/HFArrowButton.astro';
 import HFIcon from '../hf/HFIcon.astro';
 import { siteReviews } from '../../features/reviews/site';
 
 // Isi Home untuk layar < 1280 (tablet dan mobile), mengikuti frame Home Mobile/Tablet (Red Dot style):
 // jadwal terdekat, perbandingan Open Trip dan Private Trip, destinasi, nilai layanan, dokumentasi, ulasan.
-// Di >= 1280 seluruh bagian ini disembunyikan (kelas `hc`) dan Home memakai komposisi desktop. Contoh isi
-// (harga, tanggal, nama) sama dengan kartu desktop dan akan diganti data klien.
+// Di >= 1280 seluruh bagian ini disembunyikan (kelas `hc`) dan Home memakai komposisi desktop. Kartu jadwal dan
+// harga termurah dibaca dari katalog; isi lain (destinasi, dokumentasi) masih contoh.
 
-const trips = [
-  {
-    slug: 'bromo-sunrise-experience',
-    img: 'bromo-sunrise-grup',
-    alt: 'Peserta Bromo Sunrise Experience menatap kaldera',
-    badge: 'Terlaris',
-    where: 'Jawa Timur',
-    title: 'Bromo Sunrise Experience',
-    meta: '2 hari 1 malam. Harga mulai dari Rp 1.250.000 / orang',
-    date: 'Berangkat Sab, 12 Des 2026',
-    seats: 'Sisa 9 kursi',
-    status: 'ok',
-  },
-  {
-    slug: 'dieng-golden-sunrise',
-    img: 'dieng-sunrise-emas',
-    alt: 'Dua pejalan di jalur Dieng saat fajar emas',
-    badge: '',
-    where: 'Jawa Tengah',
-    title: 'Dieng Golden Sunrise',
-    meta: '2 hari 1 malam. Harga mulai dari Rp 1.650.000 / orang',
-    date: 'Berangkat Jum, 18 Des 2026',
-    seats: 'Sisa 6 kursi',
-    status: 'ok',
-  },
-  {
-    slug: 'yogyakarta-heritage-weekend',
-    img: 'jogja-gerbang-bata',
-    alt: 'Perempuan melangkah di gerbang bata kuno',
-    badge: '',
-    where: 'Yogyakarta',
-    title: 'Yogyakarta Heritage Weekend',
-    meta: '3 hari 2 malam. Harga mulai dari Rp 1.450.000 / orang',
-    date: 'Berangkat Sab, 9 Jan 2027',
-    seats: 'Sisa 3 kursi',
-    status: 'few',
-  },
-  {
-    slug: 'karimunjawa-island-escape',
-    img: 'karimunjawa-pantai-perahu',
-    alt: 'Perahu di pantai Karimunjawa',
-    badge: '',
-    where: 'Jawa Tengah',
-    title: 'Karimunjawa Island Escape',
-    meta: '3 hari 2 malam. Harga mulai dari Rp 2.350.000 / orang',
-    date: 'Berangkat Sab, 23 Jan 2027',
-    seats: 'Sisa 8 kursi',
-    status: 'ok',
-  },
-];
+interface Props {
+  trips: TripCard[];
+  /** Harga per orang termurah di katalog; null bila belum ada paket. */
+  minPrice: number | null;
+}
+const { trips, minPrice } = Astro.props;
 
 const compare = [
   ['Siapa yang berangkat', 'Bergabung dengan peserta lain', 'Hanya keluarga atau rombongan Anda'],
   ['Jadwal', 'Tanggal tetap, pilih dari kalender', 'Tanggal dan rute Anda tentukan'],
   [
     'Harga',
-    'Mulai dari Rp 1.250.000 / orang, terlihat di awal',
+    minPrice
+      ? `Mulai dari ${formatRupiah(minPrice)} / orang, terlihat di awal`
+      : 'Terlihat di awal',
     'Lewat proposal, tanpa harga otomatis',
   ],
   ['Cara memesan', 'Booking dan bayar DP di website', 'Request a Quote, tim kirim proposal'],
@@ -204,24 +166,33 @@ const pad = (n: number) => String(n).padStart(2, '0');
     <p class="hc-lead">
       Harga per orang, tanggal berangkat, dan sisa kursi terlihat langsung di setiap kartu.
     </p>
-    <div class="hc-row hc-row--trips">
-      {trips.map((t) => (
-        <a class="hc-tile" href={`/trips/${t.slug}`} data-status={t.status}>
-          <img {...fi(t.img)} loading="lazy" decoding="async" alt="" />
-          <span class="hc-shade" />
-          {t.badge && <span class="hc-badge">{t.badge}</span>}
-          <span class="hc-tile-txt">
-            <span class="hc-where">{t.where}</span>
-            <h3>{t.title}</h3>
-            <span class="hc-meta">{t.meta}</span>
-            <span class="hc-sched">
-              <span>{t.date}</span>
-              <span class="hc-seat">{t.seats}</span>
+    {trips.length > 0 && (
+      <div class="hc-row hc-row--trips">
+        {trips.map(homeCard).map((t) => (
+          <a class="hc-tile" href={t.href} data-status={t.status}>
+            {t.photo && (
+              <img
+                {...photoImg(t.photo, '(max-width: 767px) 80vw, 50vw')}
+                loading="lazy"
+                decoding="async"
+                alt=""
+              />
+            )}
+            <span class="hc-shade" />
+            {t.badge && <span class="hc-badge">{t.badge}</span>}
+            <span class="hc-tile-txt">
+              <span class="hc-where">{t.where}</span>
+              <h3>{t.title}</h3>
+              <span class="hc-meta">{t.meta}</span>
+              <span class="hc-sched">
+                <span>{t.date}</span>
+                {t.seats && <span class="hc-seat">{t.seats}</span>}
+              </span>
             </span>
-          </span>
-        </a>
-      ))}
-    </div>
+          </a>
+        ))}
+      </div>
+    )}
     <div class="hc-full hc-more">
       <HFArrowButton href={'/trips'} label={'Semua jadwal Open Trip'} />
     </div>

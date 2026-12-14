@@ -286,19 +286,20 @@ export async function approveRefunds(
     const { booking, rows } = await lockCase(tx, input.bookingId, 'pending_approval');
     const asked = rows.reduce((s, r) => s + r.amount, 0);
     let final = rows.map((r) => ({ id: r.id, amount: r.amount }));
-    if (input.amount !== undefined && input.amount !== null && input.amount !== asked) {
+    const changed = input.amount !== undefined && input.amount !== null && input.amount !== asked;
+    const wanted = changed ? input.amount! : asked;
+    // Selalu diperiksa, juga bila nominal tidak diubah: pengajuan lama bisa sudah tidak cocok dengan total booking.
+    const cap = await refundCap(tx, booking);
+    if (!Number.isInteger(wanted) || wanted < 1 || wanted > cap) {
+      throw new BookingError(
+        'refund_invalid',
+        'Nominal refund di luar batas yang boleh dikembalikan',
+        { max: cap },
+      );
+    }
+    if (changed) {
       const room = await refundableRows(tx, booking.id, { excludePending: true });
-      const cap = await refundCap(tx, booking);
-      if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > cap) {
-        throw new BookingError(
-          'refund_invalid',
-          'Nominal refund di luar batas yang boleh dikembalikan',
-          {
-            max: cap,
-          },
-        );
-      }
-      const split = allocateRefund(room, input.amount)!;
+      const split = allocateRefund(room, wanted)!;
       await tx.delete(refunds).where(
         inArray(
           refunds.id,

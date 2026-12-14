@@ -1,7 +1,14 @@
 ---
-import { fi } from './dims';
+import type { TripCard } from '../../features/trips/queries';
+import { photoImg } from '../../lib/photo';
+import { homeCard } from './trip-cards';
 import HFItinCard from '../hf/HFItinCard.astro';
 import HFArrowButton from '../hf/HFArrowButton.astro';
+
+interface Props {
+  trips: TripCard[];
+}
+const { trips } = Astro.props;
 ---
 
 <section class="hp39 hd">
@@ -14,124 +21,37 @@ import HFArrowButton from '../hf/HFArrowButton.astro';
     memenuhi halaman jurnal Anda. Berikut Open Trip terdekat. Harga mulai dari per orang, sisa kuota
     terlihat di setiap jadwal.
   </p>
-  <div class="hp59">
-    <div>
-      <HFItinCard href={'/trips/bromo-sunrise-experience'} showbadge={'yes'}>
-        <Fragment slot="image">
-          <img
-            class="cover"
-            {...fi('bromo-sunrise-grup')}
-            loading="lazy"
-            decoding="async"
-            alt="Peserta Bromo Sunrise Experience menatap kaldera"
-          />
-        </Fragment>
-      </HFItinCard>
+  {trips.length > 0 && (
+    <div class="hp59">
+      {trips.map(homeCard).map((c) => (
+        <div>
+          <HFItinCard
+            href={c.href}
+            showbadge={c.badge ? 'yes' : 'no'}
+            badge={c.badge ?? undefined}
+            status={c.status}
+            where={c.where}
+            title={c.title}
+            meta={c.meta}
+            date={c.date}
+            seats={c.seats}
+          >
+            <Fragment slot="image">
+              {c.photo && (
+                <img
+                  class="cover"
+                  alt={c.title}
+                  {...photoImg(c.photo, '(max-width: 767px) 80vw, 33vw')}
+                  loading="lazy"
+                  decoding="async"
+                />
+              )}
+            </Fragment>
+          </HFItinCard>
+        </div>
+      ))}
     </div>
-    <div>
-      <HFItinCard
-        href={'/trips/dieng-golden-sunrise'}
-        date={'Berangkat Jum, 18 Des 2026'}
-        meta={'2 hari 1 malam. Harga mulai dari Rp 1.650.000 / orang'}
-        seats={'Sisa 6 kursi'}
-        showbadge={'yes'}
-        title={'Dieng Golden Sunrise'}
-        where={'Jawa Tengah'}
-      >
-        <Fragment slot="image">
-          <img
-            class="cover"
-            {...fi('dieng-sunrise-emas')}
-            loading="lazy"
-            decoding="async"
-            alt="Dua pejalan di jalur Dieng saat fajar emas"
-          />
-        </Fragment>
-      </HFItinCard>
-    </div>
-    <div>
-      <HFItinCard
-        href={'/trips/yogyakarta-heritage-weekend'}
-        date={'Berangkat Sab, 9 Jan 2027'}
-        meta={'3 hari 2 malam. Harga mulai dari Rp 1.450.000 / orang'}
-        seats={'Sisa 3 kursi'}
-        showbadge={'yes'}
-        status={'few'}
-        title={'Yogyakarta Heritage Weekend'}
-        where={'Yogyakarta'}
-      >
-        <Fragment slot="image">
-          <img
-            class="cover"
-            {...fi('jogja-gerbang-bata')}
-            loading="lazy"
-            decoding="async"
-            alt="Perempuan melangkah di gerbang bata kuno"
-          />
-        </Fragment>
-      </HFItinCard>
-    </div>
-    <div>
-      <HFItinCard
-        href={'/trips/karimunjawa-island-escape'}
-        date={'Berangkat Sab, 23 Jan 2027'}
-        meta={'3 hari 2 malam. Harga mulai dari Rp 2.350.000 / orang'}
-        seats={'Sisa 8 kursi'}
-        title={'Karimunjawa Island Escape'}
-        where={'Jawa Tengah'}
-      >
-        <Fragment slot="image">
-          <img
-            class="cover"
-            {...fi('karimunjawa-pantai-perahu')}
-            loading="lazy"
-            decoding="async"
-            alt="Perahu di pantai Karimunjawa"
-          />
-        </Fragment>
-      </HFItinCard>
-    </div>
-    <div>
-      <HFItinCard
-        href={'/trips/ijen-blue-fire-sunrise'}
-        date={'Berangkat Sab, 6 Feb 2027'}
-        meta={'2 hari 1 malam. Harga mulai dari Rp 1.550.000 / orang'}
-        seats={'Sisa 10 kursi'}
-        title={'Ijen Blue Fire Sunrise'}
-      >
-        <Fragment slot="image">
-          <img
-            class="cover"
-            {...fi('ijen-api-biru')}
-            loading="lazy"
-            decoding="async"
-            alt="Api biru Ijen sebelum fajar"
-          />
-        </Fragment>
-      </HFItinCard>
-    </div>
-    <div>
-      <HFItinCard
-        href={'/trips/borobudur-sunrise-day-trip'}
-        date={'Berangkat Min, 14 Feb 2027'}
-        meta={'1 hari. Harga mulai dari Rp 650.000 / orang'}
-        seats={'Penuh'}
-        status={'full'}
-        title={'Borobudur Sunrise Day Trip'}
-        where={'Jawa Tengah'}
-      >
-        <Fragment slot="image">
-          <img
-            class="cover"
-            {...fi('borobudur-sunrise')}
-            loading="lazy"
-            decoding="async"
-            alt="Stupa Borobudur saat fajar"
-          />
-        </Fragment>
-      </HFItinCard>
-    </div>
-  </div>
+  )}
   <div class="hp60">
     <HFArrowButton href={'/trips'} label={'Lihat semua jadwal Open Trip'} tone={'dark'} />
   </div>

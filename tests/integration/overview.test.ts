@@ -95,22 +95,22 @@ describe('countAlmostFullSchedules', () => {
 describe('angka Ringkasan', () => {
   it('reservasi per bulan dan per minggu mengabaikan draf dan batal, memakai tanggal WIB', async () => {
     // Waktu jauh di depan supaya tidak tercampur data tes lain.
-    const now = new Date('2031-03-12T03:00:00Z'); // Rabu, 10.00 WIB
+    const now = new Date('2042-03-12T03:00:00Z'); // Rabu, 10.00 WIB
     const schedule = await makeSchedule((await makeTrip()).id);
     const mk = (
       createdAt: string,
       status: 'confirmed' | 'pending_payment' | 'draft' | 'cancelled',
     ) => makeBooking(schedule.id, { createdAt: new Date(createdAt), status });
-    await mk('2031-03-09T17:30:00Z', 'confirmed'); // Senin 10 Maret 00.30 WIB
-    await mk('2031-03-09T16:30:00Z', 'pending_payment'); // Minggu 9 Maret 23.30 WIB
-    await mk('2031-02-28T17:00:00Z', 'confirmed'); // 1 Maret 00.00 WIB: bulan ini
-    await mk('2031-02-10T03:00:00Z', 'confirmed'); // bulan lalu, sebelum tanggal 12: dihitung
-    await mk('2031-02-20T03:00:00Z', 'confirmed'); // bulan lalu, sesudah tanggal 12: tidak
-    await mk('2031-03-10T03:00:00Z', 'draft');
-    await mk('2031-03-10T03:00:00Z', 'cancelled');
+    await mk('2042-03-09T17:30:00Z', 'confirmed'); // Senin 10 Maret 00.30 WIB
+    await mk('2042-03-09T16:30:00Z', 'pending_payment'); // Minggu 9 Maret 23.30 WIB
+    await mk('2042-02-28T17:00:00Z', 'confirmed'); // 1 Maret 00.00 WIB: bulan ini
+    await mk('2042-02-10T03:00:00Z', 'confirmed'); // bulan lalu, sebelum tanggal 12: dihitung
+    await mk('2042-02-20T03:00:00Z', 'confirmed'); // bulan lalu, sesudah tanggal 12: tidak
+    await mk('2042-03-10T03:00:00Z', 'draft');
+    await mk('2042-03-10T03:00:00Z', 'cancelled');
 
     expect(await monthlyReservations(db(), now)).toEqual({ bulanIni: 3, bulanLalu: 1 });
-    // Maret 2031: W1 = tgl 1-7, W2 = 8-14 (hari ini tgl 12), dst; W5 = tgl 29-31. Dua reservasi tanggal 9 dan 10
+    // Maret 2042: W1 = tgl 1-7, W2 = 8-14 (hari ini tgl 12), dst; W5 = tgl 29-31. Dua reservasi tanggal 9 dan 10
     // (WIB) masuk W2; yang dibuat 28 Februari 17.00 UTC = 1 Maret WIB masuk W1; bulan lalu tidak dihitung.
     const weekly = await weeklyReservations(db(), now);
     expect(weekly).toEqual([

@@ -54,6 +54,12 @@ const groups: Group[] = [
     empty: 'Belum ada lokasi.',
   },
   {
+    name: 'destinasi',
+    title: 'Destinasi',
+    options: facets.destinations.map((d) => ({ key: d.slug, label: d.name })),
+    empty: 'Belum ada destinasi.',
+  },
+  {
     name: 'bulan',
     title: 'Bulan keberangkatan',
     options: facets.months.map((m) => ({ key: m, label: monthLabel(m) })),
@@ -84,6 +90,15 @@ const groups: Group[] = [
     empty: 'Belum ada trip pilihan.',
   },
 ];
+// Pilihan aktif yang tidak ada di daftar (mis. bulan tanpa jadwal dari tautan lama) tetap ditampilkan agar bisa
+// dilepas dan tidak hilang saat panel dikirim.
+for (const g of groups) {
+  const missing = filter[g.name].filter((v) => !g.options.some((o) => o.key === v));
+  g.options = [
+    ...g.options,
+    ...missing.map((v) => ({ key: v, label: g.name === 'bulan' ? monthLabel(v) : v })),
+  ];
+}
 
 // "Semua" = tanpa kategori; tautannya mempertahankan filter lain.
 const withoutCategory = (() => {

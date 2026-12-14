@@ -5,8 +5,14 @@ import type { getDb } from '../../server/db';
 import type { Executor } from '../../server/db/codes';
 import { bookings, payments } from '../../server/db/schema';
 import { queueEmail } from '../../server/outbox';
+import { addDaysIso } from '../quotes/proposal-schemas';
 import { holdSeats, releaseSeats } from '../schedules/quota';
-import { computeBalanceDueDate, departureOf, tripLabelOf } from './balance';
+import {
+  computeBalanceDueDate,
+  departureOf,
+  OVERDUE_CANCEL_GRACE_DAYS,
+  tripLabelOf,
+} from './balance';
 import { BookingError } from './errors';
 import { PRIVATE_DP_RETRY_HOURS } from './private-policy';
 import { getBookingSettings } from './settings';
@@ -177,13 +183,29 @@ export async function rejectPayment(
     if (payment.kind === 'balance') {
       // Pelunasan ditolak: booking tetap Confirmed dan sisa tagihan tetap; pelanggan bisa mengunggah bukti baru
       // (tagihan pelunasan baru dibuat saat unggahan berikutnya). Tidak ada kursi yang dilepas.
+      // Penolakan tidak boleh membuat booking langsung dibatalkan otomatis: batas yang sudah lewat atau hampir lewat
+      // dimajukan agar pelanggan punya waktu mengunggah ulang. Email penolakan menyebut batasnya, jadi pengingat
+      // otomatis tidak dikirim lagi.
+      let dueDate = booking.balanceDueDate;
+      const minDue = addDaysIso(todayInJakarta(now), OVERDUE_CANCEL_GRACE_DAYS);
+      if (booking.status === 'confirmed' && dueDate && dueDate < minDue) {
+        dueDate = minDue;
+        await tx
+          .update(bookings)
+          .set({ balanceStatus: 'due', balanceDueDate: minDue, balanceRemindedAt: now })
+          .where(eq(bookings.id, booking.id));
+      }
       await writeAudit(tx, {
         actorId: input.actorId,
         action: 'payment.rejected',
         entity: 'payment',
         entityId: payment.id,
-        before: { status: 'needs_verification', bookingStatus: booking.status },
-        after: { status: 'rejected', kind: 'balance', code: booking.code, reason },
+        before: {
+          status: 'needs_verification',
+          bookingStatus: booking.status,
+          dueDate: booking.balanceDueDate,
+        },
+        after: { status: 'rejected', kind: 'balance', code: booking.code, reason, dueDate },
       });
       await queueEmail(tx, {
         template: 'payment_rejected',
@@ -193,6 +215,7 @@ export async function rejectPayment(
           nama: booking.contactName,
           alasan: reason,
           tahap: 'pelunasan',
+          jatuh_tempo: dueDate ?? '',
         },
       });
       return { bookingStatus: booking.status };

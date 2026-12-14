@@ -760,7 +760,12 @@ if (detail && b) {
             {movable && (
               <details class="r-cancel">
                 <summary class="d-bt">Pindahkan jadwal</summary>
-                {targets.length === 0 ? (
+                {refundInfo && refundInfo.pending + refundInfo.approved > 0 ? (
+                  <p class="d-help">
+                    Masih ada refund yang belum selesai. Putuskan dan transfer dulu, baru jadwal bisa
+                    dipindah.
+                  </p>
+                ) : targets.length === 0 ? (
                   <p class="d-help">
                     Tidak ada jadwal lain dari paket ini yang terbuka dan cukup kursinya untuk{' '}
                     {b.seatCount} peserta.

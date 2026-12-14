@@ -76,8 +76,10 @@ function kbd(el, label) {
       ht = setInterval(hnext, 6000);
     });
   });
+  // Dengan "kurangi gerakan" slide hanya berganti lewat bar (tidak otomatis).
+  var still = window.matchMedia('(prefers-reduced-motion: reduce)');
   function hnext() {
-    if (show.matches) hshow(hi + 1);
+    if (show.matches && !still.matches) hshow(hi + 1);
   }
   var ht = setInterval(hnext, 6000);
   /* 2. destinations: pindah otomatis saat bar progres penuh (animationend); jeda saat section di luar layar */
@@ -86,31 +88,37 @@ function kbd(el, label) {
       t: 'Bromo',
       d: 'Matahari terbit di atas lautan kabut, jip 4×4 melintasi lautan pasir, dan kawah yang masih mengepulkan asap.',
       b: 'Lihat trip ke Bromo',
+      h: '/trips?destinasi=bromo',
     },
     {
       t: 'Dieng',
       d: 'Kabut pagi di dataran tinggi, candi tua, dan telaga berwarna yang paling indah sebelum siang.',
       b: 'Lihat trip ke Dieng',
+      h: '/trips?destinasi=dieng',
     },
     {
       t: 'Yogyakarta',
       d: 'Candi, keraton, dan pasar pagi. Kota yang paling enak dijelajahi dengan langkah pelan.',
       b: 'Lihat trip ke Yogyakarta',
+      h: '/trips?destinasi=yogyakarta',
     },
     {
       t: 'Karimunjawa',
       d: 'Gugusan pulau dengan laut tenang, snorkeling di terumbu dangkal, dan senja di dermaga kayu.',
       b: 'Lihat trip ke Karimunjawa',
+      h: '/trips?destinasi=karimunjawa',
     },
     {
       t: 'Ijen',
       d: 'Berjalan malam menuju api biru, lalu turun saat fajar mewarnai danau kawah.',
       b: 'Lihat trip ke Ijen',
+      h: '/trips?destinasi=ijen',
     },
     {
       t: 'Lainnya',
       d: 'Rute kami terus bertambah. Ceritakan tujuan Anda lewat Request a Quote dan kami susun proposalnya.',
       b: 'Request a Quote',
+      h: '/private-trip/request',
     },
   ];
   var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -166,6 +174,8 @@ function kbd(el, label) {
     d.textContent = x.d;
     restart(d, 'swap2');
     setText($('#dbtn'), x.b);
+    var link = $('#dbtn a');
+    if (link) link.href = x.h;
     restart($('#dbtn'), 'swap2');
   }
   var ar = $('#darrows');
@@ -315,7 +325,7 @@ function kbd(el, label) {
   function auto() {
     clearInterval(t);
     t = setInterval(function () {
-      if (show.matches) go(c + 1);
+      if (show.matches && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) go(c + 1);
     }, 8000);
   }
   function prev() {

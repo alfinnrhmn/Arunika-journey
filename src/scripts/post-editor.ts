@@ -86,7 +86,9 @@ function inlineOf(node: Node): string {
       out += `${lead}${mark}${core}${mark}${trail}`;
     } else if (tag === 'A') {
       const href = safeHref(child.getAttribute('href') ?? '');
-      out += href && inner.trim() ? `[${inner}](${href})` : inner;
+      // Kurung dalam alamat akan memotong penanda tautan, jadi ditulis sebagai %28 dan %29.
+      const url = href?.replace(/\(/g, '%28').replace(/\)/g, '%29');
+      out += url && inner.trim() ? `[${inner}](${url})` : inner;
     } else {
       out += inner;
     }
@@ -394,7 +396,8 @@ export function initPostEditor(form: HTMLFormElement): void {
     ensureCaret();
     const old = currentBlock();
     if (!old) return;
-    if (kindOf(old) === kind) return;
+    // Foto dan tabel bukan blok teks: mengubah jenisnya akan membuang isinya.
+    if (kindOf(old) === kind || kindOf(old) === 'other') return;
     const tag = kind === 'h' ? 'h3' : kind === 'q' ? 'blockquote' : 'p';
     const next = el(tag, kind === 'lead' ? { class: 'ed-lead' } : {});
     if (old.tagName === 'UL' || old.tagName === 'OL') {
@@ -482,7 +485,13 @@ export function initPostEditor(form: HTMLFormElement): void {
     if (linkErr) linkErr.hidden = true;
     restore();
     const sel = window.getSelection();
-    if (sel?.isCollapsed && sel.rangeCount) {
+    // Tautan yang sudah ada cukup diganti alamatnya, supaya tidak ada tautan di dalam tautan.
+    const range = sel?.rangeCount ? sel.getRangeAt(0) : null;
+    const start = range?.startContainer;
+    const linked = (start instanceof Element ? start : start?.parentElement)?.closest('a');
+    if (range && linked && root.contains(linked) && linked.contains(range.endContainer)) {
+      linked.setAttribute('href', href);
+    } else if (sel?.isCollapsed && sel.rangeCount) {
       const a = el('a', { href }, raw);
       sel.getRangeAt(0).insertNode(a);
       caret(a);
@@ -491,6 +500,12 @@ export function initPostEditor(form: HTMLFormElement): void {
     }
     commit();
     show(null);
+  });
+  // Enter di kolom alamat menerapkan tautan, bukan mengirim form post.
+  form.querySelector('#pf-link-url')?.addEventListener('keydown', (ev) => {
+    if ((ev as KeyboardEvent).key !== 'Enter') return;
+    ev.preventDefault();
+    form.querySelector<HTMLButtonElement>('[data-link-apply]')?.click();
   });
   form.querySelector('[data-link-remove]')?.addEventListener('click', () => {
     restore();

@@ -14,6 +14,20 @@ import HomeDivider from '../components/home/HomeDivider.astro';
 import HomeGallery from '../components/home/HomeGallery.astro';
 import HomeCompact from '../components/home/HomeCompact.astro';
 import HomeCta from '../components/home/HomeCta.astro';
+import { getDb } from '../server/db';
+import { listOpenTrips, type TripCard } from '../features/trips/queries';
+
+// Kartu "Open Trip terdekat" dibaca dari katalog. Bila database tidak terjangkau, beranda tetap tampil tanpa kartu
+// (lebih baik kosong daripada tanggal dan sisa kursi contoh).
+let trips: TripCard[] = [];
+try {
+  trips = (await listOpenTrips(getDb(), { limit: 100 })).items;
+} catch {
+  trips = [];
+}
+const upcoming = trips.filter((t) => t.next);
+const prices = trips.map((t) => t.basePrice).filter((p) => p > 0);
+const minPrice = prices.length > 0 ? Math.min(...prices) : null;
 ---
 
 <Public
@@ -26,13 +40,13 @@ import HomeCta from '../components/home/HomeCta.astro';
     <HomeDestinations />
     <HomeJournal />
     <HomeValues />
-    <HomeItineraries />
+    <HomeItineraries trips={upcoming.slice(0, 6)} />
     <HomeTestimonials />
     <HomeStays />
     <HomeFieldwork />
     <HomeDivider />
     <HomeGallery />
-    <HomeCompact />
+    <HomeCompact trips={upcoming.slice(0, 4)} minPrice={minPrice} />
     <HomeCta />
   </main>
 </Public>

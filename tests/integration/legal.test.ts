@@ -267,7 +267,9 @@ describe('dokumen legal berversi', () => {
       actorId: admin,
       text: `* Ringkasan baru\n\n${legalToText({ ...staticBody('refund'), summary: [] })}`,
     });
-    const now = new Date();
+    // Waktu dipatok sebelum 10 Des 2026 (tanggal berlaku versi 2 S&K di atas), supaya hasilnya tidak bergantung
+    // pada tanggal tes dijalankan.
+    const now = new Date('2026-12-04T03:00:00Z');
     await publishLegalDraft(db(), {
       type: 'refund',
       actorId: owner,
@@ -275,10 +277,10 @@ describe('dokumen legal berversi', () => {
       changeNote: 'Ringkasan dipersingkat.',
       now,
     });
-    expect((await currentLegalVersions(db())).refund).toBe(2);
-    const p = await publicLegal(db(), 'refund');
+    expect((await currentLegalVersions(db(), now)).refund).toBe(2);
+    const p = await publicLegal(db(), 'refund', { now });
     expect(p!.doc.summary!.items).toEqual(['Ringkasan baru']);
-    const overview = await legalOverview(db());
+    const overview = await legalOverview(db(), now);
     expect(overview.map((o) => [o.type, o.current?.version, o.draft?.version ?? null])).toEqual([
       ['terms', 1, null],
       ['privacy', 1, null],

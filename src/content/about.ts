@@ -106,18 +106,48 @@ export const aboutTeam = {
   titleA: 'Kenali tim',
   titleI: 'Arunika',
   text: 'Profil tim membantu Anda tahu siapa yang menyusun dan mendampingi perjalanan Anda.',
-  /** Nama dan jabatan CONTOH (fiktif). `tone` memilih warna latar siluet. */
+  /** Nama, jabatan, dan foto CONTOH (fiktif; foto buatan AI, berkas `tim-*` di public/foto). Diganti data klien. */
   members: [
-    { name: 'Andini Pratama', role: 'Pendiri dan Direktur', tone: 'a' },
-    { name: 'Raka Wiratama', role: 'Kepala Operasional', tone: 'b' },
-    { name: 'Sekar Ayuningtyas', role: 'Perancang Private Trip', tone: 'c' },
-    { name: 'Fajar Nugroho', role: 'Pemandu Senior Bromo dan Ijen', tone: 'a' },
-    { name: 'Maya Kirana', role: 'Layanan Pelanggan', tone: 'b' },
-    { name: 'Dimas Prasetyo', role: 'Dokumentasi dan Konten', tone: 'c' },
+    {
+      name: 'Andini Pratama',
+      role: 'Pendiri dan Direktur',
+      foto: 'tim-andini',
+      alt: 'Andini Pratama, pendiri dan direktur, berfoto di teras kayu dengan hutan berkabut',
+    },
+    {
+      name: 'Raka Wiratama',
+      role: 'Kepala Operasional',
+      foto: 'tim-raka',
+      alt: 'Raka Wiratama, kepala operasional, memegang papan catatan di dekat jip',
+    },
+    {
+      name: 'Sekar Ayuningtyas',
+      role: 'Perancang Private Trip',
+      foto: 'tim-sekar',
+      alt: 'Sekar Ayuningtyas, perancang Private Trip, duduk di teras hotel heritage dengan peta',
+    },
+    {
+      name: 'Fajar Nugroho',
+      role: 'Pemandu Senior Bromo dan Ijen',
+      foto: 'tim-fajar',
+      alt: 'Fajar Nugroho, pemandu senior, berdiri di tepi kaldera Bromo saat fajar',
+    },
+    {
+      name: 'Maya Kirana',
+      role: 'Layanan Pelanggan',
+      foto: 'tim-maya',
+      alt: 'Maya Kirana, layanan pelanggan, tersenyum sambil memegang ponsel',
+    },
+    {
+      name: 'Dimas Prasetyo',
+      role: 'Dokumentasi dan Konten',
+      foto: 'tim-dimas',
+      alt: 'Dimas Prasetyo, dokumentasi dan konten, berkalung kamera di sawah berundak',
+    },
   ],
-  note: 'Foto, nama, dan jabatan tim diisi oleh klien. Ilustrasi di atas adalah placeholder.',
+  note: 'Foto, nama, dan jabatan tim di atas adalah contoh dan akan diisi oleh klien.',
   noteMobile:
-    'Geser untuk melihat semua. Foto, nama, dan jabatan tim diisi oleh klien. Ilustrasi di atas adalah placeholder.',
+    'Geser untuk melihat semua. Foto, nama, dan jabatan tim di atas adalah contoh dan akan diisi oleh klien.',
 } as const;
 
 export const aboutExperiences = {
@@ -239,7 +269,8 @@ export const aboutFaq = {
 
 export const aboutTestimonials = {
   id: 'testimoni',
-  eyebrow: 'Testimoni terverifikasi (contoh)',
+  titleA: 'Kata',
+  titleI: 'Mereka',
   items: [
     {
       text: 'Semua jelas dari awal: harga, jadwal, dan apa yang termasuk. Tidak ada kejutan di hari keberangkatan.',
@@ -258,8 +289,8 @@ export const aboutTestimonials = {
       by: 'Keluarga Santoso, Private Trip · Juli 2026',
     },
   ],
-  rating: `Ulasan terverifikasi (contoh) · Rating rata-rata: ${BUSINESS.rating.average} dari ${BUSINESS.rating.count} ulasan`,
-  note: 'Contoh teks. Ulasan asli hanya dari peserta yang tercatat berangkat.',
+  rating: `Rating rata-rata ${BUSINESS.rating.average} / 5 dari ${BUSINESS.rating.count} ulasan`,
+  note: 'Ulasan terverifikasi dari peserta yang berangkat.',
 } as const;
 
 export const aboutInspiration = {

@@ -11,6 +11,7 @@ import {
   trips,
 } from '../../server/db/schema';
 import { todayInJakarta } from '../../lib/format';
+import { bookabilityOn } from '../booking/schedule';
 import { photoRef, type PhotoRef } from '../media/thumb';
 import { seatStatus, seatsLeft, type SeatStatus } from '../schedules/seats';
 import { matchesTripFilter, matchingSchedules, type TripFilter } from './filters';
@@ -48,8 +49,10 @@ export interface ScheduleView {
   capacity: number;
   seatsLeft: number;
   status: SeatStatus;
-  /** Dapat dipilih di booking (masih ada kursi dan jadwal terbuka). */
+  /** Dapat dipilih di booking (jadwal terbuka, masih ada kursi, belum lewat batas pemesanan). */
   bookable: boolean;
+  /** Masih berstatus terbuka tetapi sudah lewat batas pemesanan (H-n). */
+  closed: boolean;
 }
 
 export interface TripCard {
@@ -102,8 +105,13 @@ export interface TripDetail {
 
 const UPCOMING_STATUSES = ['open', 'full'] as const;
 
-function toScheduleView(row: typeof tripSchedules.$inferSelect, basePrice: number): ScheduleView {
+function toScheduleView(
+  row: typeof tripSchedules.$inferSelect,
+  basePrice: number,
+  today: string,
+): ScheduleView {
   const left = seatsLeft(row.capacity, row.seatsTaken);
+  const why = bookabilityOn(row, today);
   const status = row.status === 'full' ? 'full' : seatStatus(left);
   return {
     id: row.id,
@@ -113,7 +121,8 @@ function toScheduleView(row: typeof tripSchedules.$inferSelect, basePrice: numbe
     capacity: row.capacity,
     seatsLeft: left,
     status,
-    bookable: row.status === 'open' && left > 0,
+    bookable: why === 'ok' && left > 0,
+    closed: why === 'cutoff',
   };
 }
 
@@ -127,6 +136,8 @@ const publicTrips = and(
 export interface ListingFacets {
   /** Wilayah destinasi, urut abjad. */
   regions: string[];
+  /** Destinasi yang punya paket terbit, urut nama. */
+  destinations: { slug: string; name: string }[];
   /** Bulan keberangkatan (YYYY-MM) yang punya jadwal mendatang, urut waktu. */
   months: string[];
   /** Lencana yang dipakai paket ("Terlaris", ...), urut abjad. */
@@ -143,10 +154,16 @@ export async function listOpenTrips(
   opts: { limit?: number; offset?: number; today?: string; filter?: TripFilter } = {},
 ): Promise<{ items: TripCard[]; total: number; facets: ListingFacets }> {
   const { limit = 12, offset = 0, today = todayInJakarta(), filter } = opts;
-  const noFacets: ListingFacets = { regions: [], months: [], badges: [] };
+  const noFacets: ListingFacets = { regions: [], destinations: [], months: [], badges: [] };
 
   const rows = await db
-    .select({ trip: trips, region: destinations.region, heroMediaId: destinations.heroMediaId })
+    .select({
+      trip: trips,
+      region: destinations.region,
+      destination: destinations.slug,
+      destinationName: destinations.name,
+      heroMediaId: destinations.heroMediaId,
+    })
     .from(trips)
     .leftJoin(destinations, eq(destinations.id, trips.destinationId))
     .where(publicTrips);
@@ -185,8 +202,11 @@ export async function listOpenTrips(
   const scheduleViews = new Map<string, ScheduleView[]>();
   const basePriceOf = new Map(rows.map((r) => [r.trip.id, r.trip.basePrice ?? 0]));
   for (const sc of schedules) {
+    const view = toScheduleView(sc, basePriceOf.get(sc.tripId) ?? 0, today);
+    // Daftar katalog tidak menawarkan tanggal yang pemesanannya sudah ditutup.
+    if (view.closed) continue;
     const list = scheduleViews.get(sc.tripId) ?? [];
-    list.push(toScheduleView(sc, basePriceOf.get(sc.tripId) ?? 0));
+    list.push(view);
     scheduleViews.set(sc.tripId, list);
   }
 
@@ -206,6 +226,15 @@ export async function listOpenTrips(
     regions: [...new Set(rows.flatMap((r) => (r.region ? [r.region] : [])))].sort((a, b) =>
       a.localeCompare(b),
     ),
+    destinations: [
+      ...new Map(
+        rows.flatMap((r) =>
+          r.destination && r.destinationName ? [[r.destination, r.destinationName] as const] : [],
+        ),
+      ),
+    ]
+      .map(([slug, name]) => ({ slug, name }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
     months: [
       ...new Set(
         [...scheduleViews.values()].flatMap((l) => l.map((v) => v.departureDate.slice(0, 7))),
@@ -217,11 +246,12 @@ export async function listOpenTrips(
   };
 
   const kept = filter
-    ? rows.filter(({ trip, region }) =>
+    ? rows.filter(({ trip, region, destination }) =>
         matchesTripFilter(
           {
             categories: trip.categories,
             region,
+            destination,
             durationDays: trip.durationDays,
             basePrice: trip.basePrice ?? 0,
             badge: trip.badge,
@@ -357,6 +387,6 @@ export async function getTripDetail(
     includes: inclusions.filter((i) => i.kind === 'include').map((i) => i.text),
     excludes: inclusions.filter((i) => i.kind === 'exclude').map((i) => i.text),
     faqs: faqs.map((f) => ({ question: f.question, answer: f.answer })),
-    schedules: schedules.map((s) => toScheduleView(s, trip.basePrice ?? 0)),
+    schedules: schedules.map((s) => toScheduleView(s, trip.basePrice ?? 0, today)),
   };
 }

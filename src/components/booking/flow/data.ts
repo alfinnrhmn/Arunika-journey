@@ -36,9 +36,8 @@ export interface FlowTrip {
 }
 
 /**
- * Trip beserta jadwal yang bisa ditampilkan. Kolom `bookable` dari katalog tidak mengenal batas pemesanan
- * (H-n), jadi tiap jadwal dicek ulang lewat `bookability` agar pengunjung tidak memilih tanggal yang pasti
- * ditolak. Jumlah jadwal per trip kecil, jadi satu kueri per jadwal tidak masalah.
+ * Trip beserta jadwal yang bisa ditampilkan. Tiap jadwal dibaca ulang lewat `loadSchedule` untuk alasan tidak bisa
+ * dipesan (`why`) dan data harga. Jumlah jadwal per trip kecil, jadi satu kueri per jadwal tidak masalah.
  */
 export async function loadFlowTrip(db: Executor, slug: string): Promise<FlowTrip | null> {
   const detail = await getTripDetail(db, slug);

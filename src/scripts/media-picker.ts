@@ -82,8 +82,11 @@ export function pickPhoto(opts: PickOptions): Promise<PickResult | null> {
     });
     const choose = (photo: PickedPhoto) => {
       if (!opts.withAlt) return finish({ photo, alt: photo.alt });
+      // Teks alternatif milik foto lain tidak boleh terbawa ke foto yang tidak punya.
+      const stale = selected ? selected.id !== photo.id : alt.value === (opts.alt ?? '');
       selected = photo;
       if (photo.alt) alt.value = photo.alt;
+      else if (stale) alt.value = '';
       refresh();
       if (!alt.value.trim()) alt.focus();
     };

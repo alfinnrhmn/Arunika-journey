@@ -502,6 +502,11 @@ const RENDERERS: Record<string, Renderer> = {
           ? 'Tim kami sudah memeriksa bukti transfer pelunasan Anda dan belum dapat memastikan pembayarannya. Booking Anda tetap berlaku.'
           : 'Tim kami sudah memeriksa bukti transfer Anda dan belum dapat memastikan pembayarannya.',
         `Alasan: ${str(p.alasan) || 'tidak dicantumkan'}`,
+        ...(str(p.jatuh_tempo)
+          ? [
+              `Mohon unggah bukti yang baru paling lambat ${formatDateShort(str(p.jatuh_tempo))} agar booking tidak dibatalkan otomatis.`,
+            ]
+          : []),
         'Buka halaman status booking untuk melihat langkah selanjutnya.',
       ],
       facts: [['Kode booking', str(p.kode_booking)]],
