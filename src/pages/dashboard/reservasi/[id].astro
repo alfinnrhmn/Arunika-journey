@@ -762,8 +762,8 @@ if (detail && b) {
                 <summary class="d-bt">Pindahkan jadwal</summary>
                 {refundInfo && refundInfo.pending + refundInfo.approved > 0 ? (
                   <p class="d-help">
-                    Masih ada refund yang belum selesai. Putuskan dan transfer dulu, baru jadwal bisa
-                    dipindah.
+                    Masih ada refund yang belum selesai. Putuskan dan transfer dulu, baru jadwal
+                    bisa dipindah.
                   </p>
                 ) : targets.length === 0 ? (
                   <p class="d-help">
@@ -790,7 +790,8 @@ if (detail && b) {
                       <span class="d-help">
                         Tanpa biaya pindah. Harga mengikuti jadwal tujuan: lebih mahal, selisihnya
                         masuk sisa pelunasan; lebih murah, kelebihan bayar diajukan sebagai refund
-                        penuh (menunggu persetujuan Owner). DP yang sudah dibayar tidak berubah.
+                        penuh (menunggu persetujuan Owner). Kelebihan yang sudah pernah diputuskan
+                        Owner tidak diajukan lagi. DP yang sudah dibayar tidak berubah.
                         {b.status === 'needs_attention' &&
                           ' Booking ini menjadi Confirmed begitu kursi di jadwal tujuan didapat.'}
                       </span>

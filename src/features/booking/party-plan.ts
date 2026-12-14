@@ -8,12 +8,21 @@ import { dpFor, type PriceLine } from '../pricing/pricing';
  *  - Baris lain (mis. biaya pembatalan dari perubahan sebelumnya) dibawa apa adanya.
  *  - Menunggu bayar: DP dihitung ulang dari total baru dengan persentase DP yang beku (belum ada uang masuk).
  *  - Confirmed: DP tidak diubah (sudah dibayar). Uang yang sudah masuk (`paid`, bersih) tetap menutup total baru; hanya
- *    KELEBIHANNYA yang diperlakukan sebagai pembatalan sebagian: `refundPercent` dari kelebihan diajukan sebagai refund
+ *    KELEBIHAN BARU dari perubahan ini (lihat `newSurplus`) yang diperlakukan sebagai pembatalan sebagian: `refundPercent` dari kelebihan diajukan sebagai refund
  *    (menunggu Owner), sisanya menjadi baris "Biaya pembatalan peserta" sehingga total = yang dibayar − refund.
  */
 export const ADULT_LABEL = 'Dewasa';
 export const CHILD_LABEL = 'Anak';
 export const FEE_LABEL = 'Biaya pembatalan peserta';
+
+/**
+ * Kelebihan bayar yang BARU timbul karena total turun dari `oldTotal` ke `newTotal`. Kelebihan yang sudah ada
+ * sebelumnya sudah diputuskan Owner (refund ditolak, atau disetujui lebih kecil): tidak diajukan lagi, tetapi tetap
+ * dihitung sebagai uang pemesan, jadi menutup tagihan bila total naik lagi. Aturan ditetapkan pemilik 2026-12-14.
+ */
+export function newSurplus(paid: number, oldTotal: number, newTotal: number) {
+  return Math.max(0, Math.max(0, paid - newTotal) - Math.max(0, paid - oldTotal));
+}
 
 export interface PartyPlanInput {
   status: 'pending_payment' | 'confirmed';
@@ -83,7 +92,8 @@ export function planPartyChange(
   if (input.status === 'pending_payment') {
     dpAmount = dpFor(total, input.dpPercent);
   } else if (input.paid > total) {
-    const excess = input.paid - total;
+    const oldTotal = input.priceLines.reduce((s, l) => s + l.amount, 0);
+    const excess = newSurplus(input.paid, oldTotal, total);
     const pct = Math.min(100, Math.max(0, Math.trunc(input.refundPercent)));
     refund = Math.floor((excess * pct) / 100);
     fee = excess - refund;

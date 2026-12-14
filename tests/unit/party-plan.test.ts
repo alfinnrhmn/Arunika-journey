@@ -119,3 +119,24 @@ describe('planPartyChange', () => {
     expect(p.lines.filter((l) => l.label === FEE_LABEL)).toHaveLength(1);
   });
 });
+
+describe('kelebihan bayar yang sudah diputuskan', () => {
+  it('pengurangan berikutnya hanya memperhitungkan selisih baru', () => {
+    // 2 dewasa x 1 juta, sudah bayar 3 juta (refund 1 juta sebelumnya ditolak), lalu tinggal 1 dewasa.
+    const plan = planPartyChange(
+      {
+        status: 'confirmed',
+        adults: 2,
+        children: 0,
+        priceLines: [{ label: 'Dewasa', qty: 2, unitPrice: 1_000_000, amount: 2_000_000 }],
+        dpPercent: 30,
+        dpAmount: 600_000,
+        paid: 3_000_000,
+        childUnitNow: 500_000,
+        refundPercent: 50,
+      },
+      { adults: 1, children: 0 },
+    );
+    expect(plan).toMatchObject({ refund: 500_000, fee: 500_000, total: 1_500_000, rest: 0 });
+  });
+});

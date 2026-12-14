@@ -165,6 +165,24 @@ describe('refund yang belum selesai', () => {
     expect((await reload(booking.id)).adults).toBe(3);
   });
 
+  it('refund yang ditolak tidak ikut diajukan lagi oleh perubahan berikutnya', async () => {
+    const staff = await owner();
+    const { booking } = await paidBooking();
+    await change(booking.id, staff.id, 2);
+    await rejectRefunds(db(), { bookingId: booking.id, actorId: staff.id, note: 'Ditolak uji' });
+    await change(booking.id, staff.id, 1);
+    // 1 juta yang ditolak tidak dihitung lagi; hanya 1 juta dari pengurangan kedua.
+    expect(await refundSum(booking.id)).toBe(2_000_000);
+    const last = await db()
+      .select({ amount: refunds.amount, status: refunds.status })
+      .from(refunds)
+      .innerJoin(payments, eq(payments.id, refunds.paymentId))
+      .where(eq(payments.bookingId, booking.id));
+    expect(last.filter((r) => r.status === 'pending_approval').map((r) => r.amount)).toEqual([
+      1_000_000,
+    ]);
+  });
+
   it('persetujuan tanpa ubah nominal tetap tidak boleh melebihi kelebihan bayar', async () => {
     const staff = await owner();
     const { booking } = await paidBooking();

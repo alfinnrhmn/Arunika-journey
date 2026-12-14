@@ -1,5 +1,5 @@
 import { dpFor, type PriceLine } from '../pricing/pricing';
-import { ADULT_LABEL, CHILD_LABEL } from './party-plan';
+import { ADULT_LABEL, CHILD_LABEL, newSurplus } from './party-plan';
 
 /**
  * Harga baru saat pindah jadwal (murni, tanpa I/O): dipakai pratinjau di dashboard dan transaksi pindah, jadi angkanya
@@ -9,7 +9,8 @@ import { ADULT_LABEL, CHILD_LABEL } from './party-plan';
  *    Baris lain (mis. biaya pembatalan peserta) dibawa apa adanya.
  *  - Jadwal tujuan lebih mahal: total naik, selisihnya menjadi bagian sisa tagihan (pelunasan).
  *  - Jadwal tujuan lebih murah: total turun; uang yang sudah masuk di atas total baru dikembalikan PENUH (bukan
- *    pembatalan, jadi tanpa potongan kebijakan) sebagai refund yang menunggu persetujuan Owner.
+ *    pembatalan, jadi tanpa potongan kebijakan) sebagai refund yang menunggu persetujuan Owner. Yang diajukan hanya
+ *    kelebihan BARU dari pindah ini (lihat `newSurplus`).
  *  - Menunggu bayar: DP dihitung ulang dari total baru dengan persentase DP yang beku. Sudah membayar DP: DP tetap.
  *  - Booking lama tanpa baris harga "Dewasa" tidak diubah harganya (tidak ada dasar hitung yang aman).
  */
@@ -65,7 +66,7 @@ export function planMove(input: MovePlanInput): MovePlan {
 
   const dpAmount =
     input.status === 'pending_payment' ? dpFor(total, input.dpPercent) : input.dpAmount;
-  const refund = input.status === 'pending_payment' ? 0 : Math.max(0, input.paid - total);
+  const refund = input.status === 'pending_payment' ? 0 : newSurplus(input.paid, oldTotal, total);
   return {
     lines,
     total,

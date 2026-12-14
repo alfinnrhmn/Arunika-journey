@@ -85,3 +85,31 @@ describe('planMove', () => {
     ).toMatchObject({ total: 2_000_000, difference: 0, refund: 0, rest: 1_400_000 });
   });
 });
+
+describe('kelebihan bayar yang sudah diputuskan', () => {
+  // Sudah bayar 3 juta, total 2 juta: refund 1 juta sebelumnya ditolak.
+  const held = {
+    status: 'confirmed' as const,
+    priceLines: [{ label: 'Dewasa', qty: 1, unitPrice: 2_000_000, amount: 2_000_000 }],
+    total: 2_000_000,
+    dpPercent: 30,
+    dpAmount: 600_000,
+    paid: 3_000_000,
+    childFollowsAdult: false,
+  };
+
+  it('pindah lebih murah: hanya selisih baru yang diajukan', () => {
+    expect(planMove({ ...held, adultUnitNew: 1_500_000 }).refund).toBe(500_000);
+  });
+
+  it('harga sama: tidak ada yang diajukan lagi', () => {
+    expect(planMove({ ...held, adultUnitNew: 2_000_000 }).refund).toBe(0);
+  });
+
+  it('pindah lebih mahal: uang yang ditolak tetap menutup tagihan', () => {
+    expect(planMove({ ...held, adultUnitNew: 3_500_000 })).toMatchObject({
+      refund: 0,
+      rest: 500_000,
+    });
+  });
+});
