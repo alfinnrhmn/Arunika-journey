@@ -7,8 +7,15 @@ interface Props {
   issues?: Record<string, string>;
   /** Teks bantu harga, mis. harga paket yang berlaku bila dikosongkan. */
   priceHint?: string;
+  /** Staf tanpa izin harga: harga khusus hanya ditampilkan (server tetap memeriksa). */
+  priceLocked?: boolean;
 }
-const { values, issues = {}, priceHint = 'Kosongkan untuk mengikuti harga paket' } = Astro.props;
+const {
+  values,
+  issues = {},
+  priceHint = 'Kosongkan untuk mengikuti harga paket',
+  priceLocked = false,
+} = Astro.props;
 const e = (k: string) => issues[k];
 ---
 
@@ -91,6 +98,7 @@ const e = (k: string) => issues[k];
     inputmode="numeric"
     placeholder="Ikuti harga paket"
     value={values.harga}
+    readonly={priceLocked}
     aria-invalid={e('harga') ? 'true' : undefined}
     aria-describedby={e('harga') ? 'harga-err' : 'harga-hint'}
   />
@@ -100,7 +108,9 @@ const e = (k: string) => issues[k];
     </span>
   ) : (
     <span class="d-help" id="harga-hint">
-      {priceHint}. Harga sudah termasuk PPN.
+      {priceLocked
+        ? 'Hanya Owner yang dapat menetapkan atau mengubah harga.'
+        : `${priceHint}. Harga sudah termasuk PPN.`}
     </span>
   )}
 </div>

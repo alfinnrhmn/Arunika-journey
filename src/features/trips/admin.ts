@@ -31,7 +31,8 @@ import { isTripCategory } from './categories';
  */
 type Db = ReturnType<typeof getDb>;
 
-export type TripErrorCode = 'invalid_input' | 'not_found' | 'slug_taken' | 'has_schedules';
+export type TripErrorCode =
+  'invalid_input' | 'not_found' | 'slug_taken' | 'has_schedules' | 'price_forbidden';
 
 export class TripError extends Error {
   readonly code: TripErrorCode;
@@ -383,8 +384,12 @@ async function writeChildren(tx: Executor, tripId: string, input: TripInput) {
 
 export async function createTrip(
   db: Db,
-  input: TripInput & { type: 'open' | 'private'; actorId: string },
+  input: TripInput & { type: 'open' | 'private'; actorId: string; priceLocked?: boolean },
 ) {
+  // Open Trip wajib berharga, jadi membuatnya berarti menetapkan harga.
+  if (input.priceLocked && input.type === 'open') {
+    throw new TripError('price_forbidden', 'Hanya Owner yang dapat menetapkan harga paket');
+  }
   return db.transaction(async (tx) => {
     const [dup] = await tx.select({ id: trips.id }).from(trips).where(eq(trips.slug, input.slug));
     if (dup) throw new TripError('slug_taken', 'Alamat halaman sudah dipakai paket lain');
@@ -475,7 +480,10 @@ async function writeItinerary(
   );
 }
 
-export async function updateTrip(db: Db, input: TripInput & { id: string; actorId: string }) {
+export async function updateTrip(
+  db: Db,
+  input: TripInput & { id: string; actorId: string; priceLocked?: boolean },
+) {
   return db.transaction(async (tx) => {
     if (!UUID.test(input.id)) throw new TripError('not_found', 'Paket tidak ditemukan');
     const [before] = await tx
@@ -497,6 +505,9 @@ export async function updateTrip(db: Db, input: TripInput & { id: string; actorI
       throw new TripError('invalid_input', 'Harga per orang wajib untuk Open Trip', {
         issues: { harga: 'Harga per orang wajib diisi untuk Open Trip' },
       });
+    }
+    if (input.priceLocked && isOpen && input.basePrice !== before.basePrice) {
+      throw new TripError('price_forbidden', 'Hanya Owner yang dapat mengubah harga paket');
     }
     const oldDays = await tx
       .select({

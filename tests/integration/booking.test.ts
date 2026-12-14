@@ -759,3 +759,19 @@ describe('halaman status', () => {
     expect(await findBookingForLookup(db(), { code: 'ARJ-9999-9999', email })).toBeNull();
   });
 });
+
+describe('satu tahanan aktif per email', () => {
+  it('berlaku juga bila dua permintaan datang bersamaan', async () => {
+    const { schedule } = await setup({ capacity: 40 });
+    for (let i = 0; i < 5; i++) {
+      const email = `serempak-${uid()}@example.com`;
+      const tokens = await Promise.all(
+        [1, 2].map(() => readyDraft(schedule.id, { adults: 1, children: 0 }, email)),
+      );
+      const results = await Promise.allSettled(tokens.map((t) => startPayment(db(), t)));
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      const failed = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+      expect((failed.reason as BookingError).code).toBe('active_hold_exists');
+    }
+  });
+});

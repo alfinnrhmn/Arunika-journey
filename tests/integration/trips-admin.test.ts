@@ -737,3 +737,24 @@ describe('foto itinerary dan penginapan dari form', () => {
     ]);
   });
 });
+
+describe('harga paket hanya Owner', () => {
+  it('tanpa izin harga: tidak bisa membuat Open Trip atau mengubah harganya, isi lain tetap bisa', async () => {
+    const a = await actor();
+    const denied = await fail(
+      createTrip(db(), { ...input(), type: 'open', actorId: a.id, priceLocked: true }),
+    );
+    expect(code(denied)).toBe('price_forbidden');
+
+    const destinationId = (await destination()).id;
+    const first = input({ destinationId });
+    const trip = await createTrip(db(), { ...first, type: 'open', actorId: a.id });
+    const locked = { ...first, id: trip.id, actorId: a.id, priceLocked: true };
+    expect(code(await fail(updateTrip(db(), { ...locked, basePrice: 1_000 })))).toBe(
+      'price_forbidden',
+    );
+    await updateTrip(db(), { ...locked, title: 'Judul diganti admin' });
+    const after = await getTripForEdit(db(), trip.id);
+    expect(after!.trip).toMatchObject({ title: 'Judul diganti admin', basePrice: 1_250_000 });
+  });
+});

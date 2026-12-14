@@ -29,6 +29,8 @@ interface Props {
   photos?: MediaChoice[];
   /** Persentase DP dari Pengaturan (hanya ditampilkan). */
   dpPercent?: number;
+  /** Staf tanpa izin harga: harga hanya ditampilkan (server tetap memeriksa). */
+  priceLocked?: boolean;
 }
 const {
   action,
@@ -42,6 +44,7 @@ const {
   slugWarning = false,
   photos = [],
   dpPercent,
+  priceLocked = false,
 } = Astro.props;
 const photoById = new Map(photos.map((m) => [m.id, m]));
 const photoLabel = (m: MediaChoice) =>
@@ -86,7 +89,13 @@ const rows = [
         <div class="d-fd wide">
           <div class="j-choice" role="radiogroup" aria-labelledby="h-jenis">
             <label>
-              <input type="radio" name="jenis" value="open" checked={values.jenis !== 'private'} />
+              <input
+                type="radio"
+                name="jenis"
+                value="open"
+                checked={values.jenis !== 'private'}
+                disabled={priceLocked}
+              />
               <span>
                 <b>Open Trip</b>
                 <small>
@@ -290,14 +299,16 @@ const rows = [
               type="text"
               inputmode="numeric"
               value={values.harga}
+              readonly={priceLocked}
               aria-invalid={e('harga') ? 'true' : undefined}
             />
             {e('harga') ? (
               <span class="j-err">{e('harga')}</span>
             ) : (
               <span class="d-help">
-                Wajib untuk Open Trip (abaikan untuk Private Trip). Harga sudah termasuk PPN. Jadwal
-                bisa memakai harga khusus.
+                {priceLocked
+                  ? 'Hanya Owner yang dapat menetapkan atau mengubah harga.'
+                  : 'Wajib untuk Open Trip (abaikan untuk Private Trip). Harga sudah termasuk PPN. Jadwal bisa memakai harga khusus.'}
               </span>
             )}
           </div>

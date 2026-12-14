@@ -35,7 +35,7 @@ import {
 import { getDb } from '../../../server/db';
 import Turnstile from '../../../components/Turnstile.astro';
 import { turnstileFormError } from '../../../server/turnstile';
-import { clientIp } from '../../../server/rate-limit';
+import { clientIp, rateLimit } from '../../../server/rate-limit';
 import { formatDateShort, formatDuration, formatRupiah } from '../../../lib/format';
 
 maybeHousekeep();
@@ -109,7 +109,22 @@ if (flow && view.kind === 'form' && Astro.request.method === 'POST') {
     alert = { tone: 'error', title: 'Verifikasi keamanan belum selesai.', body: botError };
   }
 }
+// Membatasi skrip yang menahan kursi dan mengirim email berulang kali dari satu alamat.
+let limited = false;
 if (flow && view.kind === 'form' && Astro.request.method === 'POST' && !botError) {
+  const limit = rateLimit(`bayar:${clientIp(Astro.request)}`, 10, 60 * 60_000);
+  if (!limit.allowed) {
+    limited = true;
+    Astro.response.status = 429;
+    Astro.response.headers.set('Retry-After', String(limit.retryAfter));
+    alert = {
+      tone: 'error',
+      title: 'Terlalu banyak percobaan dari jaringan ini.',
+      body: `Tunggu sekitar ${Math.ceil(limit.retryAfter / 60)} menit lalu coba lagi, atau hubungi kami lewat WhatsApp.`,
+    };
+  }
+}
+if (flow && view.kind === 'form' && Astro.request.method === 'POST' && !botError && !limited) {
   const res = await attempt(() => startPayment(db, token));
   if (res.ok) {
     const { booking, accessToken } = res.value;

@@ -18,6 +18,7 @@ import { BLANK_TRIP_FORM, readTripForm } from '../../../features/trips/form';
 import { getBookingSettings } from '../../../features/booking';
 import { mediaChoices } from '../../../features/media';
 import { guard } from '../../../server/auth/guard';
+import { can } from '../../../server/auth/permissions';
 import { getDb } from '../../../server/db';
 
 const g = guard(Astro.locals, 'paket.konten');
@@ -27,7 +28,9 @@ const db = getDb();
 const destinations = await listDestinationChoices(db);
 const photos = await mediaChoices(db);
 const { dpPercent } = await getBookingSettings(db);
-let values = BLANK_TRIP_FORM;
+// admin_ops tidak menetapkan harga, jadi hanya bisa membuat Private Trip (tanpa harga).
+const priceLocked = !can(g.staff.role, 'paket.harga');
+let values = priceLocked ? { ...BLANK_TRIP_FORM, jenis: 'private' } : BLANK_TRIP_FORM;
 let issues: Record<string, string> = {};
 let notice: string | null = null;
 
@@ -42,13 +45,22 @@ if (Astro.request.method === 'POST') {
   // Jenis hanya dua nilai yang dikenal; selain itu Open Trip.
   const type = values.jenis === 'private' ? 'private' : 'open';
   const parsed = parseTripForm(values, type);
-  if (!parsed.ok) {
+  if (priceLocked && type === 'open') {
+    Astro.response.status = 403;
+    notice =
+      'Paket belum tersimpan. Open Trip wajib berharga, jadi hanya Owner yang dapat membuatnya.';
+  } else if (!parsed.ok) {
     issues = parsed.issues;
     Astro.response.status = 422;
     notice = 'Paket belum tersimpan. Perbaiki isian yang ditandai merah.';
   } else {
     try {
-      const trip = await createTrip(db, { ...parsed.value, type, actorId: g.staff.id });
+      const trip = await createTrip(db, {
+        ...parsed.value,
+        type,
+        actorId: g.staff.id,
+        priceLocked,
+      });
       return Astro.redirect(`/dashboard/paket/${trip.id}?hasil=dibuat`, 303);
     } catch (e) {
       if (!isTripError(e)) throw e;
@@ -101,6 +113,7 @@ if (Astro.request.method === 'POST') {
     <TripForm
       action="/dashboard/paket/baru"
       mode="baru"
+      priceLocked={priceLocked}
       type={values.jenis === 'private' ? 'private' : 'open'}
       values={values}
       issues={issues}

@@ -76,8 +76,10 @@ export async function startPayment(db: Db, token: string, now: Date = new Date()
       });
     }
 
-    // Satu hold aktif per email (anti penyalahgunaan hold, PRD 7.2).
+    // Satu hold aktif per email (anti penyalahgunaan hold, PRD 7.2). Kunci per email membuat dua permintaan
+    // bersamaan antre, sehingga yang kedua melihat booking milik yang pertama.
     const email = contact.data.email;
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`hold:${email}`}))`);
     const [active] = await tx
       .select({ id: bookings.id })
       .from(bookings)

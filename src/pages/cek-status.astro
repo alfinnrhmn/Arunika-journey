@@ -12,7 +12,7 @@ import HFArrowButton from '../components/hf/HFArrowButton.astro';
 import TextStep from '../components/booking/status/TextStep.astro';
 import RequestResult from '../components/private-trip/proposal/RequestResult.astro';
 import { getDb } from '../server/db';
-import { clientIp, rateLimit } from '../server/rate-limit';
+import { clientIp, rateLimit, rateLimitReset } from '../server/rate-limit';
 import { turnstileFormError } from '../server/turnstile';
 import Turnstile from '../components/Turnstile.astro';
 import {
@@ -46,6 +46,8 @@ let email = '';
 let digits = '';
 let problem: 'none' | 'failed' | 'missing' | 'limited' = 'none';
 let retryMinutes = 0;
+// Tebakan 4 digit sudah habis untuk kode ini; email pemesan tetap bisa dipakai.
+let digitsLocked = false;
 /** Pesan verifikasi keamanan (Turnstile) yang gagal; kosong bila lulus atau tidak aktif. */
 let botError: string | null = null;
 
@@ -145,20 +147,27 @@ if (Astro.request.method === 'POST' && !privateTab) {
     if (!email && digits.length !== 4) {
       problem = 'missing';
     } else {
+      // Kode booking berurutan dan 4 digit hanya punya 10.000 kemungkinan: selain per IP, percobaan dengan digit
+      // dibatasi per kode, supaya berganti alamat tidak menolong penebak. Verifikasi yang berhasil tidak dihitung.
+      const byCode = `cek:digit:${kode}`;
+      const tryDigits = digits.length === 4 && isBookingCode(kode);
+      digitsLocked = tryDigits && !rateLimit(byCode, 5, 24 * 60 * 60_000).allowed;
       const view = isBookingCode(kode)
         ? await findBookingForLookup(getDb(), {
             code: kode,
             email: email || undefined,
-            phoneLast4: digits || undefined,
+            phoneLast4: digitsLocked ? undefined : digits || undefined,
           })
         : null;
       if (view) {
+        if (tryDigits && !digitsLocked) rateLimitReset(byCode);
         // Pemilik terverifikasi: token lama dicabut, perangkat ini mendapat akses baru.
         const token = await issueAccessToken(getDb(), view.id);
         setAccessCookie(Astro.cookies, view.code, token);
         return Astro.redirect(`/pesanan/${view.code}`, 303);
       }
-      problem = 'failed';
+      problem = digitsLocked && !email ? 'limited' : 'failed';
+      if (problem === 'limited') Astro.response.status = 429;
     }
   }
 }
@@ -393,8 +402,9 @@ const bad = problem === 'failed';
                 <path d="M12 7.5v5.5M12 16.2v.1"></path>
               </svg>
               <span>
-                Terlalu banyak percobaan dalam waktu singkat. Tunggu sekitar {retryMinutes} menit,
-                lalu coba lagi.
+                {digitsLocked
+                  ? 'Terlalu banyak percobaan dengan nomor WhatsApp untuk kode ini. Gunakan email pemesan.'
+                  : `Terlalu banyak percobaan dalam waktu singkat. Tunggu sekitar ${retryMinutes} menit, lalu coba lagi.`}
               </span>
             </p>
           )}
