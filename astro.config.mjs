@@ -9,7 +9,14 @@ export default defineConfig({
   output: 'server',
   adapter: node({ mode: 'standalone' }),
   integrations: [preact({ compat: true })],
-  security: { checkOrigin: true },
+  security: {
+    checkOrigin: true,
+    // Di belakang proxy (Caddy) Astro hanya memakai header Host dan X-Forwarded-* bila host-nya diizinkan di sini.
+    // Tanpa ini alamat situs dibaca "localhost": semua form ditolak 403 dan semua pengunjung berbagi satu IP.
+    // Semua host diterima karena domain baru diketahui saat rilis; yang membatasi host adalah Caddy (hanya
+    // melayani SITE_HOST, port aplikasi tidak dipublikasikan). Tautan di email tetap dari PUBLIC_SITE_URL.
+    allowedDomains: [{}],
+  },
   // ClientRouter (dashboard) memuat ulang tautan saat disorot bila prefetch aktif; halaman dashboard berat dan
   // sebagian GET membaca data staf, jadi dimuat hanya saat diklik.
   prefetch: false,
