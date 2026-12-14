@@ -460,9 +460,7 @@ export function initPostEditor(form: HTMLFormElement): void {
       show(name);
       if (name === 'link') {
         const input = form.querySelector<HTMLInputElement>('#pf-link-url');
-        const a = within(window.getSelection()?.anchorNode ?? null)
-          ? (window.getSelection()?.anchorNode?.parentElement?.closest('a') ?? null)
-          : null;
+        const a = linkAt(saved);
         if (input) {
           input.value = a?.getAttribute('href') ?? '';
           input.focus();
@@ -472,6 +470,18 @@ export function initPostEditor(form: HTMLFormElement): void {
   }
 
   // Tautan.
+  /** Tautan yang sedang disunting: seleksi di dalamnya, atau kursor di tengahnya (di ujung berarti menambah baru). */
+  const linkAt = (range: Range | null) => {
+    const start = range?.startContainer;
+    const a = (start instanceof Element ? start : start?.parentElement)?.closest('a');
+    if (!range || !a || !root.contains(a) || !a.contains(range.endContainer)) return null;
+    if (!range.collapsed) return a;
+    const before = document.createRange();
+    before.selectNodeContents(a);
+    before.setEnd(range.startContainer, range.startOffset);
+    const at = before.toString().length;
+    return at > 0 && at < (a.textContent?.length ?? 0) ? a : null;
+  };
   const linkErr = form.querySelector<HTMLElement>('[data-link-err]');
   form.querySelector('[data-link-apply]')?.addEventListener('click', () => {
     const input = form.querySelector<HTMLInputElement>('#pf-link-url');
@@ -487,13 +497,24 @@ export function initPostEditor(form: HTMLFormElement): void {
     const sel = window.getSelection();
     // Tautan yang sudah ada cukup diganti alamatnya, supaya tidak ada tautan di dalam tautan.
     const range = sel?.rangeCount ? sel.getRangeAt(0) : null;
-    const start = range?.startContainer;
-    const linked = (start instanceof Element ? start : start?.parentElement)?.closest('a');
-    if (range && linked && root.contains(linked) && linked.contains(range.endContainer)) {
+    const linked = linkAt(range);
+    if (linked) {
       linked.setAttribute('href', href);
-    } else if (sel?.isCollapsed && sel.rangeCount) {
+    } else if (range?.collapsed) {
       const a = el('a', { href }, raw);
-      sel.getRangeAt(0).insertNode(a);
+      // Kursor di ujung tautan lain: tautan baru ditaruh di luarnya, dipisah spasi.
+      const node = range.startContainer;
+      const edge = (node instanceof Element ? node : node.parentElement)?.closest('a');
+      if (edge && root.contains(edge)) {
+        const probe = document.createRange();
+        probe.selectNodeContents(edge);
+        probe.setEnd(node, range.startOffset);
+        const atStart = probe.toString().length === 0;
+        if (atStart) edge.before(a, ' ');
+        else edge.after(' ', a);
+      } else {
+        range.insertNode(a);
+      }
       caret(a);
     } else {
       legacy.execCommand('createLink', false, href);
