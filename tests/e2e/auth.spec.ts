@@ -39,6 +39,8 @@ test('masuk dengan 2FA, lalu keluar', async ({ page }) => {
 
   await page.getByText('Menu akun').locator('..').click();
   await page.getByRole('button', { name: 'Keluar' }).click();
+  // Tunggu keluarnya selesai: pindah halaman lebih dulu membatalkan permintaannya di runner yang lambat.
+  await expect(page).toHaveURL(/\/dashboard\/masuk/);
   await page.goto('/dashboard/reservasi');
   await expect(page).toHaveURL(/\/dashboard\/masuk/);
 });
