@@ -292,7 +292,7 @@ const exportUrl = (format: string) =>
       </span>
     </header>
     <div class="l-scroll">
-      <table class="d-tbl l-tbl">
+      <table class="d-tbl l-tbl l-jenis">
         <caption class="d-sr">Rincian booking dan laba kotor per jenis trip</caption>
         <thead>
           <tr>
@@ -329,8 +329,11 @@ const exportUrl = (format: string) =>
               <th scope="row">
                 {label}
                 <span class="sub">
+                  <span class="l-counts">
+                    {f.bookings} booking, {f.seats} peserta ·{' '}
+                  </span>
                   {share(f.bookings, totals.bookings)}% dari booking · nilai{' '}
-                  {formatRupiah(f.bookingValue)}
+                  <span class="l-nw">{formatRupiah(f.bookingValue)}</span>
                   {f.lost > 0 && ` · ${f.lost} batal`}
                 </span>
               </th>
@@ -363,7 +366,12 @@ const exportUrl = (format: string) =>
             </td>
           </tr>
           <tr class="l-total">
-            <th scope="row">Total</th>
+            <th scope="row">
+              Total
+              <span class="sub l-counts">
+                {totals.bookings} booking, {totals.seats} peserta
+              </span>
+            </th>
             <td class="num">{totals.bookings}</td>
             <td class="num">{totals.seats}</td>
             <td class="num">{formatRupiah(report.gross)}</td>

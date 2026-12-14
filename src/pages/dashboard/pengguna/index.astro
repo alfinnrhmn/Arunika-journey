@@ -330,7 +330,7 @@ const when = (d: Date | null) => (d ? stamp(d, true) : 'Belum masuk');
             Ekspor daftar <span class="d-soon">Segera</span>
           </span>
         </header>
-        <table class="d-tbl u-tbl">
+        <table class="d-tbl u-tbl u-list">
           <caption class="d-sr">Daftar pengguna dashboard</caption>
           <thead>
             <tr>
@@ -367,7 +367,7 @@ const when = (d: Date | null) => (d ? stamp(d, true) : 'Belum masuk');
                       label={ROLE_LABEL[r.role]}
                     />
                   </td>
-                  <td>{when(r.lastLoginAt)}</td>
+                  <td class="u-last">{when(r.lastLoginAt)}</td>
                   <td>
                     <Badge tone={st.tone} label={st.label} />
                     {r.status === 'active' && !r.twoFactorEnabled && (
