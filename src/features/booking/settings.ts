@@ -49,7 +49,8 @@ const KEYS = {
 } as const;
 
 const schemas = {
-  dpPercent: z.number().int().min(0).max(100),
+  // Minimal 1: DP 0% menghasilkan tagihan Rp 0, yang ditolak skema (payments_amount_positive).
+  dpPercent: z.number().int().min(1).max(100),
   holdMinutes: z
     .number()
     .int()

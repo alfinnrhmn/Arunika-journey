@@ -130,7 +130,12 @@ export function parsePrice(raw: unknown, issues: Record<string, string>): number
       'Harga harus berupa angka rupiah bulat, atau kosongkan untuk mengikuti harga paket';
     return null;
   }
-  return Number(s);
+  const price = Number(s);
+  if (price < 1) {
+    issues.harga = 'Harga minimal Rp 1, atau kosongkan untuk mengikuti harga paket';
+    return null;
+  }
+  return price;
 }
 
 /** Bidang kuota, minimal, tutup booking, harga, dan catatan (dipakai bersama oleh tambah dan ubah). */

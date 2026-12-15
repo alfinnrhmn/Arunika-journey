@@ -321,6 +321,15 @@ describe('memulai pembayaran: hold kuota, snapshot harga, kode booking', () => {
     expect(JSON.stringify(audit[0]!.diff)).not.toMatch(/example\.com|Nadia|0812/);
   });
 
+  it('harga jadwal Rp 0: ditolak rapi (bukan galat database) dan kursi tidak tertahan', async () => {
+    const { schedule } = await setup({ scheduleOver: { priceOverride: 0 } });
+    const token = await readyDraft(schedule.id);
+    const err = await codeOf(startPayment(db(), token));
+    expect(err.code).toBe('schedule_unavailable');
+    expect(err.detail).toMatchObject({ reason: 'price_zero' });
+    expect((await reloadSchedule(schedule.id)).seatsTaken).toBe(0);
+  });
+
   it('harga jadwal menimpa harga paket; harga anak memakai harga dewasa bila belum ditentukan', async () => {
     const { schedule } = await setup({
       price: 1_250_000,

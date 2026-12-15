@@ -116,7 +116,7 @@ export function parseBookingSettingsForm(form: FormData): ParsedSettingsForm {
     if (!ok) errors[key] = msg;
     return n;
   };
-  const dpPercent = whole('dpPercent', 'Isi bilangan bulat dari 0 sampai 100.');
+  const dpPercent = whole('dpPercent', 'Isi bilangan bulat dari 1 sampai 100.');
   const holdMinutes = whole('holdMinutes', 'Isi menit antara 5 dan 1440 (24 jam).');
   const maxParticipants = whole('maxParticipants', 'Isi bilangan bulat dari 1 sampai 50.');
   const draftHours = whole('draftHours', 'Isi jam antara 1 dan 336 (14 hari).');

@@ -82,6 +82,12 @@ describe('parseCreateInput', () => {
     expect(b.ok && b.value).toMatchObject({ priceOverride: 1_250_000, status: 'draft' });
   });
 
+  it('harga khusus Rp 0 ditolak (tagihan DP tidak boleh nol)', () => {
+    const r = parseCreateInput(raw({ harga: '0' }));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.issues.harga).toMatch(/minimal/i);
+  });
+
   it('menolak isian rusak dengan galat per bidang', () => {
     const r = parseCreateInput(
       raw({

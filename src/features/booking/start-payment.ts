@@ -106,6 +106,17 @@ export async function startPayment(db: Db, token: string, now: Date = new Date()
       { adults: draft.adults, children: draft.children },
       settings.dpPercent,
     );
+    // Tagihan DP harus lebih dari nol (CHECK `payments_amount_positive`): harga jadwal atau DP 0% tidak boleh sampai
+    // ke INSERT sebagai galat database (500). Jadwal dianggap tidak bisa dipesan sampai harganya diperbaiki.
+    if (price.dp < 1) {
+      throw new BookingError(
+        'schedule_unavailable',
+        'Harga atau DP bernilai nol, tagihan tidak bisa dibuat',
+        {
+          reason: 'price_zero',
+        },
+      );
+    }
 
     // Kunci kursi: satu UPDATE bersyarat atomik. 0 baris = kuota tidak cukup atau jadwal baru saja penuh/ditutup.
     const held = await holdSeats(tx, draft.scheduleId, seats);
