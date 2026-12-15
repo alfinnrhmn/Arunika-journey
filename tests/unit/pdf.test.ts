@@ -1,7 +1,7 @@
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
-import { pdfText } from '../../src/server/pdf/layout';
+import { PdfBuilder, pdfText } from '../../src/server/pdf/layout';
 import {
   bookingSummaryPdf,
   summaryAvailable,
@@ -89,6 +89,44 @@ describe('pdfText', () => {
     expect(pdfText('A → B ≥ 3')).toBe('A -> B >= 3');
     expect(pdfText('Şükrü Öztürk')).toBe('Sükrü Öztürk');
     expect(pdfText('Pantai 🌊 indah\nbaris')).toBe('Pantai  indah\nbaris');
+  });
+
+  it('huruf Latin tanpa dekomposisi dipetakan ke huruf dasar (nama Vietnam, Polandia)', () => {
+    expect(pdfText('Đặng Văn Hùng')).toBe('Dang Van Hùng');
+    expect(pdfText('Łukasz Włodarczyk')).toBe('Lukasz Wlodarczyk');
+  });
+
+  it('huruf yang tidak bisa dituliskan menjadi ? (hilangnya terlihat), simbol dan kontrol dibuang', () => {
+    expect(pdfText('李明')).toBe('??');
+    expect(pdfText('Kim 민준')).toBe('Kim ??');
+    expect(pdfText('محمد علي')).toBe('???? ???');
+    expect(pdfText('a\u200bb\u0000c')).toBe('abc');
+  });
+});
+
+describe('PdfBuilder.wrap', () => {
+  it('kata ribuan huruf tanpa spasi dipecah cepat dan setiap baris muat di kolom', async () => {
+    const b = await PdfBuilder.create({ title: 't', subject: 's', footer: 'f' });
+    const width = 130;
+    const t0 = performance.now();
+    const lines = b.wrap('W'.repeat(4_000), b.fonts.sans, 10, width);
+    const ms = performance.now() - t0;
+    expect(ms).toBeLessThan(1_500);
+    expect(lines.join('').length).toBe(4_000);
+    for (const l of lines) expect(b.fonts.sans.widthOfTextAtSize(l, 10)).toBeLessThanOrEqual(width);
+  });
+
+  it('kolom lebih sempit dari satu huruf tetap selesai (satu huruf per baris)', async () => {
+    const b = await PdfBuilder.create({ title: 't', subject: 's', footer: 'f' });
+    const lines = b.wrap('WWWW', b.fonts.sans, 10, 2);
+    expect(lines.join('')).toBe('WWWW');
+  });
+
+  it('kalimat biasa tetap dibungkus di batas kata', async () => {
+    const b = await PdfBuilder.create({ title: 't', subject: 's', footer: 'f' });
+    const lines = b.wrap('satu dua tiga empat lima enam', b.fonts.sans, 10, 60);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.join(' ')).toBe('satu dua tiga empat lima enam');
   });
 });
 

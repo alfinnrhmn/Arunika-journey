@@ -6,11 +6,47 @@
  * Kunci memuat IP dan nama aksi. IP diambil dari header proxy tepercaya oleh pemanggil; jangan memasukkan
  * data pribadi pelanggan (email, telepon) ke dalam kunci.
  */
+import { isIP } from 'node:net';
+
 interface Bucket {
   count: number;
   resetAt: number;
 }
 const buckets = new Map<string, Bucket>();
+
+/**
+ * Batas keras jumlah kunci. Kunci memuat teks yang bisa dikendalikan pengirim (email, kode booking), jadi tanpa
+ * batas satu klien bisa membengkakkan memori. Bila penuh setelah penyapuan, kunci tertua (urutan penyisipan)
+ * dibuang: melemahkan batas untuk kunci itu lebih baik daripada server kehabisan memori.
+ */
+export const MAX_BUCKETS = 20_000;
+/** Penyapuan bucket kedaluwarsa paling sering sekali per jeda ini (bukan di setiap permintaan). */
+const SWEEP_EVERY_MS = 30_000;
+let lastSweep = 0;
+
+function sweep(now: number): void {
+  if (buckets.size < MAX_BUCKETS && now - lastSweep < SWEEP_EVERY_MS) return;
+  lastSweep = now;
+  for (const [k, b] of buckets) if (b.resetAt <= now) buckets.delete(k);
+  // Masih penuh (semua masih hidup): buang sepersepuluh yang tertua sekaligus, supaya penyapuan berikutnya tidak
+  // terjadi di setiap permintaan (biaya O(n) diratakan).
+  if (buckets.size >= MAX_BUCKETS) {
+    let drop = Math.ceil(MAX_BUCKETS / 10);
+    for (const k of buckets.keys()) {
+      if (drop-- <= 0) break;
+      buckets.delete(k);
+    }
+  }
+}
+
+/** Hanya untuk uji. */
+export function _resetRateLimitsForTest(): void {
+  buckets.clear();
+  lastSweep = 0;
+}
+
+/** Jumlah kunci yang tersimpan (uji dan pemantauan). */
+export const rateLimitSize = () => buckets.size;
 
 export interface RateResult {
   allowed: boolean;
@@ -25,12 +61,9 @@ export function rateLimit(
   windowMs: number,
   now: number = Date.now(),
 ): RateResult {
-  // Bersihkan bucket kedaluwarsa sesekali agar peta tidak tumbuh tanpa batas.
-  if (buckets.size > 5_000) {
-    for (const [k, b] of buckets) if (b.resetAt <= now) buckets.delete(k);
-  }
   let b = buckets.get(key);
   if (!b || b.resetAt <= now) {
+    sweep(now);
     b = { count: 0, resetAt: now + windowMs };
     buckets.set(key, b);
   }
@@ -42,10 +75,14 @@ export function rateLimit(
   };
 }
 
-/** IP klien dari request; di belakang proxy tepercaya (Caddy/Traefik) memakai header X-Forwarded-For. */
+/**
+ * IP klien dari request; di belakang proxy tepercaya (Caddy/Traefik) memakai header X-Forwarded-For. Nilainya dipakai
+ * sebagai kunci pembatas laju dan ditulis ke log audit, jadi hanya alamat IP yang sah yang diterima: teks bebas
+ * (panjang atau berisi apa pun) dari header yang dipalsukan jatuh ke `fallback`.
+ */
 export function clientIp(request: Request, fallback = 'unknown'): string {
-  const fwd = request.headers.get('x-forwarded-for');
-  return fwd?.split(',')[0]?.trim() || fallback;
+  const first = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  return first && first.length <= 45 && isIP(first) !== 0 ? first : fallback;
 }
 
 /**
@@ -66,8 +103,10 @@ export function rateLimitPeek(key: string, limit: number, now: number = Date.now
 /** Mencatat satu kegagalan pada kunci (membuka jendela baru bila belum ada atau sudah lewat). */
 export function rateLimitFail(key: string, windowMs: number, now: number = Date.now()): void {
   const b = buckets.get(key);
-  if (!b || b.resetAt <= now) buckets.set(key, { count: 1, resetAt: now + windowMs });
-  else b.count += 1;
+  if (!b || b.resetAt <= now) {
+    sweep(now);
+    buckets.set(key, { count: 1, resetAt: now + windowMs });
+  } else b.count += 1;
 }
 
 /** Menghapus hitungan sebuah kunci (mis. email yang berhasil masuk). Jangan dipakai untuk kunci IP. */

@@ -418,7 +418,7 @@ describe('Cek Status permintaan (RQ) setelah jadi booking', () => {
 });
 
 describe('tampilan booking Private Trip', () => {
-  it('lewat token dan lewat Cek Status (email): judul, tanggal dari permintaan, tanpa jadwal', async () => {
+  it('lewat token dan lewat Cek Status (email + empat digit): judul, tanggal dari permintaan, tanpa jadwal', async () => {
     const start = later(60);
     const x = await approved({ start, days: '3' });
     const res = await convertToBooking(db(), { requestId: x.id, actorId: x.staff.id });
@@ -446,11 +446,18 @@ describe('tampilan booking Private Trip', () => {
     const byLookup = await findBookingForLookup(db(), {
       code: res.code,
       email: x.email.toUpperCase(),
+      phoneLast4: '7890',
     });
     expect(byLookup!.code).toBe(res.code);
     expect(
-      await findBookingForLookup(db(), { code: res.code, email: 'lain@example.com' }),
+      await findBookingForLookup(db(), {
+        code: res.code,
+        email: 'lain@example.com',
+        phoneLast4: '7890',
+      }),
     ).toBeNull();
+    // Email saja tidak cukup lagi: empat digit WhatsApp juga wajib.
+    expect(await findBookingForLookup(db(), { code: res.code, email: x.email })).toBeNull();
     expect(await findBookingByAccess(db(), res.code, 'salah')).toBeNull();
   });
 });

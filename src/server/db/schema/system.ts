@@ -136,3 +136,21 @@ export const checkoutEvents = pgTable(
     index('checkout_events_session_idx').on(t.sessionId),
   ],
 );
+
+/**
+ * Percobaan Cek Status yang gagal per kode booking (jendela 24 jam). Satu baris per kode; dicatat untuk SEMUA kode
+ * berbentuk sah (ada atau tidak) supaya respons terkunci tidak membocorkan keberadaan kode. Disimpan di database,
+ * bukan memori, agar tidak hilang saat server restart. Dibersihkan oleh housekeeping.
+ */
+export const lookupFailures = pgTable(
+  'lookup_failures',
+  {
+    code: text('code').primaryKey(),
+    failures: integer('failures').notNull(),
+    windowStartedAt: tstz('window_started_at').notNull().defaultNow(),
+  },
+  (t) => [
+    check('lookup_failures_positive', sql`${t.failures} > 0`),
+    index('lookup_failures_window_idx').on(t.windowStartedAt),
+  ],
+);

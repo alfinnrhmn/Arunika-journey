@@ -21,8 +21,13 @@ import {
   createDraft,
   expireHolds,
   findBookingByAccess,
+  clearLookupFailures,
   findBookingForLookup,
+  isLookupLocked,
   issueAccessToken,
+  LOOKUP_MAX_FAILURES,
+  purgeLookupFailures,
+  recordLookupFailure,
   getBookingSettings,
   rejectPayment,
   saveDetails,
@@ -319,6 +324,15 @@ describe('memulai pembayaran: hold kuota, snapshot harga, kode booking', () => {
     expect(audit.map((a) => a.action)).toEqual(['booking.created']);
     // audit tidak memuat data pribadi
     expect(JSON.stringify(audit[0]!.diff)).not.toMatch(/example\.com|Nadia|0812/);
+  });
+
+  it('harga jadwal Rp 0: ditolak rapi (bukan galat database) dan kursi tidak tertahan', async () => {
+    const { schedule } = await setup({ scheduleOver: { priceOverride: 0 } });
+    const token = await readyDraft(schedule.id);
+    const err = await codeOf(startPayment(db(), token));
+    expect(err.code).toBe('schedule_unavailable');
+    expect(err.detail).toMatchObject({ reason: 'price_zero' });
+    expect((await reloadSchedule(schedule.id)).seatsTaken).toBe(0);
   });
 
   it('harga jadwal menimpa harga paket; harga anak memakai harga dewasa bila belum ditentukan', async () => {
@@ -737,7 +751,7 @@ describe('halaman status', () => {
     expect(await findBookingByAccess(db(), 'ARJ-0000-0000', started.accessToken)).toBeNull();
   });
 
-  it('Cek Status: kode dengan email ATAU empat digit akhir WhatsApp; selainnya null tanpa membedakan sebabnya', async () => {
+  it('Cek Status: kode, email, DAN empat digit akhir WhatsApp harus cocok; selainnya null tanpa membedakan sebabnya', async () => {
     const { schedule } = await setup();
     const email = `cek-${uid()}@example.com`;
     const started = await startPayment(
@@ -746,16 +760,76 @@ describe('halaman status', () => {
     );
     const code = started.booking.code;
 
-    expect((await findBookingForLookup(db(), { code, email: email.toUpperCase() }))?.code).toBe(
-      code,
-    );
+    // Ketiganya cocok (email tidak peka huruf besar-kecil, kode juga).
     expect(
-      (await findBookingForLookup(db(), { code: code.toLowerCase(), phoneLast4: '7890' }))?.code,
+      (
+        await findBookingForLookup(db(), {
+          code: code.toLowerCase(),
+          email: email.toUpperCase(),
+          phoneLast4: '7890',
+        })
+      )?.code,
     ).toBe(code);
-    expect(await findBookingForLookup(db(), { code, email: 'orang-lain@example.com' })).toBeNull();
-    expect(await findBookingForLookup(db(), { code, phoneLast4: '0000' })).toBeNull();
+    // Salah satu saja, atau salah satunya keliru: ditolak.
+    expect(await findBookingForLookup(db(), { code, email })).toBeNull();
+    expect(await findBookingForLookup(db(), { code, phoneLast4: '7890' })).toBeNull();
+    expect(
+      await findBookingForLookup(db(), {
+        code,
+        email: 'orang-lain@example.com',
+        phoneLast4: '7890',
+      }),
+    ).toBeNull();
+    expect(await findBookingForLookup(db(), { code, email, phoneLast4: '0000' })).toBeNull();
+    expect(await findBookingForLookup(db(), { code, email, phoneLast4: '78' })).toBeNull(); // bukan empat digit
     expect(await findBookingForLookup(db(), { code })).toBeNull(); // tanpa verifikasi
-    expect(await findBookingForLookup(db(), { code, phoneLast4: '78' })).toBeNull(); // bukan empat digit
-    expect(await findBookingForLookup(db(), { code: 'ARJ-9999-9999', email })).toBeNull();
+    expect(
+      await findBookingForLookup(db(), { code: 'ARJ-9999-9999', email, phoneLast4: '7890' }),
+    ).toBeNull();
+  });
+
+  it('Cek Status: percobaan gagal per kode dikunci 24 jam (kode ada atau tidak), berhasil membersihkan, jendela lama kedaluwarsa', async () => {
+    const code = `ARJ-9${Math.floor(Math.random() * 1000)
+      .toString()
+      .padStart(3, '0')}-${Math.floor(Math.random() * 10000)
+      .toString()
+      .padStart(4, '0')}`;
+    const t0 = new Date('2031-01-01T00:00:00Z');
+    expect(await isLookupLocked(db(), code, t0)).toBe(false);
+    for (let i = 0; i < LOOKUP_MAX_FAILURES - 1; i++) await recordLookupFailure(db(), code, t0);
+    expect(await isLookupLocked(db(), code, t0)).toBe(false);
+    await recordLookupFailure(db(), code, t0);
+    expect(await isLookupLocked(db(), code, t0)).toBe(true);
+    expect(await isLookupLocked(db(), code.toLowerCase(), t0)).toBe(true);
+    // Masih terkunci hampir 24 jam kemudian; terbuka sesudahnya.
+    expect(await isLookupLocked(db(), code, new Date(t0.getTime() + 23 * 3_600_000))).toBe(true);
+    expect(await isLookupLocked(db(), code, new Date(t0.getTime() + 25 * 3_600_000))).toBe(false);
+    // Kegagalan baru sesudah jendela lewat memulai hitungan dari 1, bukan melanjutkan.
+    const later = new Date(t0.getTime() + 25 * 3_600_000);
+    await recordLookupFailure(db(), code, later);
+    expect(await isLookupLocked(db(), code, later)).toBe(false);
+    // Housekeeping membuang baris yang jendelanya sudah lewat; verifikasi berhasil membuang barisnya.
+    expect(
+      await purgeLookupFailures(db(), new Date(later.getTime() + 25 * 3_600_000)),
+    ).toBeGreaterThanOrEqual(1);
+    await recordLookupFailure(db(), code, later);
+    await clearLookupFailures(db(), code);
+    expect(await isLookupLocked(db(), code, later)).toBe(false);
+  });
+});
+
+describe('satu tahanan aktif per email', () => {
+  it('berlaku juga bila dua permintaan datang bersamaan', async () => {
+    const { schedule } = await setup({ capacity: 40 });
+    for (let i = 0; i < 5; i++) {
+      const email = `serempak-${uid()}@example.com`;
+      const tokens = await Promise.all(
+        [1, 2].map(() => readyDraft(schedule.id, { adults: 1, children: 0 }, email)),
+      );
+      const results = await Promise.allSettled(tokens.map((t) => startPayment(db(), t)));
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      const failed = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+      expect((failed.reason as BookingError).code).toBe('active_hold_exists');
+    }
   });
 });

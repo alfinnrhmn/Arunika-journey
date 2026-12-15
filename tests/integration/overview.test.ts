@@ -108,6 +108,12 @@ describe('angka Ringkasan', () => {
     await mk('2042-02-20T03:00:00Z', 'confirmed'); // bulan lalu, sesudah tanggal 12: tidak
     await mk('2042-03-10T03:00:00Z', 'draft');
     await mk('2042-03-10T03:00:00Z', 'cancelled');
+    // Private Trip tidak ikut kartu maupun grafik "Open Trip": keduanya harus cocok.
+    await makeBooking(schedule.id, {
+      createdAt: new Date('2042-03-10T03:00:00Z'),
+      status: 'confirmed',
+      type: 'private',
+    });
 
     expect(await monthlyReservations(db(), now)).toEqual({ bulanIni: 3, bulanLalu: 1 });
     // Maret 2042: W1 = tgl 1-7, W2 = 8-14 (hari ini tgl 12), dst; W5 = tgl 29-31. Dua reservasi tanggal 9 dan 10

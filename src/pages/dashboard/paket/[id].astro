@@ -33,6 +33,7 @@ import {
 } from '../../../features/media';
 import { mediaUrl } from '../../../lib/photo';
 import { guard, isUuid } from '../../../server/auth/guard';
+import { can } from '../../../server/auth/permissions';
 import { getDb } from '../../../server/db';
 
 const g = guard(Astro.locals, 'paket.konten');
@@ -40,6 +41,7 @@ if ('response' in g) return g.response;
 
 const id = Astro.params.id ?? '';
 const db = getDb();
+const priceLocked = !can(g.staff.role, 'paket.harga');
 const self = `/dashboard/paket/${id}`;
 
 let submitted: ReturnType<typeof readTripForm> | null = null;
@@ -98,7 +100,7 @@ if (Astro.request.method === 'POST' && isUuid(id)) {
           text: 'Perubahan belum tersimpan. Perbaiki isian yang ditandai merah.',
         };
       } else {
-        await updateTrip(db, { id, actorId: g.staff.id, ...parsed.value });
+        await updateTrip(db, { id, actorId: g.staff.id, ...parsed.value, priceLocked });
         return Astro.redirect(`${self}?hasil=tersimpan`, 303);
       }
     } else {
@@ -113,6 +115,7 @@ if (Astro.request.method === 'POST' && isUuid(id)) {
     if (e.code === 'slug_taken')
       issues = { slug: 'Alamat halaman sudah dipakai paket lain. Ganti slug-nya.' };
     else if (e.code === 'invalid_input') issues = (e.detail.issues as Record<string, string>) ?? {};
+    else if (e.code === 'price_forbidden') issues = { harga: e.message };
     else throw e;
     notice = {
       tone: 'bad',
@@ -193,6 +196,7 @@ const STATUS_TONE = {
             action={self}
             aksi="simpan"
             mode="ubah"
+            priceLocked={priceLocked}
             type={t.type}
             values={values}
             issues={issues}

@@ -181,7 +181,7 @@ const example = calcPrice({
   unitPrice: 1_250_000,
   adults: 2,
   children: 0,
-  dpPercent: typedDp >= 0 && typedDp <= 100 ? typedDp : current.dpPercent,
+  dpPercent: typedDp >= 1 && typedDp <= 100 ? typedDp : current.dpPercent,
 });
 
 // Penanda hasil simpan: hanya bilangan bulat kecil yang dikenali, nilai lain tidak dipantulkan.
@@ -614,7 +614,7 @@ const tf = taxRaw ?? { ppn: percentInput(tax.ppnBps), pph: percentInput(tax.pphF
                     aria-describedby={`help-dp${errors.dpPercent ? ' err-dp' : ''}`}
                   />
                   <p class="d-help" id="help-dp">
-                    Antara 0 dan 100. DP dibulatkan ke atas ke kelipatan Rp 1.000 dan tidak melebihi
+                    Antara 1 dan 100. DP dibulatkan ke atas ke kelipatan Rp 1.000 dan tidak melebihi
                     total.
                   </p>
                   {errors.dpPercent && (

@@ -1364,7 +1364,10 @@ select.r-in:open {
   }
   /* Jadwal, Pelunasan, dan Pengguna paling banyak kolomnya: jarak antarsel dirapatkan, tanggal dan lencana boleh
      patah dua baris, dan batang kuota disembunyikan (angkanya tetap ada). */
-  .d-body .d-content :is(.j-tbl, .p-lunas, .u-tbl, .rk-tbl, .k-tbl, .a-tbl) :is(th, td):not(:first-child, :last-child) {
+  .d-body
+    .d-content
+    :is(.j-tbl, .p-lunas, .u-tbl, .rk-tbl, .k-tbl, .a-tbl)
+    :is(th, td):not(:first-child, :last-child) {
     padding-left: 6px;
     padding-right: 6px;
   }
@@ -1376,6 +1379,11 @@ select.r-in:open {
   }
   .d-body .d-content :is(.u-tbl, .rk-tbl, .k-tbl) :is(.d-bt, .d-bg, td) {
     white-space: normal;
+  }
+  .d-body .d-content :is(.u-tbl, .rk-tbl, .k-tbl, .p-lunas) .d-bg {
+    height: auto;
+    min-height: 22px;
+    padding-block: 2px;
   }
   .d-body .d-content .j-tbl td .sub {
     white-space: nowrap;

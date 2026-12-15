@@ -82,6 +82,12 @@ describe('parseCreateInput', () => {
     expect(b.ok && b.value).toMatchObject({ priceOverride: 1_250_000, status: 'draft' });
   });
 
+  it('harga khusus Rp 0 ditolak (tagihan DP tidak boleh nol)', () => {
+    const r = parseCreateInput(raw({ harga: '0' }));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.issues.harga).toMatch(/minimal/i);
+  });
+
   it('menolak isian rusak dengan galat per bidang', () => {
     const r = parseCreateInput(
       raw({
@@ -643,5 +649,41 @@ describe('listSchedules dan getScheduleDetail', () => {
     expect(d.tripTitle).toBe(trip.title);
     expect(await getScheduleDetail(db(), uuidv7())).toBeNull();
     expect(await getScheduleDetail(db(), 'rusak')).toBeNull();
+  });
+});
+
+describe('harga khusus jadwal hanya Owner', () => {
+  it('tanpa izin harga: harga khusus tidak bisa ditetapkan atau diubah, isi lain tetap bisa', async () => {
+    const a = await actor();
+    const trip = await makeTrip();
+    const base = {
+      tripId: trip.id,
+      firstDate: soon(40),
+      repeatUntil: null,
+      status: 'open',
+    } as const;
+    const denied = await fail(
+      createSchedules(db(), {
+        ...fields,
+        ...base,
+        priceOverride: 1_000,
+        actorId: a.id,
+        priceLocked: true,
+      }),
+    );
+    expect(code(denied)).toBe('price_forbidden');
+
+    const made = await createSchedules(db(), {
+      ...fields,
+      ...base,
+      priceOverride: 900_000,
+      actorId: a.id,
+    });
+    const locked = { ...fields, id: made.ids[0]!, actorId: a.id, priceLocked: true };
+    expect(code(await fail(updateSchedule(db(), { ...locked, priceOverride: null })))).toBe(
+      'price_forbidden',
+    );
+    await updateSchedule(db(), { ...locked, priceOverride: 900_000, capacity: 12 });
+    expect(await schedule(made.ids[0]!)).toMatchObject({ capacity: 12, priceOverride: 900_000 });
   });
 });

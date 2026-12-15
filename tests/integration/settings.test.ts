@@ -123,9 +123,15 @@ describe('membaca form Pengaturan', () => {
     },
   );
 
-  it('batas tepi diterima: DP 0 dan 100, hold 5 dan 1440, peserta 1 dan 50', () => {
+  it('DP 0% ditolak: tagihan DP Rp 0 ditolak skema pembayaran', () => {
+    const r = parseBookingSettingsForm(form({ dp_percent: '0' }));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.dpPercent).toBeTruthy();
+  });
+
+  it('batas tepi diterima: DP 1 dan 100, hold 5 dan 1440, peserta 1 dan 50', () => {
     for (const [dp, hold, max] of [
-      ['0', '5', '1'],
+      ['1', '5', '1'],
       ['100', '1440', '50'],
     ] as const) {
       const r = parseBookingSettingsForm(

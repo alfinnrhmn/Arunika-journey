@@ -40,6 +40,32 @@ export async function approvePayment(
   return db.transaction((tx) => approvePaymentWithin(tx, input, now));
 }
 
+/**
+ * Mengunci booking lalu pembayarannya. SEMUA alur uang memakai urutan ini (juga unggah bukti, pembatalan, penyapu,
+ * dan refund); urutan yang terbalik di satu tempat membuat dua transaksi saling menunggu (deadlock).
+ */
+async function lockPaymentCase(tx: Executor, paymentId: string) {
+  const [ref] = await tx
+    .select({ bookingId: payments.bookingId })
+    .from(payments)
+    .where(eq(payments.id, paymentId));
+  if (!ref) throw new BookingError('payment_not_found', 'Pembayaran tidak ditemukan');
+  const [booking] = await tx
+    .select()
+    .from(bookings)
+    .where(eq(bookings.id, ref.bookingId))
+    .for('update');
+  if (!booking) throw new BookingError('booking_not_found', 'Booking tidak ditemukan');
+  // Dibaca setelah booking terkunci, supaya statusnya tidak basi.
+  const [payment] = await tx
+    .select()
+    .from(payments)
+    .where(eq(payments.id, paymentId))
+    .for('update');
+  if (!payment) throw new BookingError('payment_not_found', 'Pembayaran tidak ditemukan');
+  return { booking, payment };
+}
+
 /** Isi `approvePayment` di dalam transaksi pemanggil (dipakai juga oleh pencatatan pembayaran manual oleh staf). */
 export async function approvePaymentWithin(
   tx: Executor,
@@ -47,23 +73,12 @@ export async function approvePaymentWithin(
   now: Date = new Date(),
 ) {
   {
-    const [payment] = await tx
-      .select()
-      .from(payments)
-      .where(eq(payments.id, input.paymentId))
-      .for('update');
-    if (!payment) throw new BookingError('payment_not_found', 'Pembayaran tidak ditemukan');
+    const { booking, payment } = await lockPaymentCase(tx, input.paymentId);
     if (payment.status !== 'needs_verification') {
       throw new BookingError('invalid_state', 'Pembayaran ini tidak sedang menunggu verifikasi', {
         status: payment.status,
       });
     }
-    const [booking] = await tx
-      .select()
-      .from(bookings)
-      .where(eq(bookings.id, payment.bookingId))
-      .for('update');
-    if (!booking) throw new BookingError('booking_not_found', 'Booking tidak ditemukan');
 
     if (payment.kind === 'balance') {
       return approveBalance(tx, payment, booking, input.actorId, now);
@@ -157,23 +172,12 @@ export async function rejectPayment(
   if (reason.length < 3) throw new BookingError('invalid_state', 'Alasan penolakan wajib diisi');
 
   return db.transaction(async (tx) => {
-    const [payment] = await tx
-      .select()
-      .from(payments)
-      .where(eq(payments.id, input.paymentId))
-      .for('update');
-    if (!payment) throw new BookingError('payment_not_found', 'Pembayaran tidak ditemukan');
+    const { booking, payment } = await lockPaymentCase(tx, input.paymentId);
     if (payment.status !== 'needs_verification') {
       throw new BookingError('invalid_state', 'Pembayaran ini tidak sedang menunggu verifikasi', {
         status: payment.status,
       });
     }
-    const [booking] = await tx
-      .select()
-      .from(bookings)
-      .where(eq(bookings.id, payment.bookingId))
-      .for('update');
-    if (!booking) throw new BookingError('booking_not_found', 'Booking tidak ditemukan');
 
     await tx
       .update(payments)
@@ -187,8 +191,12 @@ export async function rejectPayment(
       // dimajukan agar pelanggan punya waktu mengunggah ulang. Email penolakan menyebut batasnya, jadi pengingat
       // otomatis tidak dikirim lagi.
       let dueDate = booking.balanceDueDate;
-      const minDue = addDaysIso(todayInJakarta(now), OVERDUE_CANCEL_GRACE_DAYS);
-      if (booking.status === 'confirmed' && dueDate && dueDate < minDue) {
+      // Tidak melewati hari berangkat; bila perjalanannya sudah lewat, batas lama dibiarkan.
+      const today = todayInJakarta(now);
+      const departure = await departureOf(tx, booking);
+      const grace = addDaysIso(today, OVERDUE_CANCEL_GRACE_DAYS);
+      const minDue = departure !== null && departure < grace ? departure : grace;
+      if (booking.status === 'confirmed' && dueDate && minDue >= today && dueDate < minDue) {
         dueDate = minDue;
         await tx
           .update(bookings)

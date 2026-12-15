@@ -57,6 +57,20 @@ test('booking Open Trip sampai Confirmed setelah staf menyetujui DP', async ({ p
 
   await page.goto(orderPath);
   await expect(page.locator('main')).toContainText(/Confirmed|terkonfirmasi/i);
+
+  // Cek Status dari perangkat baru (tanpa cookie akses): kode, email, DAN empat digit WhatsApp wajib cocok.
+  await page.context().clearCookies();
+  await page.goto('/cek-status');
+  await page.locator('#kode').fill(code);
+  await page.locator('#email').fill('pelanggan-e2e@uji.example');
+  await page.getByRole('button', { name: 'Cek status' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: /empat digit/i })).toBeVisible();
+  await page.locator('#digits').fill('1234');
+  await page.getByRole('button', { name: 'Cek status' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: /tidak cocok/i })).toBeVisible();
+  await page.locator('#digits').fill('0000');
+  await page.getByRole('button', { name: 'Cek status' }).click();
+  await expect(page).toHaveURL(new RegExp(`/pesanan/${code}`));
 });
 
 test('data peserta yang kurang ditolak server dan isian dipertahankan', async ({ page }) => {

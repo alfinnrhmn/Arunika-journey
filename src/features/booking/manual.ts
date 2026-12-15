@@ -230,6 +230,15 @@ export async function createManualBooking(
       { adults: input.adults, children: input.children },
       settings.dpPercent,
     );
+    if (price.dp < 1) {
+      throw new BookingError(
+        'schedule_unavailable',
+        'Harga atau DP bernilai nol, tagihan tidak bisa dibuat',
+        {
+          reason: 'price_zero',
+        },
+      );
+    }
     const paidNow = input.payment ? (input.payment.amount ?? price.dp) : null;
     if (paidNow !== null && (paidNow < price.dp || paidNow > price.total)) {
       throw new BookingError('payment_invalid', 'Nominal DP di luar rentang DP sampai total', {

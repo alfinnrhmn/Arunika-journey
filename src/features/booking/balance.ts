@@ -278,6 +278,8 @@ export async function sweepBalances(db: Db, now: Date = new Date()): Promise<Bal
           eq(bookings.status, 'confirmed'),
           eq(bookings.balanceStatus, 'due'),
           sql`${bookings.balanceDueDate} < ${today}::date`,
+          // Bukti pelunasan yang menunggu verifikasi staf: pelanggan sudah membayar, jangan ditandai terlambat.
+          sql`not exists (select 1 from payments p where p.booking_id = "bookings"."id" and p.status = 'needs_verification')`,
         ),
       )
       .returning({
@@ -323,6 +325,7 @@ export async function sweepBalances(db: Db, now: Date = new Date()): Promise<Bal
           eq(bookings.balanceStatus, 'due'),
           isNull(bookings.balanceRemindedAt),
           sql`${bookings.balanceDueDate} between ${today}::date and ${reminderLimit}::date`,
+          sql`not exists (select 1 from payments p where p.booking_id = "bookings"."id" and p.status = 'needs_verification')`,
         ),
       )
       .returning({

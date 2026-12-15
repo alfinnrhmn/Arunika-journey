@@ -840,3 +840,35 @@ describe('persetujuan DP setelah pembatalan', () => {
     ).toBe('invalid_state');
   });
 });
+
+describe('hari acuan dan kebijakan tercatat', () => {
+  it('persen refund memakai tanggal pengajuan pelanggan, bukan tanggal admin memutuskan', async () => {
+    // Berangkat 20 hari lagi (kebijakan uji: 14-29 hari = 50%). Pengajuan 10 hari lalu = H-30 (90%).
+    const s = await setup({ departIn: 20 });
+    const requestedAt = new Date(Date.now() - 10 * 24 * 3_600_000);
+    await db()
+      .update(bookings)
+      .set({ cancelRequestedAt: requestedAt })
+      .where(eq(bookings.id, s.booking.id));
+    const q = await cancellationQuote(db(), await reload(s.booking.id));
+    expect(q.daysBefore).toBe(30);
+    expect(q.percent).toBe(90);
+    // Tanpa pengajuan: hari ini (H-20 = 50%).
+    const none = await cancellationQuote(db(), {
+      ...(await reload(s.booking.id)),
+      cancelRequestedAt: null,
+    });
+    expect(none.percent).toBe(50);
+  });
+
+  it('booking tanpa kebijakan tercatat memakai angka bawaan, bukan versi terbaru yang terbit sesudahnya', async () => {
+    const s = await setup({ departIn: 20 });
+    await policy([{ fromDays: 0, toDays: null, refundPercent: 0 }]);
+    await db()
+      .update(bookings)
+      .set({ cancellationPolicyId: null })
+      .where(eq(bookings.id, s.booking.id));
+    const q = await cancellationQuote(db(), await reload(s.booking.id));
+    expect(q.source).toBe('bawaan');
+  });
+});

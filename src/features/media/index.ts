@@ -168,19 +168,21 @@ export async function listMedia(
       : undefined,
     opts.unused ? sql`${usageSql} = 0` : undefined,
   );
-  const [[totals], rows] = await Promise.all([
-    db.select({ n: count() }).from(media).where(where),
-    db
-      .select(itemColumns)
-      .from(media)
-      .where(where)
-      .orderBy(desc(media.createdAt), desc(media.id))
-      .limit(MEDIA_PAGE_SIZE)
-      .offset(Math.max(0, (opts.page ?? 1) - 1) * MEDIA_PAGE_SIZE),
-  ]);
+  const [totals] = await db.select({ n: count() }).from(media).where(where);
   const total = totals?.n ?? 0;
   const pages = Math.max(1, Math.ceil(total / MEDIA_PAGE_SIZE));
-  return { items: rows.map(toItem), total, page: Math.min(opts.page ?? 1, pages), pages };
+  // Halaman di luar rentang (?hal=99, nilai raksasa) dipangkas ke halaman terakhir: tidak ada "Belum ada foto" palsu
+  // dan offset tidak pernah melebihi jangkauan bigint.
+  const wanted = Number.isFinite(opts.page) ? Math.trunc(opts.page as number) : 1;
+  const page = Math.min(Math.max(1, wanted), pages);
+  const rows = await db
+    .select(itemColumns)
+    .from(media)
+    .where(where)
+    .orderBy(desc(media.createdAt), desc(media.id))
+    .limit(MEDIA_PAGE_SIZE)
+    .offset((page - 1) * MEDIA_PAGE_SIZE);
+  return { items: rows.map(toItem), total, page, pages };
 }
 
 export async function getMedia(db: Executor, id: string): Promise<MediaItem | null> {

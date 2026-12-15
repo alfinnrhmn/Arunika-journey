@@ -49,6 +49,8 @@ const KEYS = {
 } as const;
 
 const schemas = {
+  // Pembacaan tetap menerima 0 (data lama); formulir Pengaturan mewajibkan minimal 1 (lihat settings/save.ts), dan
+  // checkout menolak DP Rp 0 dengan rapi.
   dpPercent: z.number().int().min(0).max(100),
   holdMinutes: z
     .number()

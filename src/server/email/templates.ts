@@ -240,7 +240,7 @@ const RENDERERS: Record<string, Renderer> = {
       greeting: hello(p.nama),
       paragraphs: [
         'Booking Anda sudah tercatat. Selesaikan pembayaran DP dan unggah bukti transfer sebelum batas waktu agar kuota Anda tetap aman.',
-        'Bila halaman pesanan tertutup, buka Cek Status dengan kode booking dan email ini.',
+        'Bila halaman pesanan tertutup, buka Cek Status dengan kode booking, email ini, dan empat digit terakhir nomor WhatsApp Anda.',
       ],
       facts: [
         ['Kode booking', str(p.kode_booking)],
@@ -479,7 +479,7 @@ const RENDERERS: Record<string, Renderer> = {
         'Sisa pembayaran booking Anda sudah melewati batas pelunasan. Mohon segera lunasi, atau hubungi kami bila Anda memerlukan waktu tambahan agar tim dapat membantu.',
         ...(str(p.batal_otomatis)
           ? [
-              `Bila pelunasan belum kami terima sampai ${formatDateShort(str(p.batal_otomatis))}, booking dibatalkan otomatis dan pengembalian dana mengikuti kebijakan pembatalan.`,
+              `Bila pelunasan belum kami terima sebelum ${formatDateShort(str(p.batal_otomatis))}, booking dibatalkan otomatis dan pengembalian dana mengikuti kebijakan pembatalan.`,
             ]
           : []),
       ],

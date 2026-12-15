@@ -280,10 +280,13 @@ export async function listOpenTrips(
   });
 
   cards.sort((a, b) => {
-    if (a.next && b.next) return a.next.departureDate.localeCompare(b.next.departureDate);
-    if (a.next) return -1;
-    if (b.next) return 1;
-    return a.title.localeCompare(b.title);
+    if (a.next && b.next) {
+      const byDate = a.next.departureDate.localeCompare(b.next.departureDate);
+      if (byDate !== 0) return byDate;
+    } else if (a.next) return -1;
+    else if (b.next) return 1;
+    // Urutan stabil: judul, lalu slug (tanpa query ORDER BY, dua paket seri bisa bertukar antar permintaan).
+    return a.title.localeCompare(b.title) || a.slug.localeCompare(b.slug);
   });
 
   return { items: cards.slice(offset, offset + limit), total: cards.length, facets };

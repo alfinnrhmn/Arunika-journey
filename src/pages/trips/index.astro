@@ -14,9 +14,10 @@ import ListingTeam from '../../components/trips/listing/ListingTeam.astro';
 import ListingCta from '../../components/trips/listing/ListingCta.astro';
 
 const STEP = 12;
-const MAX = 100;
+// Katalog dimuat penuh di server; batas hanya menjaga ukuran halaman. 240 = kelipatan 12 terbesar yang masuk akal.
+const MAX = 240;
 
-// ?batas=24, 36, ... (kelipatan 12 dalam 12..100); nilai lain jatuh ke 12.
+// ?batas=24, 36, ... (kelipatan 12 dalam 12..240); nilai lain jatuh ke 12.
 function parseLimit(raw: string | null): number {
   if (!raw || !/^\d{1,4}$/.test(raw)) return STEP;
   const n = Number(raw);
@@ -30,7 +31,6 @@ const filtered = isFilterActive(filter);
 const { items, total, facets } = await listOpenTrips(getDb(), { limit, offset: 0, filter });
 const reviews = await publicReviews(getDb(), { openOnly: true, limit: 6 });
 const photos = new Map(items.flatMap((t) => (t.photo ? [[t.id, t.photo] as const] : [])));
-// Kelipatan 12 terbesar yang masih <= 100 adalah 96.
 const nextLimit = limit + STEP <= MAX ? limit + STEP : null;
 const moreParams = filterToParams(filter);
 if (nextLimit) moreParams.set('batas', String(nextLimit));

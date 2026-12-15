@@ -1,7 +1,7 @@
 ---
 import { BUSINESS } from '../content/business';
 // Cek Status Booking (publik, tanpa akun). GET menampilkan form (prefill ?kode=); POST memverifikasi kode
-// DAN (email ATAU empat digit akhir WhatsApp). Verifikasi sukses = pemilik: token akses diterbitkan, dipasang
+// DAN email DAN empat digit akhir WhatsApp (ketiganya harus cocok). Verifikasi sukses = pemilik: token akses diterbitkan, dipasang
 // di cookie, dan pengunjung dialihkan ke halaman pesanan (pola POST-Redirect-GET). Gagal: pesan yang SAMA
 // untuk kode salah maupun verifikasi salah, HTTP 200, agar kode tidak bisa ditebak.
 import Public from '../layouts/Public.astro';
@@ -16,9 +16,12 @@ import { clientIp, rateLimit } from '../server/rate-limit';
 import { turnstileFormError } from '../server/turnstile';
 import Turnstile from '../components/Turnstile.astro';
 import {
+  clearLookupFailures,
   findBookingForLookup,
   isBookingCode,
+  isLookupLocked,
   issueAccessToken,
+  recordLookupFailure,
   maybeHousekeep,
   setAccessCookie,
 } from '../features/booking';
@@ -46,6 +49,8 @@ let email = '';
 let digits = '';
 let problem: 'none' | 'failed' | 'missing' | 'limited' = 'none';
 let retryMinutes = 0;
+// Kode ini terkunci 24 jam karena terlalu banyak percobaan gagal (lihat isLookupLocked).
+let codeLocked = false;
 /** Pesan verifikasi keamanan (Turnstile) yang gagal; kosong bila lulus atau tidak aktif. */
 let botError: string | null = null;
 
@@ -141,25 +146,32 @@ if (Astro.request.method === 'POST' && !privateTab) {
     Astro.response.headers.set('Retry-After', String(limit.retryAfter));
   } else if ((botError = await turnstileFormError(form, 'cek-status', clientIp(Astro.request)))) {
     Astro.response.status = 422;
+  } else if (!email || digits.length !== 4) {
+    problem = 'missing';
+  } else if (!isBookingCode(kode)) {
+    problem = 'failed';
+  } else if (await isLookupLocked(getDb(), kode)) {
+    // Kode berbentuk sah yang sudah terlalu sering gagal (ada atau tidak): dikunci 24 jam, tidak membocorkan keberadaan.
+    problem = 'limited';
+    codeLocked = true;
+    Astro.response.status = 429;
   } else {
-    if (!email && digits.length !== 4) {
-      problem = 'missing';
-    } else {
-      const view = isBookingCode(kode)
-        ? await findBookingForLookup(getDb(), {
-            code: kode,
-            email: email || undefined,
-            phoneLast4: digits || undefined,
-          })
-        : null;
-      if (view) {
-        // Pemilik terverifikasi: token lama dicabut, perangkat ini mendapat akses baru.
-        const token = await issueAccessToken(getDb(), view.id);
-        setAccessCookie(Astro.cookies, view.code, token);
-        return Astro.redirect(`/pesanan/${view.code}`, 303);
-      }
-      problem = 'failed';
+    // Kode booking berurutan dan empat digit hanya 10.000 kemungkinan: selain per IP, kegagalan dibatasi per kode
+    // (di database), jadi berganti alamat tidak menolong penebak. Kode, email, dan empat digit harus cocok semua.
+    const view = await findBookingForLookup(getDb(), {
+      code: kode,
+      email,
+      phoneLast4: digits,
+    });
+    if (view) {
+      await clearLookupFailures(getDb(), kode);
+      // Pemilik terverifikasi: token lama dicabut, perangkat ini mendapat akses baru.
+      const token = await issueAccessToken(getDb(), view.id);
+      setAccessCookie(Astro.cookies, view.code, token);
+      return Astro.redirect(`/pesanan/${view.code}`, 303);
     }
+    await recordLookupFailure(getDb(), kode);
+    problem = 'failed';
   }
 }
 
@@ -168,7 +180,7 @@ const bad = problem === 'failed';
 
 <Public
   title="Cek Status Booking | Arunika Journey"
-  description="Cek status booking Open Trip Anda dengan kode booking dan email, tanpa perlu masuk akun."
+  description="Cek status booking Open Trip Anda dengan kode booking, email, dan empat digit terakhir WhatsApp, tanpa perlu masuk akun."
 >
   <HFNavRD tone="solid" cta="Lihat jadwal" ctaHref="/trips" />
   <main class="cs-page" id="isi">
@@ -184,8 +196,8 @@ const bad = problem === 'failed';
         </p>
       ) : (
         <p>
-          Masukkan kode booking beserta email atau empat digit terakhir WhatsApp yang Anda pakai
-          saat memesan. Tidak perlu masuk akun.
+          Masukkan kode booking beserta email dan empat digit terakhir WhatsApp yang Anda pakai saat
+          memesan. Tidak perlu masuk akun.
         </p>
       )}
     </section>
@@ -393,8 +405,9 @@ const bad = problem === 'failed';
                 <path d="M12 7.5v5.5M12 16.2v.1"></path>
               </svg>
               <span>
-                Terlalu banyak percobaan dalam waktu singkat. Tunggu sekitar {retryMinutes} menit,
-                lalu coba lagi.
+                {codeLocked
+                  ? `Terlalu banyak percobaan untuk kode ini. Coba lagi besok, atau hubungi kami lewat WhatsApp ${BUSINESS.whatsapp.display}.`
+                  : `Terlalu banyak percobaan dalam waktu singkat. Tunggu sekitar ${retryMinutes} menit, lalu coba lagi.`}
               </span>
             </p>
           )}
@@ -462,7 +475,7 @@ const bad = problem === 'failed';
           </div>
           <div class="cs-field">
             <label class="q" for="digits">
-              Atau empat digit terakhir WhatsApp
+              Empat digit terakhir WhatsApp
             </label>
             <input
               id="digits"
@@ -493,12 +506,12 @@ const bad = problem === 'failed';
                   <path d="M12 7.5v5.5M12 16.2v.1"></path>
                 </svg>
                 <span>
-                  Isi email pemesan, atau empat digit terakhir nomor WhatsApp yang Anda daftarkan.
+                  Isi email pemesan dan empat digit terakhir nomor WhatsApp yang Anda daftarkan.
                 </span>
               </p>
             )}
             <p class="hint" id="digits-info">
-              Isi salah satu: email atau empat digit ini.
+              Empat digit terakhir nomor WhatsApp yang Anda daftarkan saat booking.
             </p>
           </div>
           <Turnstile action="cek-status" />

@@ -10,6 +10,7 @@ import {
   outbox,
   payments,
   refunds,
+  tripSchedules,
   users,
 } from '../../src/server/db/schema';
 import { todayInJakarta } from '../../src/lib/format';
@@ -17,6 +18,7 @@ import { addDaysIso } from '../../src/features/quotes/proposal-schemas';
 import {
   approvePayment,
   BookingError,
+  cancelBooking,
   changePartySize,
   hashToken,
   listMovableSchedules,
@@ -85,15 +87,13 @@ async function paidBooking() {
     cancellationPolicyId: policy!.id,
     balanceStatus: 'paid',
   });
-  await db()
-    .insert(payments)
-    .values({
-      bookingId: booking.id,
-      kind: 'dp',
-      provider: 'manual',
-      amount: 3_000_000,
-      status: 'paid',
-    });
+  await db().insert(payments).values({
+    bookingId: booking.id,
+    kind: 'dp',
+    provider: 'manual',
+    amount: 3_000_000,
+    status: 'paid',
+  });
   await db()
     .insert(bookingParticipants)
     .values(
@@ -163,6 +163,24 @@ describe('refund yang belum selesai', () => {
     await rejectRefunds(db(), { bookingId: booking.id, actorId: staff.id, note: 'Ditolak uji' });
     await change(booking.id, staff.id, 3);
     expect((await reload(booking.id)).adults).toBe(3);
+  });
+
+  it('refund yang ditolak tidak ikut diajukan lagi oleh perubahan berikutnya', async () => {
+    const staff = await owner();
+    const { booking } = await paidBooking();
+    await change(booking.id, staff.id, 2);
+    await rejectRefunds(db(), { bookingId: booking.id, actorId: staff.id, note: 'Ditolak uji' });
+    await change(booking.id, staff.id, 1);
+    // 1 juta yang ditolak tidak dihitung lagi; hanya 1 juta dari pengurangan kedua.
+    expect(await refundSum(booking.id)).toBe(2_000_000);
+    const last = await db()
+      .select({ amount: refunds.amount, status: refunds.status })
+      .from(refunds)
+      .innerJoin(payments, eq(payments.id, refunds.paymentId))
+      .where(eq(payments.bookingId, booking.id));
+    expect(last.filter((r) => r.status === 'pending_approval').map((r) => r.amount)).toEqual([
+      1_000_000,
+    ]);
   });
 
   it('persetujuan tanpa ubah nominal tetap tidak boleh melebihi kelebihan bayar', async () => {
@@ -256,8 +274,96 @@ describe('penolakan bukti pelunasan', () => {
       balanceStatus: 'due',
       balanceDueDate: due,
     });
-    const mails = await db().select().from(outbox).where(eq(outbox.toAddress, booking.contactEmail));
+    const mails = await db()
+      .select()
+      .from(outbox)
+      .where(eq(outbox.toAddress, booking.contactEmail));
     const rejected = mails.find((m) => m.template === 'payment_rejected');
     expect(rejected!.payload).toMatchObject({ jatuh_tempo: due });
+  });
+});
+
+describe('batas pelunasan setelah penolakan', () => {
+  async function rejected(departureInDays: number, dueInDays: number) {
+    const staff = await owner();
+    const { booking } = await paidBooking();
+    const departure = addDaysIso(TODAY, departureInDays);
+    await db()
+      .update(tripSchedules)
+      .set({ departureDate: departure, returnDate: addDaysIso(departure, 1) })
+      .where(eq(tripSchedules.id, booking.scheduleId!));
+    await db()
+      .update(bookings)
+      .set({ balanceStatus: 'overdue', balanceDueDate: addDaysIso(TODAY, dueInDays) })
+      .where(eq(bookings.id, booking.id));
+    const [proof] = await db()
+      .insert(payments)
+      .values({
+        bookingId: booking.id,
+        kind: 'balance',
+        provider: 'manual',
+        amount: 1_000_000,
+        status: 'needs_verification',
+      })
+      .returning();
+    await rejectPayment(db(), { paymentId: proof!.id, actorId: staff.id, reason: 'Gambar buram' });
+    return (await reload(booking.id)).balanceDueDate;
+  }
+
+  it('tidak melewati hari berangkat', async () => {
+    expect(await rejected(1, -3)).toBe(addDaysIso(TODAY, 1));
+  });
+
+  it('dibiarkan bila perjalanannya sudah lewat', async () => {
+    expect(await rejected(-1, -5)).toBe(addDaysIso(TODAY, -5));
+  });
+});
+
+describe('unggah bukti bersamaan dengan pembatalan', () => {
+  it('salah satu ditolak dengan rapi, tidak pernah saling mengunci', async () => {
+    const staff = await owner();
+    const trip = await makeTrip({ title: 'Kunci Ganda' });
+    const schedule = await makeSchedule(trip.id, {
+      departureDate: addDaysIso(TODAY, 30),
+      returnDate: addDaysIso(TODAY, 31),
+      capacity: 40,
+      seatsTaken: 30,
+    });
+    const png = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.alloc(64),
+    ]);
+    const failures: unknown[] = [];
+    for (let i = 0; i < 25; i++) {
+      const token = `tok-${uid()}`;
+      const booking = await makeBooking(schedule.id, {
+        code: `ARJ-MG-${uid()}`,
+        status: 'pending_payment',
+        adults: 1,
+        children: 0,
+        seatCount: 1,
+        totalAmount: 1_000_000,
+        dpAmount: 300_000,
+        accessTokenHash: hashToken(token),
+        holdExpiresAt: new Date(Date.now() + HOUR),
+      });
+      await db()
+        .insert(payments)
+        .values({ bookingId: booking.id, kind: 'dp', provider: 'manual', amount: 300_000 });
+      const results = await Promise.allSettled([
+        submitProof(db(), { put: async () => {} } as never, {
+          code: booking.code,
+          token,
+          data: png,
+          mime: 'image/png',
+        }),
+        // Jeda bergeser tiap putaran agar kedua transaksi sempat berpotongan.
+        new Promise((r) => setTimeout(r, i % 8)).then(() =>
+          cancelBooking(db(), { bookingId: booking.id, actorId: staff.id, reason: 'Uji kunci' }),
+        ),
+      ]);
+      for (const r of results) if (r.status === 'rejected') failures.push(r.reason);
+    }
+    expect(failures.filter((e) => !(e instanceof BookingError))).toEqual([]);
   });
 });

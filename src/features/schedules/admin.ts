@@ -38,7 +38,8 @@ export type ScheduleErrorCode =
   | 'date_taken'
   | 'has_active_bookings'
   | 'payments_pending'
-  | 'reason_required';
+  | 'reason_required'
+  | 'price_forbidden';
 
 export class ScheduleError extends Error {
   readonly code: ScheduleErrorCode;
@@ -129,7 +130,12 @@ export function parsePrice(raw: unknown, issues: Record<string, string>): number
       'Harga harus berupa angka rupiah bulat, atau kosongkan untuk mengikuti harga paket';
     return null;
   }
-  return Number(s);
+  const price = Number(s);
+  if (price < 1) {
+    issues.harga = 'Harga minimal Rp 1, atau kosongkan untuk mengikuti harga paket';
+    return null;
+  }
+  return price;
 }
 
 /** Bidang kuota, minimal, tutup booking, harga, dan catatan (dipakai bersama oleh tambah dan ubah). */
@@ -204,9 +210,12 @@ export function parseCreateInput(
  */
 export async function createSchedules(
   db: Db,
-  input: CreateScheduleInput & { actorId: string },
+  input: CreateScheduleInput & { actorId: string; priceLocked?: boolean },
   now: Date = new Date(),
 ) {
+  if (input.priceLocked && input.priceOverride !== null) {
+    throw new ScheduleError('price_forbidden', 'Hanya Owner yang dapat menetapkan harga khusus');
+  }
   return db.transaction(async (tx) => {
     const [trip] = await tx
       .select({ id: trips.id, title: trips.title, durationDays: trips.durationDays })
@@ -287,7 +296,12 @@ export async function createSchedules(
  */
 export async function updateSchedule(
   db: Db,
-  input: { id: string; actorId: string; departureDate?: string } & ScheduleFormInput,
+  input: {
+    id: string;
+    actorId: string;
+    departureDate?: string;
+    priceLocked?: boolean;
+  } & ScheduleFormInput,
 ) {
   return db.transaction(async (tx) => {
     if (!UUID.test(input.id)) throw new ScheduleError('not_found', 'Jadwal tidak ditemukan');
@@ -301,6 +315,9 @@ export async function updateSchedule(
       throw new ScheduleError('invalid_state', 'Jadwal yang dibatalkan tidak dapat diubah', {
         status: before.status,
       });
+    }
+    if (input.priceLocked && input.priceOverride !== before.priceOverride) {
+      throw new ScheduleError('price_forbidden', 'Hanya Owner yang dapat mengubah harga khusus');
     }
     if (input.capacity < before.seatsTaken) {
       throw new ScheduleError('capacity_below_taken', 'Kuota di bawah kursi yang sudah terisi', {

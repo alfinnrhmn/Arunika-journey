@@ -91,16 +91,16 @@ export async function submitProof(
 
   return db.transaction(async (tx) => {
     // Periksa ulang dengan baris terkunci: admin bisa memutuskan pembayaran, atau penyapu menghanguskan masa tahan,
-    // selagi berkas diunggah. Urutan kunci pembayaran lalu booking sama dengan persetujuan dan penolakan.
-    const [open] = await tx
-      .select({ status: payments.status })
-      .from(payments)
-      .where(eq(payments.id, payment.id))
-      .for('update');
+    // selagi berkas diunggah. Urutan kunci booking lalu pembayaran sama dengan seluruh alur uang (verify.ts).
     const [fresh] = await tx
       .select({ status: bookings.status, holdExpiresAt: bookings.holdExpiresAt })
       .from(bookings)
       .where(eq(bookings.id, booking.id))
+      .for('update');
+    const [open] = await tx
+      .select({ status: payments.status })
+      .from(payments)
+      .where(eq(payments.id, payment.id))
       .for('update');
     if (fresh?.status !== 'pending_payment') {
       throw new BookingError('invalid_state', 'Booking ini tidak sedang menunggu pembayaran', {

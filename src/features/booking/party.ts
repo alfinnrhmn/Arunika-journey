@@ -124,7 +124,11 @@ async function prepare(
   }
 
   const { paid } = await paidAndRest(exec, booking.id, booking.totalAmount);
-  const quote = booking.status === 'confirmed' ? await cancellationQuote(exec, booking, now) : null;
+  const quote =
+    booking.status === 'confirmed'
+      ? // Perubahan peserta memakai kebijakan hari ini, bukan tanggal pengajuan batal (bila ada).
+        await cancellationQuote(exec, { ...booking, cancelRequestedAt: null }, now)
+      : null;
   const adultUnit = booking.priceLines.find((l) => l.label === ADULT_LABEL)?.unitPrice ?? 0;
   const plan = planPartyChange(
     {

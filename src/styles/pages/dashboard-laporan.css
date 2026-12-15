@@ -10,6 +10,40 @@ select.r-in.l-period {
   min-width: 720px;
   table-layout: auto;
 }
+/* Nominal tidak pernah dipecah ("Rp" terpisah dari angkanya); tabel yang tidak muat digeser. */
+.l-tbl .num,
+.l-tbl .l-nw {
+  white-space: nowrap;
+}
+/* Di bawah 1280px sembilan kolom tidak muat: jumlah booking dan peserta pindah ke bawah nama jenis. */
+.l-tbl span.l-counts {
+  display: none;
+}
+@media (max-width: 1279px) {
+  .l-jenis tr > :is(:nth-child(2), :nth-child(3)) {
+    display: none;
+  }
+  .l-jenis span.l-counts {
+    display: inline;
+  }
+  .l-jenis span.sub.l-counts {
+    display: block;
+  }
+}
+/* Jarak antarsel dan huruf dirapatkan agar nominal ratusan juta tetap muat di laptop. */
+@media (max-width: 1439px) {
+  .d-body .d-content table.l-jenis :is(th, td) {
+    padding-left: 6px;
+    padding-right: 6px;
+    font-size: 13px;
+  }
+  .d-body .d-content table.l-jenis :is(th, td):first-child {
+    padding-left: 14px;
+  }
+  .d-body .d-content table.l-jenis thead th {
+    font-size: 12px;
+  }
+}
 .l-tbl .l-total th,
 .l-tbl .l-total td {
   background: var(--color-dash-bg);

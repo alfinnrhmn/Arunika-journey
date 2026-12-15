@@ -38,6 +38,7 @@ import { getDb } from '../../../server/db';
 
 const g = guard(Astro.locals, 'jadwal.kelola');
 if ('response' in g) return g.response;
+const priceLocked = !can(g.staff.role, 'paket.harga');
 
 const id = Astro.params.id ?? '';
 const db = getDb();
@@ -86,6 +87,7 @@ if (Astro.request.method === 'POST' && isUuid(id)) {
           actorId: g.staff.id,
           ...parsed.value,
           departureDate: raw.tanggal || undefined,
+          priceLocked,
         });
         return Astro.redirect(to('hasil=tersimpan'), 303);
       }
@@ -133,6 +135,13 @@ if (Astro.request.method === 'POST' && isUuid(id)) {
       notice = {
         tone: 'bad',
         text: 'Kuota belum bisa disimpan. Naikkan kuota atau tangani booking yang tidak jadi berangkat dulu.',
+      };
+    } else if (e.code === 'price_forbidden') {
+      issues = { harga: e.message };
+      Astro.response.status = 422;
+      notice = {
+        tone: 'bad',
+        text: 'Perubahan belum tersimpan. Hanya Owner yang dapat menetapkan atau mengubah harga.',
       };
     } else if (e.code === 'date_taken' || e.code === 'date_locked') {
       issues = { tanggal: e.message };
@@ -359,7 +368,7 @@ const activeConfirmed = active.filter((b) => b.status !== 'pending_payment').len
                       </span>
                     )}
                   </div>
-                  <ScheduleFields values={values} issues={issues} />
+                  <ScheduleFields values={values} issues={issues} priceLocked={priceLocked} />
                   <div class="d-fd wide">
                     <label for="titik">Titik kumpul</label>
                     <input class="d-in" id="titik" readonly value={detail.meetingPoint ?? ''} />

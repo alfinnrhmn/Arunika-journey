@@ -134,6 +134,9 @@ function baseConditions(f: ReservationFilters): SQL[] {
       or(
         ilike(bookings.code, like),
         ilike(bookings.contactName, like),
+        // Kolom yang sama dengan pencarian global (features/search): "Lihat semua" tidak boleh kosong.
+        ilike(bookings.contactEmail, like),
+        ilike(bookings.contactPhone, like),
         ilike(trips.title, like),
       ) as SQL,
     );

@@ -20,10 +20,12 @@ import {
 import { getBookingSettings } from '../../../features/booking';
 import { formatDuration, formatRupiah } from '../../../lib/format';
 import { guard } from '../../../server/auth/guard';
+import { can } from '../../../server/auth/permissions';
 import { getDb } from '../../../server/db';
 
 const g = guard(Astro.locals, 'jadwal.kelola');
 if ('response' in g) return g.response;
+const priceLocked = !can(g.staff.role, 'paket.harga');
 
 const db = getDb();
 const tripList = await listSchedulableTrips(db);
@@ -35,7 +37,8 @@ const blank = {
   sampai: '',
   kuota: '16',
   minimal: '1',
-  tutup: '0',
+  // Aturan bisnis (pemilik 2026-12-15): booking ditutup di H-5.
+  tutup: '5',
   harga: '',
   catatan: '',
   status: 'open',
@@ -82,7 +85,11 @@ if (Astro.request.method === 'POST') {
     notice = 'Jadwal belum tersimpan. Perbaiki isian yang ditandai merah.';
   } else {
     try {
-      const out = await createSchedules(db, { ...parsed.value, actorId: g.staff.id });
+      const out = await createSchedules(db, {
+        ...parsed.value,
+        actorId: g.staff.id,
+        priceLocked,
+      });
       return Astro.redirect(
         `/dashboard/jadwal?hasil=dibuat&n=${out.created}&lewat=${out.skipped}`,
         303,
@@ -93,6 +100,9 @@ if (Astro.request.method === 'POST') {
       if (e.code === 'invalid_input') {
         issues = (e.detail.issues as Record<string, string>) ?? {};
         notice = 'Jadwal belum tersimpan. Perbaiki isian yang ditandai merah.';
+      } else if (e.code === 'price_forbidden') {
+        issues = { harga: e.message };
+        notice = 'Jadwal belum tersimpan. Hanya Owner yang dapat menetapkan atau mengubah harga.';
       } else if (e.code === 'trip_not_found') {
         issues = { paket: 'Paket tidak ditemukan atau bukan Open Trip' };
         notice = 'Jadwal belum tersimpan. Pilih paket yang tersedia.';
@@ -266,7 +276,12 @@ const WEEKDAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
             <h2 id="h-kuota">2. Kuota, harga, dan batas pemesanan</h2>
           </header>
           <div class="j-sec">
-            <ScheduleFields values={values} issues={issues} priceHint={hintFor(selected)} />
+            <ScheduleFields
+              values={values}
+              issues={issues}
+              priceHint={hintFor(selected)}
+              priceLocked={priceLocked}
+            />
             <div class="d-fd">
               <label for="dp">Uang muka (DP)</label>
               <input class="d-in" id="dp" readonly value={`${dpPercent}% dari total`} />
