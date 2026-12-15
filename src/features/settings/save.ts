@@ -109,14 +109,16 @@ export function parseBookingSettingsForm(form: FormData): ParsedSettingsForm {
   const whole = (
     key: 'dpPercent' | 'holdMinutes' | 'maxParticipants' | 'draftHours' | 'balanceDueDays',
     msg: string,
+    min = 0,
   ) => {
     const s = raw[key];
     const n = WHOLE.test(s) ? Number(s) : NaN;
-    const ok = Number.isFinite(n) && bookingSettingSchemas[key].safeParse(n).success;
+    const ok = Number.isFinite(n) && n >= min && bookingSettingSchemas[key].safeParse(n).success;
     if (!ok) errors[key] = msg;
     return n;
   };
-  const dpPercent = whole('dpPercent', 'Isi bilangan bulat dari 1 sampai 100.');
+  // Minimal 1: DP 0% menghasilkan tagihan Rp 0, yang ditolak skema pembayaran (payments_amount_positive).
+  const dpPercent = whole('dpPercent', 'Isi bilangan bulat dari 1 sampai 100.', 1);
   const holdMinutes = whole('holdMinutes', 'Isi menit antara 5 dan 1440 (24 jam).');
   const maxParticipants = whole('maxParticipants', 'Isi bilangan bulat dari 1 sampai 50.');
   const draftHours = whole('draftHours', 'Isi jam antara 1 dan 336 (14 hari).');

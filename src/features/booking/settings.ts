@@ -49,8 +49,9 @@ const KEYS = {
 } as const;
 
 const schemas = {
-  // Minimal 1: DP 0% menghasilkan tagihan Rp 0, yang ditolak skema (payments_amount_positive).
-  dpPercent: z.number().int().min(1).max(100),
+  // Pembacaan tetap menerima 0 (data lama); formulir Pengaturan mewajibkan minimal 1 (lihat settings/save.ts), dan
+  // checkout menolak DP Rp 0 dengan rapi.
+  dpPercent: z.number().int().min(0).max(100),
   holdMinutes: z
     .number()
     .int()
