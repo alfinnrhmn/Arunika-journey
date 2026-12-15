@@ -64,8 +64,11 @@ export function planMove(input: MovePlanInput): MovePlan {
   const total = lines.reduce((s, l) => s + l.amount, 0);
   if (!Number.isSafeInteger(total)) throw new RangeError('total melebihi batas bilangan aman');
 
+  // Confirmed: DP yang sudah dibayar tidak diubah, tetapi tidak boleh melebihi total baru (CHECK `bookings_amounts`).
   const dpAmount =
-    input.status === 'pending_payment' ? dpFor(total, input.dpPercent) : input.dpAmount;
+    input.status === 'pending_payment'
+      ? dpFor(total, input.dpPercent)
+      : Math.min(input.dpAmount, total);
   const refund = input.status === 'pending_payment' ? 0 : newSurplus(input.paid, oldTotal, total);
   return {
     lines,

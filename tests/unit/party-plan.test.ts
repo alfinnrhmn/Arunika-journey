@@ -140,3 +140,24 @@ describe('kelebihan bayar yang sudah diputuskan', () => {
     expect(plan).toMatchObject({ refund: 500_000, fee: 500_000, total: 1_500_000, rest: 0 });
   });
 });
+
+describe('planPartyChange: total di bawah DP yang sudah dibayar', () => {
+  it('DP Confirmed dibatasi total baru (tidak melanggar bookings_amounts)', () => {
+    // 4 dewasa x 2.000.000, DP 30% = 2.400.000 sudah dibayar; kurangi jadi 1 dewasa.
+    const p = planPartyChange(
+      {
+        ...base,
+        adults: 4,
+        children: 0,
+        priceLines: [{ label: 'Dewasa', qty: 4, unitPrice: 2_000_000, amount: 8_000_000 }],
+        dpAmount: 2_400_000,
+        paid: 2_400_000,
+        refundPercent: 50,
+      },
+      { adults: 1, children: 0 },
+    );
+    expect(p.dpAmount).toBeLessThanOrEqual(p.total);
+    expect(p.dpAmount).toBe(p.total);
+    expect(p.refund + p.fee).toBe(400_000);
+  });
+});

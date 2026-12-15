@@ -113,3 +113,19 @@ describe('kelebihan bayar yang sudah diputuskan', () => {
     });
   });
 });
+
+describe('planMove: total baru di bawah DP yang sudah dibayar', () => {
+  it('DP Confirmed dibatasi total baru', () => {
+    const p = planMove({
+      ...base,
+      priceLines: [{ label: 'Dewasa', qty: 4, unitPrice: 2_000_000, amount: 8_000_000 }],
+      total: 8_000_000,
+      dpAmount: 2_400_000,
+      paid: 2_400_000,
+      adultUnitNew: 400_000,
+    });
+    expect(p.total).toBe(1_600_000);
+    expect(p.dpAmount).toBe(1_600_000);
+    expect(p.refund).toBe(800_000);
+  });
+});

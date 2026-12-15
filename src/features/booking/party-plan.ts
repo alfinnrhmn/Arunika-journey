@@ -112,7 +112,8 @@ export function planPartyChange(
     seatDelta: seatCount - (input.adults + input.children),
     lines,
     total,
-    dpAmount,
+    // Total yang turun di bawah DP yang sudah dibayar: DP dibatasi total (CHECK `bookings_amounts`).
+    dpAmount: Math.min(dpAmount, total),
     refund,
     fee,
     rest: Math.max(0, total - input.paid),
