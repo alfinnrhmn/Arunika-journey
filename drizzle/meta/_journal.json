@@ -148,6 +148,13 @@
       "when": 1796962418801,
       "tag": "0020_keen_starbolt",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797324498736,
+      "tag": "0021_sudden_anthem",
+      "breakpoints": true
     }
   ]
 }

@@ -240,7 +240,7 @@ const RENDERERS: Record<string, Renderer> = {
       greeting: hello(p.nama),
       paragraphs: [
         'Booking Anda sudah tercatat. Selesaikan pembayaran DP dan unggah bukti transfer sebelum batas waktu agar kuota Anda tetap aman.',
-        'Bila halaman pesanan tertutup, buka Cek Status dengan kode booking dan email ini.',
+        'Bila halaman pesanan tertutup, buka Cek Status dengan kode booking, email ini, dan empat digit terakhir nomor WhatsApp Anda.',
       ],
       facts: [
         ['Kode booking', str(p.kode_booking)],

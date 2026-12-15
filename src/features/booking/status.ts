@@ -4,6 +4,7 @@ import {
   bookingParticipants,
   bookings,
   destinations,
+  lookupFailures,
   payments,
   proposals,
   quoteRequests,
@@ -217,8 +218,10 @@ export function bookingViewById(db: Executor, id: string) {
 }
 
 /**
- * Cek Status (BK-14): kode booking DAN (email ATAU empat digit akhir WhatsApp). Tidak membedakan "kode tidak
- * ada" dari "verifikasi salah" (selalu null) agar kode tidak bisa ditebak. Pembatasan laju per IP dipasang di rute.
+ * Cek Status (BK-14): kode booking, email pemesan, DAN empat digit terakhir WhatsApp; ketiganya harus cocok
+ * (diperketat pemilik 2026-12-15: sebelumnya email ATAU empat digit). Tidak membedakan "kode tidak ada" dari
+ * "verifikasi salah" (selalu null) agar kode tidak bisa ditebak. Pembatasan laju per IP dipasang di rute; percobaan
+ * gagal per kode dibatasi oleh `isLookupLocked` dan `recordLookupFailure`.
  */
 export async function findBookingForLookup(
   db: Executor,
@@ -227,7 +230,7 @@ export async function findBookingForLookup(
   const code = input.code.trim().toUpperCase();
   const email = input.email?.trim().toLowerCase();
   const last4 = input.phoneLast4?.replace(/\D/g, '');
-  if (!code || (!email && !(last4 && last4.length === 4))) return null;
+  if (!code || !email || !last4 || last4.length !== 4) return null;
 
   const [row] = await db
     .select({
@@ -238,10 +241,58 @@ export async function findBookingForLookup(
     .from(bookings)
     .where(eq(bookings.code, code));
   if (!row) return null;
-  const emailOk = !!email && row.email === email;
-  const phoneOk = !!last4 && last4.length === 4 && normalizePhone(row.phone).endsWith(last4);
-  if (!emailOk && !phoneOk) return null;
+  const emailOk = row.email === email;
+  const phoneOk = normalizePhone(row.phone).endsWith(last4);
+  if (!emailOk || !phoneOk) return null;
   return viewOf(db, row.id);
+}
+
+/** Percobaan gagal yang diizinkan per kode dalam `LOOKUP_WINDOW_MS` sebelum Cek Status untuk kode itu dikunci. */
+export const LOOKUP_MAX_FAILURES = 8;
+export const LOOKUP_WINDOW_MS = 24 * 60 * 60_000;
+
+/** Apakah kode ini terkunci (terlalu banyak percobaan gagal dalam 24 jam terakhir)? Berlaku untuk kode ada maupun tidak. */
+export async function isLookupLocked(db: Executor, code: string, now: Date = new Date()) {
+  const [row] = await db
+    .select({ failures: lookupFailures.failures })
+    .from(lookupFailures)
+    .where(
+      and(
+        eq(lookupFailures.code, code.trim().toUpperCase()),
+        sql`${lookupFailures.windowStartedAt} > ${new Date(now.getTime() - LOOKUP_WINDOW_MS)}`,
+      ),
+    );
+  return (row?.failures ?? 0) >= LOOKUP_MAX_FAILURES;
+}
+
+/** Mencatat satu percobaan gagal (atomik); jendela baru dimulai bila yang lama sudah lewat 24 jam. */
+export async function recordLookupFailure(db: Executor, code: string, now: Date = new Date()) {
+  const key = code.trim().toUpperCase();
+  const cutoff = new Date(now.getTime() - LOOKUP_WINDOW_MS);
+  await db
+    .insert(lookupFailures)
+    .values({ code: key, failures: 1, windowStartedAt: now })
+    .onConflictDoUpdate({
+      target: lookupFailures.code,
+      set: {
+        failures: sql`case when ${lookupFailures.windowStartedAt} <= ${cutoff} then 1 else ${lookupFailures.failures} + 1 end`,
+        windowStartedAt: sql`case when ${lookupFailures.windowStartedAt} <= ${cutoff} then ${now} else ${lookupFailures.windowStartedAt} end`,
+      },
+    });
+}
+
+/** Verifikasi berhasil: hitungan gagal untuk kode itu dibuang. */
+export async function clearLookupFailures(db: Executor, code: string) {
+  await db.delete(lookupFailures).where(eq(lookupFailures.code, code.trim().toUpperCase()));
+}
+
+/** Membuang baris percobaan gagal yang jendelanya sudah lewat (dipanggil housekeeping). */
+export async function purgeLookupFailures(db: Executor, now: Date = new Date()) {
+  const rows = await db
+    .delete(lookupFailures)
+    .where(sql`${lookupFailures.windowStartedAt} <= ${new Date(now.getTime() - LOOKUP_WINDOW_MS)}`)
+    .returning({ code: lookupFailures.code });
+  return rows.length;
 }
 
 /**

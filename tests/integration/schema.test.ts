@@ -35,6 +35,7 @@ const EXPECTED_TABLES = [
   'email_templates',
   'expenses',
   'legal_documents',
+  'lookup_failures',
   'media',
   'newsletter_subscribers',
   'outbox',

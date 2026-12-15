@@ -5,6 +5,7 @@ import { sweepBalances } from './balance';
 import { sweepOverdueCancellations } from './cancel';
 import { expireHolds } from './expire';
 import { purgeExpiredDrafts } from './draft';
+import { purgeLookupFailures } from './status';
 import { notifyWaitlist } from '../waitlist';
 import { inviteReviews } from '../reviews';
 import { purgeOldAccessRequests } from '../staff/access';
@@ -40,6 +41,8 @@ export function maybeHousekeep(intervalMs = 30_000): void {
       await inviteReviews(db);
       // Permintaan akses staf yang lama (menunggu > 30 hari, diputuskan > 90 hari) dihapus.
       await purgeOldAccessRequests(db);
+      // Hitungan percobaan Cek Status yang gagal dan jendelanya sudah lewat.
+      await purgeLookupFailures(db);
       // Email dari antrean outbox (bila pengirim dikonfigurasi; produksi tanpa kunci membiarkannya menunggu).
       const mail = emailRuntime();
       if (mail) await processOutbox(db, { ...mail, batch: 10 });
