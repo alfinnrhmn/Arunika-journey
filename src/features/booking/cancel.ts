@@ -56,19 +56,22 @@ export interface RefundQuote {
   source: 'booking' | 'terbaru' | 'bawaan';
 }
 
-/** Kebijakan yang berlaku: yang tercatat di booking, lalu versi terbaru, lalu angka bawaan (usulan). */
+/**
+ * Kebijakan yang berlaku: yang tercatat di booking. Booking TANPA catatan kebijakan dibuat saat belum ada kebijakan
+ * terbit, jadi pelanggan menyetujui angka bawaan; versi yang terbit sesudahnya tidak boleh berlaku surut baginya.
+ * Catatan yang rusak (kebijakan hilang atau tak terbaca) jatuh ke versi terbaru, lalu angka bawaan.
+ */
 async function tiersFor(
   tx: Executor,
   policyId: string | null,
 ): Promise<{ tiers: readonly CancelTier[]; source: RefundQuote['source'] }> {
-  if (policyId) {
-    const [p] = await tx
-      .select({ tiers: cancellationPolicies.tiers })
-      .from(cancellationPolicies)
-      .where(eq(cancellationPolicies.id, policyId));
-    const tiers = parseTiers(p?.tiers);
-    if (tiers.length > 0) return { tiers, source: 'booking' };
-  }
+  if (!policyId) return { tiers: DEFAULT_TIERS, source: 'bawaan' };
+  const [p] = await tx
+    .select({ tiers: cancellationPolicies.tiers })
+    .from(cancellationPolicies)
+    .where(eq(cancellationPolicies.id, policyId));
+  const recorded = parseTiers(p?.tiers);
+  if (recorded.length > 0) return { tiers: recorded, source: 'booking' };
   const [latest] = await tx
     .select({ tiers: cancellationPolicies.tiers })
     .from(cancellationPolicies)
@@ -123,13 +126,18 @@ export function allocateRefund(rows: { id: string; room: number }[], amount: num
   return left > 0 ? null : out;
 }
 
-/** Usulan refund untuk pembatalan hari ini; dipakai tampilan (admin dan pelanggan) dan perhitungan akhir. */
+/**
+ * Usulan refund untuk pembatalan; dipakai tampilan (admin dan pelanggan) dan perhitungan akhir. Hari acuan kebijakan
+ * adalah saat pelanggan MENGAJUKAN pembatalan (`cancelRequestedAt`) bila ada, bukan saat admin memutuskan: antrean
+ * admin tidak boleh menurunkan persentase refund pelanggan. Tanpa pengajuan, acuannya `now`.
+ */
 export async function cancellationQuote(
   tx: Executor,
   booking: Pick<
     typeof bookings.$inferSelect,
     'id' | 'scheduleId' | 'proposalId' | 'cancellationPolicyId'
-  >,
+  > &
+    Partial<Pick<typeof bookings.$inferSelect, 'cancelRequestedAt'>>,
   now: Date = new Date(),
 ): Promise<RefundQuote> {
   const rows = await refundableRows(tx, booking.id);
@@ -146,7 +154,7 @@ export async function cancellationQuote(
       source,
     };
   }
-  const daysBefore = daysBetween(todayInJakarta(now), departure);
+  const daysBefore = daysBetween(todayInJakarta(booking.cancelRequestedAt ?? now), departure);
   const percent = refundPercentFor(tiers, daysBefore);
   return {
     departure,
@@ -218,6 +226,7 @@ export async function cancellationQuoteById(
       scheduleId: bookings.scheduleId,
       proposalId: bookings.proposalId,
       cancellationPolicyId: bookings.cancellationPolicyId,
+      cancelRequestedAt: bookings.cancelRequestedAt,
     })
     .from(bookings)
     .where(eq(bookings.id, bookingId));
