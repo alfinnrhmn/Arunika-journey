@@ -169,6 +169,15 @@ describe('Pustaka Media', () => {
     });
     // Pencarian dengan karakter wildcard SQL tidak mencocokkan semua.
     expect((await listMedia(db(), { q: `%${tag}%_` })).items).toHaveLength(0);
+    // Halaman di luar rentang dipangkas ke halaman terakhir (bukan daftar kosong palsu atau galat bigint).
+    for (const page of [99, 1e21, -3, Number.NaN]) {
+      const r = await listMedia(db(), { q: tag, page });
+      expect(
+        r.items.map((m) => m.id),
+        String(page),
+      ).toEqual([item.id]);
+      expect(r.page).toBe(1);
+    }
   });
 
   it('galeri paket: tambah, sampul, geser, lepas; foto pertama = sampul', async () => {
