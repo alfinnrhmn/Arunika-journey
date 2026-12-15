@@ -115,6 +115,34 @@ describe('waitlist Beri tahu saya', () => {
     );
   });
 
+  it('batas tutup H-5: berangkat 5 hari lagi sudah tutup (bisa daftar), 6 hari lagi masih bisa dipesan', async () => {
+    const closed = await openTrip();
+    const d5 = addDaysIso(TODAY, 5);
+    await schedule(closed.id, {
+      departureDate: d5,
+      returnDate: addDaysIso(d5, 1),
+      bookingCutoffDays: 5,
+    });
+    await joinWaitlist(db(), {
+      slug: closed.slug,
+      email: `wl-${uid()}@uji.example`,
+      consent: true,
+    });
+    expect(await entries(closed.id)).toHaveLength(1);
+
+    const stillOpen = await openTrip();
+    const d6 = addDaysIso(TODAY, 6);
+    await schedule(stillOpen.id, {
+      departureDate: d6,
+      returnDate: addDaysIso(d6, 1),
+      bookingCutoffDays: 5,
+    });
+    await rejects(
+      joinWaitlist(db(), { slug: stillOpen.slug, email: `wl-${uid()}@uji.example`, consent: true }),
+      'schedule_open',
+    );
+  });
+
   it('menolak: tanpa persetujuan, email salah, paket draf, Private Trip, slug tak dikenal', async () => {
     const trip = await openTrip();
     await rejects(

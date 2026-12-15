@@ -53,7 +53,8 @@ export class WaitlistError extends Error {
 const strictlyBookable = (today: string) => sql`exists (
   select 1 from trip_schedules s
   where s.trip_id = "trips"."id" and s.status = 'open' and s.seats_taken < s.capacity
-    and s.departure_date - s.booking_cutoff_days >= ${today}::date)`;
+    and (case when s.booking_cutoff_days = 0 then s.departure_date >= ${today}::date
+         else s.departure_date - s.booking_cutoff_days > ${today}::date end))`;
 
 export async function joinWaitlist(
   db: Db,

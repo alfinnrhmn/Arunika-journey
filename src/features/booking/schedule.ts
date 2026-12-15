@@ -68,7 +68,7 @@ export function bookabilityOn(
   if (schedule.departureDate < today) return 'past';
   if (
     schedule.bookingCutoffDays > 0 &&
-    minusDays(schedule.departureDate, schedule.bookingCutoffDays) < today
+    minusDays(schedule.departureDate, schedule.bookingCutoffDays) <= today
   ) {
     return 'cutoff';
   }

@@ -87,8 +87,10 @@ describe('bookability (jadwal dapat dipesan?)', () => {
 
   it('batas pemesanan H-n: tutup pada hari H-n', () => {
     const s = { ...base, bookingCutoffDays: 3 }; // berangkat 9 Jan => tutup sejak 6 Jan
-    expect(bookability(s, new Date('2027-01-05T03:00:00Z'))).toBe('ok');
-    expect(bookability(s, new Date('2027-01-06T03:00:00Z'))).toBe('ok'); // 6 Jan masih boleh (H-3)
+    expect(bookability(s, new Date('2027-01-05T03:00:00Z'))).toBe('ok'); // 5 Jan = H-4: masih terbuka
+    expect(bookability(s, new Date('2027-01-05T16:59:00Z'))).toBe('ok'); // 5 Jan 23.59 WIB
+    expect(bookability(s, new Date('2027-01-05T17:00:00Z'))).toBe('cutoff'); // 6 Jan 00.00 WIB = H-3: sudah tutup
+    expect(bookability(s, new Date('2027-01-06T03:00:00Z'))).toBe('cutoff');
     expect(bookability(s, new Date('2027-01-07T03:00:00Z'))).toBe('cutoff');
   });
 });
