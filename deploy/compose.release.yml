@@ -45,6 +45,8 @@ services:
       # Cloudflare Turnstile di form publik; kosong = mati (lihat .env.release.example).
       TURNSTILE_SITE: ${TURNSTILE_SITE:-}
       TURNSTILE_SECRET: ${TURNSTILE_SECRET:-}
+      # Dashboard staf: kosong/true = hidup, nilai lain (mis. false) = semua /dashboard menjawab 404 (lihat .env.release.example).
+      DASHBOARD_ENABLED: ${DASHBOARD_ENABLED:-true}
       # Content-Security-Policy: report-only (bawaan, hanya melaporkan), enforce, atau off.
       CSP_MODE: ${CSP_MODE:-report-only}
     volumes:

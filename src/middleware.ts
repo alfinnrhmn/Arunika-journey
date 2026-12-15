@@ -4,6 +4,7 @@ import { isSameOriginRequest } from './server/auth/origin';
 import { getStaff } from './server/auth/session';
 import { TWO_FACTOR_SETUP_PATH, twoFactorGate } from './server/auth/two-factor-gate';
 import { applyCsp } from './server/csp';
+import { dashboardEnabled, isDashboardPath } from './server/dashboard-switch';
 import { applySecurityHeaders } from './server/security-headers';
 
 /**
@@ -44,7 +45,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
 async function guarded(context: APIContext, next: MiddlewareNext): Promise<Response> {
   const { pathname, search } = context.url;
-  if (pathname !== '/dashboard' && !pathname.startsWith('/dashboard/')) return next();
+  if (!isDashboardPath(pathname)) return next();
+
+  // Dashboard dimatikan (DASHBOARD_ENABLED): jawab "tidak ditemukan" sebelum sesi atau database disentuh.
+  if (!dashboardEnabled(process.env)) return markPrivate(await context.rewrite('/404'));
 
   // Permintaan yang mengubah data harus berasal dari situs ini (termasuk POST masuk, agar tidak ada login CSRF).
   const siteOrigin = new URL(process.env.PUBLIC_SITE_URL ?? context.url.origin).origin;
