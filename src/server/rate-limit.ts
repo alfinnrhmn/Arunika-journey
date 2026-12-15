@@ -28,10 +28,14 @@ function sweep(now: number): void {
   if (buckets.size < MAX_BUCKETS && now - lastSweep < SWEEP_EVERY_MS) return;
   lastSweep = now;
   for (const [k, b] of buckets) if (b.resetAt <= now) buckets.delete(k);
-  // Masih penuh (semua masih hidup): buang yang tertua sampai ada ruang.
-  for (const k of buckets.keys()) {
-    if (buckets.size < MAX_BUCKETS) break;
-    buckets.delete(k);
+  // Masih penuh (semua masih hidup): buang sepersepuluh yang tertua sekaligus, supaya penyapuan berikutnya tidak
+  // terjadi di setiap permintaan (biaya O(n) diratakan).
+  if (buckets.size >= MAX_BUCKETS) {
+    let drop = Math.ceil(MAX_BUCKETS / 10);
+    for (const k of buckets.keys()) {
+      if (drop-- <= 0) break;
+      buckets.delete(k);
+    }
   }
 }
 
