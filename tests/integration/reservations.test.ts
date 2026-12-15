@@ -96,6 +96,27 @@ describe('daftar reservasi', () => {
     expect(await tab('ngawur')).toBe(7); // tab tak dikenal = Semua
   });
 
+  it('pencarian juga cocok pada email dan telepon (sama dengan pencarian global)', async () => {
+    const t = tag();
+    const trip = await makeTrip({ title: `Trip ${t}` });
+    const sch = await makeSchedule(trip.id, {
+      departureDate: '2031-05-10',
+      returnDate: '2031-05-11',
+    });
+    const b = await makeBooking(sch.id, {
+      contactName: `Citra ${t}`,
+      contactEmail: `kontak-${t}@uji.example`,
+      contactPhone: '081234567890',
+      status: 'confirmed',
+    });
+    expect((await listReservations(db(), { q: `kontak-${t}@uji` })).items.map((i) => i.id)).toEqual(
+      [b.id],
+    );
+    expect((await listReservations(db(), { q: '081234567890' })).items.map((i) => i.id)).toContain(
+      b.id,
+    );
+  });
+
   it('pencarian cocok pada kode, nama pemesan, dan nama trip; karakter wildcard LIKE diperlakukan apa adanya', async () => {
     const t = tag();
     const s = await seed(t);

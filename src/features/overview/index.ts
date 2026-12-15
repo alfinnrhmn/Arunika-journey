@@ -165,7 +165,12 @@ export async function weeklyReservations(db: Executor, now: Date = new Date()) {
     .select({ minggu: week, n: count() })
     .from(bookings)
     .where(
-      and(inArray(bookings.status, [...RESERVED]), sql`to_char(${local}, 'YYYY-MM') = ${month}`),
+      and(
+        // Sama dengan kartu "Reservasi Open Trip" (monthlyReservations): angka grafik dan kartu harus cocok.
+        eq(bookings.type, 'open'),
+        inArray(bookings.status, [...RESERVED]),
+        sql`to_char(${local}, 'YYYY-MM') = ${month}`,
+      ),
     )
     .groupBy(sql`1`);
   return Array.from({ length: weeks }, (_, i) => ({
