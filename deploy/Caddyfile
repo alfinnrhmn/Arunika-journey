@@ -18,5 +18,10 @@
 	@private path /dashboard* /cek-status* /booking*
 	header @private X-Robots-Tag "noindex, nofollow"
 
+	# Unggahan terbesar 5 MiB (foto, bukti bayar) ditambah isian form; sisanya ditolak di depan aplikasi (413).
+	request_body {
+		max_size 9MB
+	}
+
 	reverse_proxy app:4321
 }

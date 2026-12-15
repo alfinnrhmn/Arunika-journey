@@ -7,7 +7,9 @@ import tailwindcss from '@tailwindcss/vite';
 // https://astro.build/config
 export default defineConfig({
   output: 'server',
-  adapter: node({ mode: 'standalone' }),
+  // Badan permintaan dibatasi 8 MiB (bawaan adaptor 1 GiB): unggahan terbesar (foto/bukti) 5 MiB ditambah isian form.
+  // Tanpa batas, satu klien anonim bisa mengirim badan chunked raksasa yang disangga penuh di memori.
+  adapter: node({ mode: 'standalone', bodySizeLimit: 8 * 1024 * 1024 }),
   integrations: [preact({ compat: true })],
   security: {
     checkOrigin: true,
