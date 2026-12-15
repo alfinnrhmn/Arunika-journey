@@ -34,6 +34,7 @@ import {
   type Bookability,
 } from '../../../features/booking';
 import { getDb } from '../../../server/db';
+import { clientIp, rateLimit } from '../../../server/rate-limit';
 import { formatDateShort, formatDuration, formatRupiah } from '../../../lib/format';
 
 maybeHousekeep();
@@ -68,11 +69,23 @@ if (flow && settings) {
   expiredNotice = q.get('habis') === '1' && !draft;
 
   if (Astro.request.method === 'POST') {
-    const form = await Astro.request.formData();
+    // Badan bukan form yang sah (mis. text/plain) diperlakukan sebagai form kosong, bukan galat 500.
+    let form: FormData;
+    try {
+      form = await Astro.request.formData();
+    } catch {
+      form = new FormData();
+    }
+    // Membuat atau mengubah draf tidak butuh login: batasi per IP agar skrip tidak membanjiri tabel draf.
+    const limit = rateLimit(`jadwal:${clientIp(Astro.request)}`, 30, 15 * 60_000);
     scheduleId = formText(form, 'jadwal');
     const a = parseCount(formText(form, 'peserta'));
     const c = parseCount(formText(form, 'anak') || '0');
-    if (a === null || c === null) {
+    if (!limit.allowed) {
+      formError = `Terlalu banyak percobaan dari jaringan ini. Tunggu sekitar ${Math.ceil(limit.retryAfter / 60)} menit lalu coba lagi.`;
+      Astro.response.status = 429;
+      Astro.response.headers.set('Retry-After', String(limit.retryAfter));
+    } else if (a === null || c === null) {
       formError = 'Jumlah peserta harus berupa bilangan bulat.';
       Astro.response.status = 422;
     } else {

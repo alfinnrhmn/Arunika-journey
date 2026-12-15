@@ -84,7 +84,13 @@ let formError: string | null = null;
 
 if (flow && !problem) {
   if (Astro.request.method === 'POST') {
-    const form = await Astro.request.formData();
+    // Badan bukan form yang sah diperlakukan sebagai form kosong (validasi di bawah menolaknya), bukan galat 500.
+    let form: FormData;
+    try {
+      form = await Astro.request.formData();
+    } catch {
+      form = new FormData();
+    }
     values.nama = formText(form, 'nama');
     values.email = formText(form, 'email');
     values.wa = formText(form, 'wa');
