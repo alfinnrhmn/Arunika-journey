@@ -479,7 +479,7 @@ const RENDERERS: Record<string, Renderer> = {
         'Sisa pembayaran booking Anda sudah melewati batas pelunasan. Mohon segera lunasi, atau hubungi kami bila Anda memerlukan waktu tambahan agar tim dapat membantu.',
         ...(str(p.batal_otomatis)
           ? [
-              `Bila pelunasan belum kami terima sampai ${formatDateShort(str(p.batal_otomatis))}, booking dibatalkan otomatis dan pengembalian dana mengikuti kebijakan pembatalan.`,
+              `Bila pelunasan belum kami terima sebelum ${formatDateShort(str(p.batal_otomatis))}, booking dibatalkan otomatis dan pengembalian dana mengikuti kebijakan pembatalan.`,
             ]
           : []),
       ],

@@ -433,6 +433,24 @@ describe('penyapu pelunasan', () => {
     expect(await mailFor(late.booking.contactEmail, 'balance_overdue')).toHaveLength(1);
   });
 
+  it('bukti pelunasan yang menunggu verifikasi: tidak ditandai lewat tempo dan tidak diingatkan', async () => {
+    const late = await openBooking({ departIn: 5, due: addDaysIso(TODAY, -1) });
+    const near = await openBooking({ departIn: 12, due: addDaysIso(TODAY, 2) });
+    for (const b of [late, near]) {
+      await db().insert(payments).values({
+        bookingId: b.booking.id,
+        kind: 'balance',
+        provider: 'manual',
+        amount: 1_400_000,
+        status: 'needs_verification',
+      });
+    }
+    await sweepBalances(db(), NOW);
+    expect((await reload(late.booking.id)).balanceStatus).toBe('due');
+    expect(await mailFor(late.booking.contactEmail, 'balance_overdue')).toHaveLength(0);
+    expect(await mailFor(near.booking.contactEmail, 'balance_reminder')).toHaveLength(0);
+  });
+
   it('pengingat dikirim sekali saat batas tinggal 3 hari; tidak untuk yang jauh atau yang sudah lewat', async () => {
     const near = await openBooking({ departIn: 12, due: addDaysIso(TODAY, 2) });
     const edge = await openBooking({ departIn: 12, due: addDaysIso(TODAY, 3) });
