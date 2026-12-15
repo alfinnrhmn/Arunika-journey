@@ -32,6 +32,18 @@ const WIN_ANSI_EXTRA = new Set([
   0x0153, 0x017e, 0x0178,
 ]);
 const REPLACE: Record<string, string> = {
+  // Huruf Latin tanpa dekomposisi (nama Vietnam, Polandia, Turki, dll.): dipetakan ke huruf dasarnya.
+  Đ: 'D',
+  đ: 'd',
+  Ł: 'L',
+  ł: 'l',
+  ı: 'i',
+  Ħ: 'H',
+  ħ: 'h',
+  Ŧ: 'T',
+  ŧ: 't',
+  Œ: 'OE',
+  œ: 'oe',
   '→': '->',
   '←': '<-',
   '≥': '>=',
@@ -47,7 +59,11 @@ const REPLACE: Record<string, string> = {
 const encodable = (cp: number) =>
   (cp >= 0x20 && cp <= 0x7e) || (cp >= 0xa0 && cp <= 0xff) || WIN_ANSI_EXTRA.has(cp);
 
-/** Teks -> hanya karakter WinAnsi. Huruf beraksen di luar Latin-1 kehilangan aksennya; sisanya dibuang. */
+/**
+ * Teks -> hanya karakter WinAnsi. Huruf beraksen di luar Latin-1 kehilangan aksennya. Huruf atau angka yang tidak
+ * bisa dituliskan sama sekali (CJK, Arab, Korea, dst.) menjadi '?' supaya hilangnya terlihat di dokumen, bukan lenyap
+ * diam-diam; emoji, simbol, tanda gabung, dan karakter kontrol dibuang.
+ */
 export function pdfText(input: string): string {
   let out = '';
   for (const ch of input.normalize('NFC')) {
@@ -60,7 +76,8 @@ export function pdfText(input: string): string {
     else if (REPLACE[ch] !== undefined) out += REPLACE[ch];
     else {
       const base = ch.normalize('NFKD').replace(/[̀-ͯ]/g, '');
-      out += [...base].filter((c) => encodable(c.codePointAt(0)!)).join('');
+      const kept = [...base].filter((c) => encodable(c.codePointAt(0)!)).join('');
+      out += kept || (/[\p{L}\p{N}]/u.test(ch) ? '?' : '');
     }
   }
   return out;
@@ -160,8 +177,16 @@ export class PdfBuilder {
       let line = '';
       for (let word of words) {
         while (font.widthOfTextAtSize(word, size) > width) {
-          let cut = word.length - 1;
-          while (cut > 1 && font.widthOfTextAtSize(word.slice(0, cut), size) > width) cut--;
+          // Pencarian biner untuk potongan terpanjang yang muat (minimal 1 karakter agar selalu maju). Batas atas
+          // dari lebar glyph tersempit, supaya kata ribuan huruf tidak memicu biaya kuadratik.
+          let lo = 1;
+          let hi = Math.min(word.length - 1, Math.ceil(width / (size * 0.15)) + 1);
+          while (lo < hi) {
+            const mid = (lo + hi + 1) >> 1;
+            if (font.widthOfTextAtSize(word.slice(0, mid), size) <= width) lo = mid;
+            else hi = mid - 1;
+          }
+          const cut = lo;
           if (line) {
             lines.push(line);
             line = '';
