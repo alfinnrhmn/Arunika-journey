@@ -36,6 +36,14 @@ describe('rateLimit', () => {
     expect(rateLimitPeek(`u:${MAX_BUCKETS + 2_999}`, 5, now).remaining).toBe(4);
   });
 
+  it('membanjiri kunci baru tidak mereset kunci yang sudah dibatasi', () => {
+    const now = 7_000_000;
+    for (let i = 0; i < 20; i++) rateLimitFail('login:ip:203.0.113.9', 600_000, now);
+    for (let i = 0; i < MAX_BUCKETS * 2; i++) rateLimit(`sampah:${i}`, 5, 600_000, now);
+    expect(rateLimitPeek('login:ip:203.0.113.9', 20, now).allowed).toBe(false);
+    expect(rateLimitSize()).toBeLessThanOrEqual(MAX_BUCKETS);
+  });
+
   it('rateLimitFail ikut dibatasi dan kunci kedaluwarsa disapu', () => {
     const now = 9_000_000;
     for (let i = 0; i < MAX_BUCKETS + 500; i++) rateLimitFail(`f:${i}`, 600_000, now);

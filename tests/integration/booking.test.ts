@@ -21,13 +21,12 @@ import {
   createDraft,
   expireHolds,
   findBookingByAccess,
-  clearLookupFailures,
+  clearLookupAttempts,
   findBookingForLookup,
-  isLookupLocked,
+  takeLookupAttempt,
   issueAccessToken,
-  LOOKUP_MAX_FAILURES,
+  LOOKUP_MAX_ATTEMPTS,
   purgeLookupFailures,
-  recordLookupFailure,
   getBookingSettings,
   rejectPayment,
   saveDetails,
@@ -788,33 +787,44 @@ describe('halaman status', () => {
     ).toBeNull();
   });
 
-  it('Cek Status: percobaan gagal per kode dikunci 24 jam (kode ada atau tidak), berhasil membersihkan, jendela lama kedaluwarsa', async () => {
+  it('Cek Status: percobaan dikunci per pasangan kode dan email selama 24 jam', async () => {
     const code = `ARJ-9${Math.floor(Math.random() * 1000)
       .toString()
       .padStart(3, '0')}-${Math.floor(Math.random() * 10000)
       .toString()
       .padStart(4, '0')}`;
+    const owner = { code, email: 'pemilik@contoh.test' };
     const t0 = new Date('2031-01-01T00:00:00Z');
-    expect(await isLookupLocked(db(), code, t0)).toBe(false);
-    for (let i = 0; i < LOOKUP_MAX_FAILURES - 1; i++) await recordLookupFailure(db(), code, t0);
-    expect(await isLookupLocked(db(), code, t0)).toBe(false);
-    await recordLookupFailure(db(), code, t0);
-    expect(await isLookupLocked(db(), code, t0)).toBe(true);
-    expect(await isLookupLocked(db(), code.toLowerCase(), t0)).toBe(true);
-    // Masih terkunci hampir 24 jam kemudian; terbuka sesudahnya.
-    expect(await isLookupLocked(db(), code, new Date(t0.getTime() + 23 * 3_600_000))).toBe(true);
-    expect(await isLookupLocked(db(), code, new Date(t0.getTime() + 25 * 3_600_000))).toBe(false);
-    // Kegagalan baru sesudah jendela lewat memulai hitungan dari 1, bukan melanjutkan.
+    for (let i = 0; i < LOOKUP_MAX_ATTEMPTS; i++) {
+      expect(await takeLookupAttempt(db(), owner, t0)).toBe(true);
+    }
+    expect(await takeLookupAttempt(db(), owner, t0)).toBe(false);
+    // Huruf besar/kecil dan spasi tidak membuka jatah baru.
+    const variant = { code: ` ${code.toLowerCase()} `, email: ' Pemilik@Contoh.test ' };
+    expect(await takeLookupAttempt(db(), variant, t0)).toBe(false);
+    // Email lain pada kode yang sama punya hitungan sendiri: orang asing tidak bisa mengunci pemiliknya.
+    expect(await takeLookupAttempt(db(), { code, email: 'asing@contoh.test' }, t0)).toBe(true);
+    // Masih terkunci hampir 24 jam kemudian; terbuka sesudahnya, dengan hitungan mulai dari satu.
+    const nearly = new Date(t0.getTime() + 23 * 3_600_000);
+    expect(await takeLookupAttempt(db(), owner, nearly)).toBe(false);
     const later = new Date(t0.getTime() + 25 * 3_600_000);
-    await recordLookupFailure(db(), code, later);
-    expect(await isLookupLocked(db(), code, later)).toBe(false);
-    // Housekeeping membuang baris yang jendelanya sudah lewat; verifikasi berhasil membuang barisnya.
+    expect(await takeLookupAttempt(db(), owner, later)).toBe(true);
+    // Housekeeping membuang baris yang jendelanya sudah lewat; verifikasi berhasil membuang hitungannya.
     expect(
       await purgeLookupFailures(db(), new Date(later.getTime() + 25 * 3_600_000)),
     ).toBeGreaterThanOrEqual(1);
-    await recordLookupFailure(db(), code, later);
-    await clearLookupFailures(db(), code);
-    expect(await isLookupLocked(db(), code, later)).toBe(false);
+    for (let i = 0; i < LOOKUP_MAX_ATTEMPTS; i++) await takeLookupAttempt(db(), owner, later);
+    await clearLookupAttempts(db(), owner);
+    expect(await takeLookupAttempt(db(), owner, later)).toBe(true);
+  });
+
+  it('Cek Status: permintaan serentak tidak bisa melewati batas percobaan', async () => {
+    const pair = { code: 'ARJ-8888-0001', email: `serentak-${Date.now()}@contoh.test` };
+    const results = await Promise.all(
+      Array.from({ length: 30 }, () => takeLookupAttempt(db(), pair)),
+    );
+    expect(results.filter(Boolean)).toHaveLength(LOOKUP_MAX_ATTEMPTS);
+    await clearLookupAttempts(db(), pair);
   });
 });
 
