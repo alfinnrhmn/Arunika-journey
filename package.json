@@ -9,7 +9,6 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env ./node_modules/astro/bin/astro.mjs dev",
     "build": "astro build && node scripts/build-ops.mjs",
-    "build:demo": "astro build && tsx --env-file-if-exists=.env scripts/build-demo.ts",
     "preview": "astro preview",
     "check": "astro check",
     "lint": "eslint .",

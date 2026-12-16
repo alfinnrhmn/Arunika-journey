@@ -1,7 +1,5 @@
 node_modules/
 dist/
-dist-demo/
-.demo/
 .astro/
 .env
 .env.*
