@@ -16,8 +16,9 @@ const buckets = new Map<string, Bucket>();
 
 /**
  * Batas keras jumlah kunci. Kunci memuat teks yang bisa dikendalikan pengirim (email, kode booking), jadi tanpa
- * batas satu klien bisa membengkakkan memori. Bila penuh setelah penyapuan, kunci tertua (urutan penyisipan)
- * dibuang: melemahkan batas untuk kunci itu lebih baik daripada server kehabisan memori.
+ * batas satu klien bisa membengkakkan memori. Bila penuh setelah penyapuan, kunci dengan hitungan TERKECIL dibuang
+ * lebih dulu (seri: yang tertua). Kunci yang sudah dibatasi hitungannya tinggi, jadi tidak bisa direset dengan
+ * membanjiri pembatas dengan kunci-kunci baru.
  */
 export const MAX_BUCKETS = 20_000;
 /** Penyapuan bucket kedaluwarsa paling sering sekali per jeda ini (bukan di setiap permintaan). */
@@ -28,14 +29,11 @@ function sweep(now: number): void {
   if (buckets.size < MAX_BUCKETS && now - lastSweep < SWEEP_EVERY_MS) return;
   lastSweep = now;
   for (const [k, b] of buckets) if (b.resetAt <= now) buckets.delete(k);
-  // Masih penuh (semua masih hidup): buang sepersepuluh yang tertua sekaligus, supaya penyapuan berikutnya tidak
-  // terjadi di setiap permintaan (biaya O(n) diratakan).
+  // Masih penuh (semua masih hidup): buang sepersepuluh sekaligus, supaya penyapuan berikutnya tidak terjadi di
+  // setiap permintaan (biaya diratakan). Pengurutan stabil, jadi di antara hitungan yang sama yang tertua dulu.
   if (buckets.size >= MAX_BUCKETS) {
-    let drop = Math.ceil(MAX_BUCKETS / 10);
-    for (const k of buckets.keys()) {
-      if (drop-- <= 0) break;
-      buckets.delete(k);
-    }
+    const byCount = [...buckets].sort((a, b) => a[1].count - b[1].count);
+    for (const [k] of byCount.slice(0, Math.ceil(MAX_BUCKETS / 10))) buckets.delete(k);
   }
 }
 

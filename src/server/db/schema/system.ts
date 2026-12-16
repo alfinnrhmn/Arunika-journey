@@ -138,14 +138,15 @@ export const checkoutEvents = pgTable(
 );
 
 /**
- * Percobaan Cek Status yang gagal per kode booking (jendela 24 jam). Satu baris per kode; dicatat untuk SEMUA kode
- * berbentuk sah (ada atau tidak) supaya respons terkunci tidak membocorkan keberadaan kode. Disimpan di database,
+ * Percobaan Cek Status per pasangan kode booking dan email (jendela 24 jam). Satu baris per pasangan; dicatat untuk
+ * SEMUA kode berbentuk sah (ada atau tidak) supaya respons terkunci tidak membocorkan keberadaan kode. Kolom `code`
+ * berisi hash pasangan itu (lihat `features/booking/status.ts`), bukan kode mentah. Disimpan di database,
  * bukan memori, agar tidak hilang saat server restart. Dibersihkan oleh housekeeping.
  */
 export const lookupFailures = pgTable(
   'lookup_failures',
   {
-    code: text('code').primaryKey(),
+    key: text('code').primaryKey(),
     failures: integer('failures').notNull(),
     windowStartedAt: tstz('window_started_at').notNull().defaultNow(),
   },

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { Executor } from '../../server/db/codes';
 import {
@@ -221,7 +222,7 @@ export function bookingViewById(db: Executor, id: string) {
  * Cek Status (BK-14): kode booking, email pemesan, DAN empat digit terakhir WhatsApp; ketiganya harus cocok
  * (diperketat pemilik 2026-12-15: sebelumnya email ATAU empat digit). Tidak membedakan "kode tidak ada" dari
  * "verifikasi salah" (selalu null) agar kode tidak bisa ditebak. Pembatasan laju per IP dipasang di rute; percobaan
- * gagal per kode dibatasi oleh `isLookupLocked` dan `recordLookupFailure`.
+ * per pasangan kode dan email dibatasi oleh `takeLookupAttempt`.
  */
 export async function findBookingForLookup(
   db: Executor,
@@ -247,43 +248,49 @@ export async function findBookingForLookup(
   return viewOf(db, row.id);
 }
 
-/** Percobaan gagal yang diizinkan per kode dalam `LOOKUP_WINDOW_MS` sebelum Cek Status untuk kode itu dikunci. */
-export const LOOKUP_MAX_FAILURES = 8;
+/** Percobaan yang diizinkan per pasangan kode dan email dalam `LOOKUP_WINDOW_MS`. */
+export const LOOKUP_MAX_ATTEMPTS = 8;
 export const LOOKUP_WINDOW_MS = 24 * 60 * 60_000;
 
-/** Apakah kode ini terkunci (terlalu banyak percobaan gagal dalam 24 jam terakhir)? Berlaku untuk kode ada maupun tidak. */
-export async function isLookupLocked(db: Executor, code: string, now: Date = new Date()) {
-  const [row] = await db
-    .select({ failures: lookupFailures.failures })
-    .from(lookupFailures)
-    .where(
-      and(
-        eq(lookupFailures.code, code.trim().toUpperCase()),
-        sql`${lookupFailures.windowStartedAt} > ${new Date(now.getTime() - LOOKUP_WINDOW_MS)}`,
-      ),
-    );
-  return (row?.failures ?? 0) >= LOOKUP_MAX_FAILURES;
+/**
+ * Kunci hitungan percobaan: hash dari kode DAN email. Kode booking berurutan (mudah ditebak), jadi mengunci per
+ * kode saja membuat siapa pun bisa mengunci pemesan lain. Orang yang tidak tahu emailnya kini hanya mengisi
+ * hitungan miliknya sendiri, sedangkan penebak yang tahu emailnya tetap mendapat `LOOKUP_MAX_ATTEMPTS` tebakan
+ * empat digit per jendela, dari alamat IP mana pun. Di-hash agar email tidak tersimpan di tabel ini.
+ */
+function lookupKey(input: { code: string; email: string }) {
+  const pair = `${input.code.trim().toUpperCase()}\n${input.email.trim().toLowerCase()}`;
+  return createHash('sha256').update(pair).digest('hex');
 }
 
-/** Mencatat satu percobaan gagal (atomik); jendela baru dimulai bila yang lama sudah lewat 24 jam. */
-export async function recordLookupFailure(db: Executor, code: string, now: Date = new Date()) {
-  const key = code.trim().toUpperCase();
+/**
+ * Mengambil satu jatah percobaan SEBELUM data diperiksa; `false` berarti terkunci. Hitung dan periksa batas dalam
+ * satu pernyataan atomik, jadi permintaan serentak tidak bisa melewati batas. Jendela baru dimulai bila yang lama
+ * sudah lewat 24 jam. Berlaku untuk kode yang ada maupun tidak, agar tidak membocorkan keberadaannya.
+ */
+export async function takeLookupAttempt(
+  db: Executor,
+  input: { code: string; email: string },
+  now: Date = new Date(),
+) {
   const cutoff = new Date(now.getTime() - LOOKUP_WINDOW_MS);
-  await db
+  const [row] = await db
     .insert(lookupFailures)
-    .values({ code: key, failures: 1, windowStartedAt: now })
+    .values({ key: lookupKey(input), failures: 1, windowStartedAt: now })
     .onConflictDoUpdate({
-      target: lookupFailures.code,
+      target: lookupFailures.key,
       set: {
         failures: sql`case when ${lookupFailures.windowStartedAt} <= ${cutoff} then 1 else ${lookupFailures.failures} + 1 end`,
         windowStartedAt: sql`case when ${lookupFailures.windowStartedAt} <= ${cutoff} then ${now} else ${lookupFailures.windowStartedAt} end`,
       },
-    });
+    })
+    .returning({ attempts: lookupFailures.failures });
+  return row!.attempts <= LOOKUP_MAX_ATTEMPTS;
 }
 
-/** Verifikasi berhasil: hitungan gagal untuk kode itu dibuang. */
-export async function clearLookupFailures(db: Executor, code: string) {
-  await db.delete(lookupFailures).where(eq(lookupFailures.code, code.trim().toUpperCase()));
+/** Verifikasi berhasil: hitungan untuk pasangan itu dibuang. */
+export async function clearLookupAttempts(db: Executor, input: { code: string; email: string }) {
+  await db.delete(lookupFailures).where(eq(lookupFailures.key, lookupKey(input)));
 }
 
 /** Membuang baris percobaan gagal yang jendelanya sudah lewat (dipanggil housekeeping). */
@@ -291,7 +298,7 @@ export async function purgeLookupFailures(db: Executor, now: Date = new Date()) 
   const rows = await db
     .delete(lookupFailures)
     .where(sql`${lookupFailures.windowStartedAt} <= ${new Date(now.getTime() - LOOKUP_WINDOW_MS)}`)
-    .returning({ code: lookupFailures.code });
+    .returning({ key: lookupFailures.key });
   return rows.length;
 }
 
